@@ -4,6 +4,7 @@ Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
 ## Unveröffentlicht
 
+- Behoben: Demo und Docker-Image ließen sich auf GitHub nicht bauen, weil `actions/checkout` mit dem SHA-256-Format des Repos nicht zurechtkommt
 - Weitere Entscheidungen zu Teilen, Sperre, Freigabe und Kundenseite dokumentiert
 
 ## 0.5.0 – 2026-12-28

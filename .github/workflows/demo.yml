@@ -23,7 +23,11 @@ jobs:
       name: github-pages
       url: ${{ steps.seite.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      # Nicht actions/checkout: Das Repo nutzt SHA-256, damit kommt der Baustein nicht zurecht
+      - name: Quellcode holen
+        run: |
+          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
       - uses: actions/setup-node@v4
         with:
           node-version: 22
