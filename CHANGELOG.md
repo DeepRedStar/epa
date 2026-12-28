@@ -2,6 +2,10 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## Unveröffentlicht
+
+- Weitere Entscheidungen zu Teilen, Sperre, Freigabe und Kundenseite dokumentiert
+
 ## 0.5.0 – 2026-12-28
 
 Demo und Server mit Anmeldung (Etappe 5, Teilschritt 1).

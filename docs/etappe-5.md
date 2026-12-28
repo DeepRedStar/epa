@@ -14,6 +14,13 @@ Stand: Teilschritt 1 ist fertig, die übrigen sind offen. Bis Teilschritt 2 sieh
 | Gleichzeitiges Bearbeiten | einer bearbeitet, die anderen sehen zu und können übernehmen, sobald das Projekt frei ist |
 | Kundenansicht | 3D-Ansicht, Installationsplan, Materialliste ohne Preise |
 | Kundenlink | geheimer Link ohne Passwort, jederzeit widerrufbar, zeigt immer die zuletzt freigegebene Version |
+| Private Projekte | Admins sehen und bearbeiten alle Projekte ihrer Firma, damit nichts verloren geht, wenn jemand ausscheidet |
+| Neue Projekte | sieht zunächst nur der Ersteller, dazu die Admins |
+| Teilen | Ersteller und Admins legen fest, wer ein Projekt sieht oder bearbeitet |
+| Sperre | nach 10 Minuten ohne Eingabe wird ein Projekt frei; Meister und Admins können jederzeit sofort übernehmen |
+| Preise | sichtbar für alle in der Firma mit Projektzugriff, nie für Kunden |
+| Freigabe trotz Prüffehlern | erlaubt nach Warnung und Bestätigung; wird in der Version vermerkt, nur intern sichtbar |
+| Absender auf der Kundenseite | Firmenname, Telefon und E-Mail, vom Admin für die Firma eingetragen |
 
 ## Rechte
 
@@ -26,7 +33,6 @@ Stand: Teilschritt 1 ist fertig, die übrigen sind offen. Bis Teilschritt 2 sieh
 ## Annahmen, solange niemand widerspricht
 
 - Ein Nutzer gehört zu genau einer Firma; Projekte werden nicht über Firmengrenzen geteilt.
-- Admins sehen alle Projekte ihrer Firma, auch private. So geht nichts verloren, wenn jemand ausscheidet.
 - Wer sich offen registriert, gründet eine neue Firma und wird deren Admin.
 - Die offene Registrierung verlangt eine bestätigte E-Mail-Adresse und geht deshalb nur mit eingerichtetem Mailversand. Mit Einladungen läuft der Server ohne.
 - Ohne Mailversand erzeugt ein Admin den Link zum Zurücksetzen eines Passworts.
