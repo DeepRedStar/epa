@@ -2,7 +2,7 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
-import type { Verlegeart } from '../modell/typen';
+import type { Kennlinie, Verlegeart } from '../modell/typen';
 
 export const VERLEGEARTEN: Verlegeart[] = ['A2', 'B2', 'C'];
 
@@ -58,6 +58,12 @@ export interface Regeln {
     nennstromRelais: number;
     /** Platzbedarf im Verteiler in Teilungseinheiten */
     teRelais: number;
+  };
+  /** Motoranlauf. Fehlt in Regeldateien, die älter als Version 0.14 sind. */
+  motoren?: {
+    anlaufSpannungsfallProzent: number;
+    /** Vielfaches des Nennstroms, bis zu dem die Sicherung beim Anlauf hält */
+    kennlinien: Record<Kennlinie, number>;
   };
 }
 
@@ -119,6 +125,11 @@ export function regelnPruefen(x: unknown): Regeln {
     const sg = objekt(r.schaltungen, 'schaltungen');
     for (const k of ['nennstromSchalter', 'nennstromRelais']) zahl(sg[k], 'schaltungen.' + k);
     if (!Number.isInteger(zahl(sg.teRelais, 'schaltungen.teRelais')) || (sg.teRelais as number) > (vt.teJeReihe as number)) fehler('schaltungen.teRelais muss eine ganze Zahl sein und in eine Reihe passen');
+  }
+  if (r.motoren !== undefined) {
+    const mo = objekt(r.motoren, 'motoren'), kl = objekt(mo.kennlinien, 'motoren.kennlinien');
+    zahl(mo.anlaufSpannungsfallProzent, 'motoren.anlaufSpannungsfallProzent');
+    reihe([kl.B, kl.C, kl.D], 'motoren.kennlinien');
   }
   return x as Regeln;
 }

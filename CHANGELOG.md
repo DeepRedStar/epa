@@ -2,6 +2,27 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.14.0 – 2026-12-28
+
+Großverbraucher und Motoren (Paket B aus dem Erweiterungskonzept).
+
+### Neu
+
+- Schnellauswahl nach Kategorien: einphasig, dreiphasig, ein- oder dreiphasig, Motor
+- Eigene Vorlagen mit Hersteller, Typ, Anschlusswerten und Datenblatt. Auf dem Server gelten sie für die ganze Firma,
+  ändern dürfen sie Meister und Admins. Ohne Server liegen sie im Browser.
+- Motoren mit Werten vom Typenschild: Leistung an der Welle, cos φ, Wirkungsgrad, Bemessungsstrom, Anlaufstrom,
+  Anlaufart, Motorschutz. Fehlende Angaben meldet die App als „Prüfen“, sie erfindet keine.
+- Prüfung des Anlaufs: Kennlinie der Sicherung und Spannungsfall, auch über die Zuleitung eines Unterverteilers
+- Kennlinie B, C oder D je Stromkreis wählbar, bei Motoren automatisch
+- FI-Typ A, F oder B je Gerät; der FI im Verteiler richtet sich nach dem höchsten
+- Hinweis, wenn ein Gerät mit eigenem Stromkreis nicht allein ist
+- Anschluss über Steckdose oder fest, mit CEE-Steckdosen und Motorschutzschaltern in der Materialliste
+- Neue Unterlage „Großverbraucher“
+- Regeldatei: neuer Abschnitt `motoren`, erfundene Platzhalter. Ohne ihn bleibt der Anlauf ungeprüft, mit Hinweis.
+
+Die Datenbank wird beim ersten Start erweitert. Danach startet eine ältere Version nicht mehr mit ihr, vorher sichern.
+
 ## 0.13.0 – 2026-12-28
 
 Schaltungen (Paket A aus dem Erweiterungskonzept).

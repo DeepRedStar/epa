@@ -110,5 +110,6 @@ rechnet die App nicht und nennt den Fehler.
 | `verteiler` | FI-Pflicht je Geräteart, FI-Nennströme, Höchst- und Mindestzahlen, Reihengröße, Reserve |
 | `unterverteiler` | Gleichzeitigkeit, Mindestwerte und Spannungsfallanteil der Zuleitung in %. Darf in älteren Dateien fehlen |
 | `schaltungen` | Höchststrom für Schalter und für Schaltgeräte im Verteiler in A, deren Platz in Teilungseinheiten. Darf in älteren Dateien fehlen |
+| `motoren` | Spannungsfall beim Anlauf in % und je Kennlinie das Vielfache des Nennstroms, bis zu dem die Sicherung hält. Darf in älteren Dateien fehlen |
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

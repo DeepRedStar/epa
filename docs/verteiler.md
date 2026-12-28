@@ -39,5 +39,5 @@ Platzbedarf: FI vier Teilungseinheiten, Sicherung einphasig eine, dreiphasig dre
 1. Reicht die Summe der Betriebsströme für die FI-Auslegung, oder zählt der Nennstrom der Sicherungen oder der Vorsicherung?
 2. Soll die App auch FI/LS-Kombinationen anbieten, etwa für Kühlgeräte oder Bäder?
 3. Welche Zusatzgeräte braucht der Verteiler: Hauptschalter, Überspannungsschutz, Zählerplatz?
-4. Welche FI-Typen sind nötig, zum Beispiel für die Wallbox? Heute unterscheidet die App keine Typen.
+4. Welche FI-Typen sind nötig, wenn der [Hersteller](grossverbraucher.md#angaben-am-gerät) nichts angibt?
 5. Welche Art von Vorsicherung ist für Unterverteiler vorgesehen, und wie soll die App die Selektivität prüfen?

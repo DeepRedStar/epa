@@ -1,5 +1,5 @@
 /** Wo Projekte liegen: im Browser oder auf dem Server. Beide Wege haben dieselbe Schnittstelle. */
-import type { Projekt, Wand } from '../modell/typen';
+import type { GeraeteVorlage, Projekt, Wand } from '../modell/typen';
 import { aufNeuenStand } from '../modell/geschosse';
 import { $, toast } from './hilfen';
 import type { Schritt, VorlagenDatei } from './zustand';
@@ -19,12 +19,17 @@ export interface Ablage {
   loeschen(id: string): Promise<void>;
   vorlageLaden(projekt: string, id: string): Promise<VorlagenDatei | null>;
   vorlageSpeichern(projekt: string, id: string, d: VorlagenDatei): Promise<void>;
+  /** Eigene Großverbraucher, gemeinsam für alle Projekte */
+  geraeteVorlagen(): Promise<GeraeteVorlage[]>;
+  /** Gleicher Name ersetzt die vorhandene */
+  geraeteVorlageSpeichern(v: Omit<GeraeteVorlage, 'id'>): Promise<void>;
+  geraeteVorlageLoeschen(id: string): Promise<void>;
 }
 
 /* Browser */
 
 interface Eintrag { id: string; user: string; t: number; S: Projekt; step: Schritt; uebernommen?: boolean }
-interface Datenbank { user: string; users: string[]; projects: Eintrag[] }
+interface Datenbank { user: string; users: string[]; projects: Eintrag[]; geraete?: GeraeteVorlage[] }
 const KEY = 'elektroplaner-2', dateiKey = (id: string) => 'elektroplaner-datei-' + id;
 
 function lokalLaden(): Datenbank {
@@ -85,6 +90,15 @@ export const browserAblage: Ablage = {
     try { localStorage.setItem(dateiKey(id), JSON.stringify(d)); } catch {
       toast('Die Vorlage ist zu groß für den Browserspeicher und bleibt nur bis zum Schließen sichtbar.');
     }
+  },
+  geraeteVorlagen: async () => [...(db.geraete ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+  async geraeteVorlageSpeichern(v) {
+    db.geraete = [...(db.geraete ?? []).filter((x) => x.name !== v.name), { ...v, id: 'v' + Date.now() }];
+    dbSpeichern();
+  },
+  async geraeteVorlageLoeschen(id) {
+    db.geraete = (db.geraete ?? []).filter((x) => x.id !== id);
+    dbSpeichern();
   },
 };
 
@@ -209,6 +223,9 @@ export const serverAblage: Ablage = {
     }
   },
   vorlageSpeichern: async (projekt, id, d) => { await ruf('PUT', `projekte/${projekt}/vorlagen/${id}`, d); },
+  geraeteVorlagen: () => ruf<GeraeteVorlage[]>('GET', 'geraetevorlagen'),
+  geraeteVorlageSpeichern: async (v) => { await ruf('POST', 'geraetevorlagen', v); },
+  geraeteVorlageLoeschen: async (id) => { await ruf('DELETE', 'geraetevorlagen/' + id); },
 };
 
 /** Projekte, die noch nur in diesem Browser liegen */

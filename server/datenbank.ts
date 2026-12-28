@@ -103,6 +103,14 @@ const SCHRITTE = [
   `ALTER TABLE einladung ALTER COLUMN erstellt_von DROP NOT NULL;
    ALTER TABLE einladung ADD COLUMN email text;
    ALTER TABLE firma ADD COLUMN gesperrt boolean NOT NULL DEFAULT false;`,
+  // 5: Eigene Vorlagen für Großverbraucher, gemeinsam für die ganze Firma
+  `CREATE TABLE geraetevorlage (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     firma_id uuid NOT NULL REFERENCES firma(id) ON DELETE CASCADE,
+     name text NOT NULL,
+     daten jsonb NOT NULL,
+     UNIQUE (firma_id, name)
+   );`,
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {

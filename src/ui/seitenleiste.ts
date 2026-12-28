@@ -1,5 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
-import type { Aussenleiter, Geraet, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
+import type { Aussenleiter, Geraet, Kennlinie, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
 import { geschoss, geschossAnlegen, geschossLoeschen, geschossVon, steigAnschluss, type Uebernahme } from '../modell/geschosse';
 import { keinWegText, type Stromkreis } from '../modell/leitungswege';
 import { abstand, dicke, flaeche, laenge, richtung, WANDDICKE } from '../modell/geometrie';
@@ -9,6 +9,9 @@ import type { GeraetTyp } from '../modell/typen';
 import { waendeErkennen } from '../import/waende';
 import type { Linie } from '../import/dxf';
 import { gleichStandard, STANDARD, type KreisPruefung } from '../rechnen/pruefung';
+import { motorVon } from '../modell/grossgeraete';
+import { KENNLINIEN } from '../rechnen/motor';
+import { aufschrift } from '../rechnen/verteiler';
 import { raumlasten } from '../rechnen/raumlast';
 import { VERLEGEARTEN } from '../rechnen/regeln';
 import { schlimmste, type Meldung, type Stufe } from '../rechnen/stromkreis';
@@ -17,6 +20,7 @@ import { $, esc, euro, farbe, kurz, meter, toast, zahl } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { einpassen, vorlageZeichnen } from './plan';
 import { gruppenListe, schaltEingabe, schaltKlick, schaltungenAmGeraet, schaltungFelder } from './schaltleiste';
+import { grossEingabe, grossFelder, grossKlick, katalogAuswahl } from './grossfelder';
 import { startseite } from './startseite';
 import { auswahlDruck, drucken, preisFelder } from './unterlagen';
 import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben } from './verteilerplan';
@@ -42,24 +46,20 @@ const platzhalter = () => z.regelFehler
 
 /* Auswahl */
 
-/** Übliche Großgeräte als Schnellauswahl; die Leistung steht auf dem Typenschild. */
-const VORLAGEN_GROSS: { name: string; p: number; ph: 1 | 3 }[] = [
-  { name: 'Herd', p: 11000, ph: 3 }, { name: 'Wallbox', p: 11000, ph: 3 }, { name: 'Durchlauferhitzer', p: 21000, ph: 3 },
-  { name: 'Backofen', p: 3600, ph: 1 }, { name: 'Waschmaschine', p: 2200, ph: 1 }, { name: 'Trockner', p: 2500, ph: 1 }, { name: 'Geschirrspüler', p: 2200, ph: 1 },
-];
-
 function geraetFelder(d: Geraet) {
   let h = '';
-  if (d.t === 'big') h += auswahl('vorlage', 'Schnellauswahl', [['', 'Gerät wählen …'], ...VORLAGEN_GROSS.map((v, i): [number, string] => [i, `${v.name}, ${kurz(v.p / 1000)} kW`])], '');
+  const motor = motorVon(d);
+  if (d.t === 'big') h += katalogAuswahl();
   h += textfeld(geraetName(d));
   if (d.t === 'dose') h += feld('s', 'Ab Wandanfang in m', d.s) + notiz('Sitzt 30 cm unter der Decke.');
   else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s));
   if (d.t === 'socket' || d.t === 'lamp' || d.t === 'big') {
     const annahme = z.regeln?.annahmeLeistung[d.t];
     h += '<h3>Anschluss</h3>' + zwei(
-      feld('p', 'Leistung in W', d.p, 1, 100000, 1, annahme ? `Annahme ${annahme}` : ''),
+      feld('p', motor ? 'Leistung an der Welle in W' : 'Leistung in W', d.p, 1, 100000, 1, annahme ? `Annahme ${annahme}` : ''),
       auswahl('ph', 'Phasen', [[1, 'Einphasig'], [3, 'Dreiphasig']], d.ph ?? 1),
-    ) + feld('cos', 'Leistungsfaktor cos φ', d.cos ?? 1, 0.1, 1);
+    ) + feld('cos', 'Leistungsfaktor cos φ', motor ? d.cos : d.cos ?? 1, 0.1, 1);
+    if (d.t === 'big') h += grossFelder(d) + meldungen(z.pruefung?.geraete.get(d.id) ?? []);
   }
   h += schaltungenAmGeraet(d);
   if (d.t !== 'board') {
@@ -93,7 +93,8 @@ function kreisFelder(k: KreisPruefung) {
   ) + auswahl('kverlegeart', 'Verlegeart', VERLEGEARTEN.map((x): [string, string] => [x, `${x}: ${r.strombelastbarkeit[x].name}`]), b.verlegeart) + zwei(
     feld('ktemp', 'Umgebung in °C', b.temp, 1, 90, 1),
     feld('khaeufung', 'Gehäufte Kreise', v.haeufung, 1, 50, 1, `aus Plan: ${k.haeufungPlan}`),
-  ) + feld('kgleich', 'Gleichzeitigkeit (1 = alles zugleich an)', b.gleich, 0.05, 1);
+  ) + feld('kgleich', 'Gleichzeitigkeit (1 = alles zugleich an)', b.gleich, 0.05, 1)
+    + (k.kreis.speist == null ? auswahl('kkennlinie', 'Kennlinie der Sicherung', [['', k.kennlinie && !v.kennlinie ? `Auto (${k.kennlinie})` : 'Auto, bei Motoren nach Anlaufstrom'], ...KENNLINIEN.map((x): [string, string] => [x, x])], v.kennlinie) : '');
 }
 
 /** Einbauort des gewählten Stromkreises im Verteiler */
@@ -114,7 +115,7 @@ function leitungFelder(c: Leitung) {
   h += platzhalter();
   if (t && k) {
     const adern = z.pruefung!.adern.get(c.id)!;
-    h += `<h3>${STUFEN[t.stufe]}</h3>${meldungen(t.meldungen)}<dl class="werte"><dt>Leitung</dt><dd>${adern.verlegt.join(' + ')} × ${kurz(k.A)} mm²</dd><dt>Sicherung</dt><dd>${kurz(k.In)} A</dd><dt>Strom in dieser Leitung</dt><dd>${zahl(t.strom, 1)} A</dd></dl>${notiz(`${adern.leiter.length} Adern nötig: ${adern.leiter.join(', ')}`)}${kreisFelder(k)}`;
+    h += `<h3>${STUFEN[t.stufe]}</h3>${meldungen(t.meldungen)}<dl class="werte"><dt>Leitung</dt><dd>${adern.verlegt.join(' + ')} × ${kurz(k.A)} mm²</dd><dt>Sicherung</dt><dd>${aufschrift(k)}</dd><dt>Strom in dieser Leitung</dt><dd>${zahl(t.strom, 1)} A</dd></dl>${notiz(`${adern.leiter.length} Adern nötig: ${adern.leiter.join(', ')}`)}${kreisFelder(k)}`;
   } else if (z.regeln) h += '<div class="stufe pruefen"><span>Noch nicht mit dem Verteiler verbunden, deshalb nicht berechnet.</span></div>';
   return h;
 }
@@ -189,7 +190,7 @@ function stromkreise() {
     // Nach Verteilern gegliedert, sobald es mehr als einen gibt
     const kopf = alle.some((x) => x.speist != null) && k.verteiler !== alle[i - 1]?.verteiler ? `<h3>${esc(geraetName(geraet(z.S, k.verteiler)!))}</h3>` : '';
     const n = k.abschnitte.filter((a) => geraet(z.S, a.nach)!.t !== 'dose').length, p = z.pruefung?.kreise[k.nr];
-    const technik = p ? `<small>${kurz(p.A)} mm², ${kurz(p.In)} A, Spannungsfall ${zahl(p.duMax, 1)} %</small><div class="stufe ${p.stufe}"><span>${STUFEN[p.stufe]}</span></div>` : '';
+    const technik = p ? `<small>${kurz(p.A)} mm², ${aufschrift(p)}, Spannungsfall ${zahl(p.duMax, 1)} %</small><div class="stufe ${p.stufe}"><span>${STUFEN[p.stufe]}</span></div>` : '';
     return `${kopf}<button class="row" data-sel="${k.wurzel}"><i style="background:${farbe(k.nr, '')}"></i><span>${kreisTitel(k)}, ${k.speist == null ? `${n} ${n === 1 ? 'Gerät' : 'Geräte'}` : esc(geraetName(geraet(z.S, k.speist)!))}${technik}</span><b>${meter(summe(k.abschnitte.map((a) => a.leitung)), 1)}</b></button>`;
   }).join('');
 }
@@ -269,7 +270,7 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('schaltungen', 'Schaltungen') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('schaltungen', 'Schaltungen') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>`;
@@ -315,6 +316,7 @@ function kreisAendern(k: string, wert: string) {
   const v: KreisVorgaben = { ...c.kreis }, n = wert === '' ? undefined : +wert;
   if (k === 'verlegeart') v.verlegeart = wert as Verlegeart;
   else if (k === 'A' || k === 'In' || k === 'temp' || k === 'gleich') v[k] = n;
+  else if (k === 'kennlinie') { if (wert) v.kennlinie = wert as Kennlinie; else delete v.kennlinie; }
   else if (k === 'haeufung') v.haeufung = n && Math.round(n);
   // Standardwerte nicht speichern, damit das Projekt klein und eindeutig bleibt
   if (v.verlegeart === STANDARD.verlegeart) delete v.verlegeart;
@@ -352,6 +354,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     });
     return;
   }
+  if (el.dataset.gross) return grossEingabe(el);
   if (el.dataset.schaltfeld) return schaltEingabe(el);
   if (el.id === 'f-nSchalter') { aendern(() => { if ((el as HTMLInputElement).checked) S.nSchalter = true; else delete S.nSchalter; }); return; }
   if (el.id === 'f-klemmen') {
@@ -394,9 +397,8 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
       const d = t.o;
       if (k === 'name') d.name = text;
       else if (k === 'p') { if (text) d.p = v; else delete d.p; }
-      else if (k === 'cos') { if (text && v < 1) d.cos = v; else delete d.cos; }
+      else if (k === 'cos') { if (text && (v < 1 || motorVon(d))) d.cos = v; else delete d.cos; }
       else if (k === 'ph') d.ph = text === '3' ? 3 : 1;
-      else if (k === 'vorlage' && text) Object.assign(d, VORLAGEN_GROSS[+text]);
       else if (d.t !== 'lamp' && (k === 'h' || k === 's')) d[k] = v;
     }
   });
@@ -501,6 +503,7 @@ export function seitenleisteStarten() {
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
     else if (b.dataset.schalt) schaltKlick(b);
+    else if (b.dataset.grossact) void grossKlick(b.dataset.grossact);
     else if (b.dataset.act) AKTIONEN[b.dataset.act]();
     else if (b.dataset.step) schrittWaehlen(b.dataset.step as Schritt);
     else if (b.dataset.sel) { auswaehlen(+b.dataset.sel); panel.scrollTop = 0; }

@@ -56,7 +56,42 @@ interface Elektrisch {
   cos?: number;
 }
 
-export interface WandGeraet extends Elektrisch {
+export type FiArt = 'A' | 'F' | 'B';
+export type Kennlinie = 'B' | 'C' | 'D';
+/** stern: Anlasser an der Maschine, sternv: Anlasser im Verteiler */
+export type Anlaufart = 'direkt' | 'stern' | 'sternv' | 'sanft' | 'fu';
+
+/** Angaben vom Typenschild eines Motors. `p` am Gerät ist dann die abgegebene Leistung an der Welle. */
+export interface Motor {
+  /** Wirkungsgrad */
+  eta?: number;
+  /** Bemessungsstrom in A */
+  I?: number;
+  /** Anlaufstrom als Vielfaches des Bemessungsstroms */
+  k?: number;
+  /** Fehlt sie, läuft er direkt an */
+  start?: Anlaufart;
+  schutz?: 'schalter' | 'eingebaut';
+}
+
+/** Zusätzliche Angaben, nur für Großverbraucher */
+export interface Geraetewerte extends Elektrisch {
+  /** Hersteller und Typ */
+  typ?: string;
+  /** Webadresse des Datenblatts */
+  link?: string;
+  /** Soll allein an einem Stromkreis hängen */
+  eigen?: true;
+  /** Anschluss über eine Steckdose statt fest */
+  steck?: true;
+  /** Vom Hersteller verlangter FI-Typ */
+  fi?: FiArt;
+  motor?: Motor;
+}
+/** Vorlage für einen Großverbraucher, aus dem Katalog oder von der Firma */
+export interface GeraeteVorlage extends Geraetewerte { id: string; name: string; h?: number }
+
+export interface WandGeraet extends Geraetewerte {
   id: number;
   t: WandGeraetTyp;
   w: number;
@@ -96,6 +131,8 @@ export interface KreisVorgaben {
   haeufung?: number;
   /** Gleichzeitigkeitsfaktor */
   gleich?: number;
+  /** Auslösekennlinie der Sicherung */
+  kennlinie?: Kennlinie;
 }
 
 export interface Leitung {

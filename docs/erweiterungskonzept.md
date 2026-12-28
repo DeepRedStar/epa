@@ -22,8 +22,8 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | --- | --- | --- |
 | Verschiedene Schaltungen | **vorhanden** seit 0.13.0, siehe [Schaltungen](schaltungen.md) | Dimmer, Melder, Zeitschaltung, Stromlaufplan |
 | Schaltbare Steckdosen | **vorhanden** seit 0.13.0 | – |
-| Großverbraucher nach Kategorie | acht Vorlagen mit Leistung und Phasen | Kategorien, Besonderheiten, eigene Vorlagen |
-| Motoren | nein | Motorwerte, Anlauf, Motorschutz |
+| Großverbraucher nach Kategorie | **vorhanden** seit 0.14.0, siehe [Großverbraucher](grossverbraucher.md) | Vorrangschaltung, zweiphasiger Herd |
+| Motoren | **vorhanden** seit 0.14.0 | Betriebsart, Anlasser im Verteiler |
 | Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0 | Außenbereich, Nebengebäude |
 | Hausanschluss (HAK) | nein | Phasen, Absicherung, Netzform, Leistungsbilanz |
 | Nassräume und Außenanlagen | nein | Raumart, Schutzbereiche, Schutzart |
@@ -340,7 +340,7 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 | Paket | Inhalt | Braucht | Aufwand |
 | --- | --- | --- | --- |
 | A | Schaltungen, schaltbare Steckdosen, Adernzahl (fertig bis auf Dimmer und Melder) | – | mittel |
-| B | Kategorien, eigene Großverbraucher, Motoren | – | mittel |
+| B | Kategorien, eigene Großverbraucher, Motoren (fertig) | – | mittel |
 | C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität | echte Regelwerte zur Abnahme | groß |
 | D | Bestandsaufnahme, Status, Fotos, Befund | Server für Fotos | groß |
 | E | Prüf-, Abnahme- und Übergabeprotokoll, Revisionssicherheit | C, für Änderungen auch D | groß |

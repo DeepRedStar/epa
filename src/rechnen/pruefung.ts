@@ -1,8 +1,10 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
-import type { Aussenleiter, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
+import type { Aussenleiter, FiArt, Kennlinie, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
 import type { Stromkreis, Stromkreise, Weg } from '../modell/leitungswege';
 import { geraet, geraetName, istVerteiler, verteiler } from '../modell/projekt';
 import { adernErmitteln, umwege, verlegteAdern, type Adern } from '../modell/schaltung';
+import { fiArtVon, hoechsteFiArt, motorVon } from '../modell/grossgeraete';
+import { anlaufPruefen, aufnahme, motorHinweise } from './motor';
 import type { Regeln } from './regeln';
 import { ohneSchaltung, relaisIn, schaltungenPruefen, type SchaltPruefung } from './schaltungen';
 import { kreisBerechnen, leistung, schlimmste, strom, zahlText, type Bedingungen, type KreisErgebnis, type Meldung, type TeilErgebnis, type Verbraucher } from './stromkreis';
@@ -23,6 +25,10 @@ export interface KreisPruefung extends KreisErgebnis {
   arten: ('socket' | 'lamp' | 'big')[];
   /** Nur bei Zuleitungen: Strom je Außenleiter */
   strom?: [number, number, number];
+  /** Nur mit Motor oder nach Vorgabe */
+  kennlinie?: Kennlinie;
+  /** Höchster FI-Typ, den ein Gerät verlangt */
+  fiArt?: FiArt;
 }
 
 export interface VerteilerPruefung extends VerteilerErgebnis {
@@ -43,6 +49,8 @@ export interface Pruefung {
   schaltungen: SchaltPruefung[];
   /** Schalter und Leuchten ohne Schaltung */
   ohneSchaltung: Meldung[];
+  /** Fehlende Angaben je Großverbraucher */
+  geraete: Map<number, Meldung[]>;
 }
 
 /**
@@ -92,7 +100,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   };
   const verbraucher = (id: number, faktoren: Map<number, number>): Verbraucher => {
     const d = geraet(S, id)!;
-    return { name: geraetName(d), art: istVerteiler(d) || d.t === 'dose' ? 'switch' : (d.t as Verbraucher['art']), p: d.p, ph: d.ph, cos: d.cos, f: faktoren.get(raumJe.get(id)?.raum.id ?? -1) };
+    return { name: geraetName(d), art: istVerteiler(d) || d.t === 'dose' ? 'switch' : (d.t as Verbraucher['art']), p: aufnahme(d, r), ph: d.ph, ...(d.t === 'big' && d.steck ? { steck: true } : {}), cos: d.cos, f: faktoren.get(raumJe.get(id)?.raum.id ?? -1) };
   };
   /** Strom je Außenleiter für die Zuleitung: Je Außenleiter zählt ein Raum höchstens mit seiner Höchstlast. */
   const zuleitungStrom = (eigene: KreisPruefung[], leiter: Record<number, Aussenleiter>) => [1, 2, 3].map((L) => {
@@ -107,20 +115,29 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     }
     return [...jeRaum].reduce((summe, [id, s]) => summe + s.I * (s.W ? Math.min(1, (raeume.get(id)?.max ?? Infinity) / s.W) : 1), 0);
   }) as [number, number, number];
-  const rechnen = (kreis: Stromkreis, vor?: number | null): KreisPruefung => {
+  const rechnen = (kreis: Stromkreis, vor?: number | null, zuleitung?: { l: number; A: number }): KreisPruefung => {
     const vorgaben = vorgabenVon(kreis), bedingungen = bedingungenVon(kreis, vorgaben);
     const { faktoren, hinweise } = raumTeile(kreis), index = new Map(kreis.abschnitte.map((a, j) => [a.nach, j])), umweg = umwege(S, kreis, wege);
     const teile = kreis.abschnitte.map((a) => {
       return { id: a.leitung, vor: index.get(a.von) ?? null, l: wege.get(a.leitung)?.l ?? null, last: verbraucher(a.nach, faktoren), umweg: umweg.get(a.nach) };
     });
     const e = kreisBerechnen(teile, bedingungen, r, vor);
+    // Motoren und Geräte, die allein bleiben sollen
+    const geraete = kreis.abschnitte.map((a) => geraet(S, a.nach)!);
+    const strecke = (i: number): number | null => { const t = teile[i], davor = t.vor == null ? 0 : strecke(t.vor); return t.l == null || davor == null ? null : t.l + davor; };
+    const motoren = geraete.flatMap((d, i) => { const k = motorVon(d)?.k; return k == null ? [] : [{ v: teile[i].last, k, l: strecke(i), du: e.teile[i].du }]; });
+    const anlauf = anlaufPruefen(motoren, { In: e.In, A: e.A, Ib: e.Ib, gleich: bedingungen.gleich, kennlinie: vorgaben.kennlinie, zuleitung }, r);
+    hinweise.push(...geraete.flatMap((d) => motorHinweise(d, geraetName(d))), ...anlauf.meldungen);
+    const verbrauchen = geraete.filter((_, i) => leistung(teile[i].last, r) > 0);
+    if (verbrauchen.length > 1) for (const d of verbrauchen) if (d.t === 'big' && d.eigen) hinweise.push({ stufe: 'pruefen', text: `„${geraetName(d)}“ soll einen eigenen Stromkreis haben, hier hängen weitere Verbraucher.` });
+    const fiArt = hoechsteFiArt(geraete.map(fiArtVon));
     if (hinweise.length) for (const x of [e, ...e.teile]) { x.meldungen = [...x.meldungen, ...hinweise]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); }
     if (kreis.abschnitte.some((a) => geraet(S, a.nach)!.t === 'sub')) {
       const m: Meldung = { stufe: 'unzulaessig', text: 'Der Unterverteiler hängt nicht direkt am Hauptverteiler und wird nicht mitgerechnet.' };
       for (const x of [e, ...e.teile]) { x.meldungen = [m, ...x.meldungen]; x.stufe = 'unzulaessig'; }
     }
     const arten = [...new Set(teile.map((t) => t.last.art))].filter((a) => a !== 'switch');
-    return { ...e, arten, kreis, vorgaben, bedingungen, haeufungPlan: haeufung[kreis.nr] };
+    return { ...e, ...(anlauf.kennlinie ? { kennlinie: anlauf.kennlinie } : {}), ...(fiArt ? { fiArt } : {}), arten, kreis, vorgaben, bedingungen, haeufungPlan: haeufung[kreis.nr] };
   };
 
   const ergebnis: KreisPruefung[] = [], unter: VerteilerPruefung[] = [];
@@ -134,7 +151,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const last = zuleitungStrom(eigene, v.leiter);
     const e = zuleitungBerechnen({ id: k.wurzel, l, strom: last, groessteSicherung: Math.max(0, ...eigene.map((x) => x.In)) }, bedingungen, r);
     ergebnis[k.nr] = { ...e, arten: [], kreis: k, vorgaben, bedingungen, haeufungPlan: haeufung[k.nr], strom: last.map((i) => i * bedingungen.gleich) as KreisPruefung['strom'] };
-    for (const x of eigene) ergebnis[x.kreis.nr] = rechnen(x.kreis, l == null ? null : e.duMax);
+    for (const x of eigene) ergebnis[x.kreis.nr] = rechnen(x.kreis, l == null ? null : e.duMax, l == null ? undefined : { l, A: e.A });
     unter.push({ ...v, id: k.speist, name: geraetName(d), zuleitung: k.nr });
   }
   const b = verteiler(S), haupt = verteilerPruefen(vKreise(ergebnis.filter((k) => k.kreis.verteiler === b?.id)), S.belegung, S.reihen, r, b ? relaisIn(S, kreise, b.id, r) : []);
@@ -154,6 +171,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     if (zuViel.length) { k.meldungen = [...k.meldungen, { stufe: 'pruefen', text: `${zuViel.length === 1 ? 'Eine Leitung braucht' : `${zuViel.length} Leitungen brauchen`} mehr Adern, als ein Kabel hat.` }]; k.stufe = schlimmste([k.stufe, 'pruefen']); }
   }
   return {
+    geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, motorHinweise(d, geraetName(d))]).filter((x) => x[1].length)),
     adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),
     kreise: ergebnis, leitungen: new Map(ergebnis.flatMap((e) => e.teile.map((t) => [t.id, t]))),
     verteiler: [{ ...haupt, id: b?.id ?? 0, name: unter.length ? 'Hauptverteiler' : 'Verteiler' }, ...unter],

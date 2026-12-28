@@ -17,6 +17,8 @@ export interface Verbraucher {
   cos?: number;
   /** Faktor aus der Höchstlast des Raums, sonst 1 */
   f?: number;
+  /** Hängt an einer Steckdose */
+  steck?: boolean;
 }
 
 export interface Teilstueck {
@@ -140,7 +142,7 @@ export function kreisBerechnen(teile: Teilstueck[], b: Bedingungen, r: Regeln, v
   const izVon = belastbarkeit(b, dreiphasig, r, melde), grenze = r.spannungsfall.grenzeProzent, duVor = vor ?? 0;
 
   // Sicherung und Querschnitt: Vorgabe des Nutzers oder kleinster passender Wert
-  const mindest = r.mindestNennstrom[lasten.some((v) => v.art === 'socket') ? 'mitSteckdose' : 'sonst'];
+  const mindest = r.mindestNennstrom[lasten.some((v) => v.art === 'socket' || v.steck) ? 'mitSteckdose' : 'sonst'];
   const groesste = r.nennstroeme[r.nennstroeme.length - 1];
   let In = b.In ?? r.nennstroeme.find((n) => passt(Math.max(Ib, mindest), n)) ?? groesste;
   if (b.In == null && b.A != null && !passt(In, izVon(b.A))) {

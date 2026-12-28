@@ -6,7 +6,10 @@ import { GERAETE } from '../modell/projekt';
 import { gruppenVon, kennung, NACHLAUF, SCHALTER, schalterArt, SCHALTUNGEN, type SchalterArt } from '../modell/schaltung';
 import { betrag, type Materialliste, type Position } from '../rechnen/material';
 import type { VerteilerPruefung } from '../rechnen/pruefung';
-import { platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
+import { geraetLeistung } from '../rechnen/raumlast';
+import { strom } from '../rechnen/stromkreis';
+import { ANLAUF, MOTORSCHUTZ } from '../modell/grossgeraete';
+import { aufschrift, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { geraetOrtName } from './schaltleiste';
 import { geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
@@ -16,7 +19,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, schaltungen: true, material: true, preise: false };
+export const auswahlDruck = { plan: true, verteiler: true, schaltungen: true, gross: true, material: true, preise: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -81,8 +84,8 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
   const teile = e.gruppen.flatMap((g) => {
     const nr = g.fi ? ++fiNr : 0;
     return [
-      ...(g.fi ? [{ te: TE_FI, oben: `FI ${nr}`, unten: `${kurz(g.fi.In)} A`, farbe: 'var(--ink)' }] : []),
-      ...g.kreise.map((k) => ({ te: teKreis(k), oben: String(k.nr + 1), unten: `${kurz(k.In)} A`, farbe: farbe(k.nr, '') })),
+      ...(g.fi ? [{ te: TE_FI, oben: `FI ${nr}`, unten: `${kurz(g.fi.In)} A${g.fiArt ? ` Typ ${g.fiArt}` : ''}`, farbe: 'var(--ink)' }] : []),
+      ...g.kreise.map((k) => ({ te: teKreis(k), oben: String(k.nr + 1), unten: aufschrift(k), farbe: farbe(k.nr, '') })),
     ];
   });
   teile.push(...e.relais.map((x) => ({ te: x.te, oben: x.kennung, unten: x.key === 'treppenlicht' ? 'Zeit' : 'Stoß', farbe: 'var(--mute)' })));
@@ -94,10 +97,10 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
   }).join('')}</svg>`;
   fiNr = 0;
   const zeilen = e.gruppen.map((g) => {
-    const kopf = g.fi ? `FI ${++fiNr}, ${kurz(g.fi.In)} A, 4-polig` : 'Ohne FI';
+    const kopf = g.fi ? `FI ${++fiNr}, ${kurz(g.fi.In)} A, 4-polig${g.fiArt ? `, Typ ${g.fiArt}` : ''}` : 'Ohne FI';
     return `<tr class="zwischen"><th colspan="7" scope="rowgroup">${kopf}</th></tr>` + g.kreise.map((k) => {
       const p = z.pruefung!.kreise[k.nr];
-      return `<tr><td>${k.nr + 1}</td><td>${esc(kreisName(k))}</td><td class="r">${kurz(k.In)} A</td><td>${k.dreiphasig ? 'L1, L2, L3' : 'L' + e.leiter[k.id]}</td><td class="r">${z.pruefung!.adern.get(p.kreis.wurzel)!.verlegt.join(' + ')} × ${kurz(p.A)} mm²</td><td class="r">${zahl(p.Ib, 1)} A</td><td class="r">${zahl(p.duMax, 1)} %</td></tr>`;
+      return `<tr><td>${k.nr + 1}</td><td>${esc(kreisName(k))}</td><td class="r">${aufschrift(k)}</td><td>${k.dreiphasig ? 'L1, L2, L3' : 'L' + e.leiter[k.id]}</td><td class="r">${z.pruefung!.adern.get(p.kreis.wurzel)!.verlegt.join(' + ')} × ${kurz(p.A)} mm²</td><td class="r">${zahl(p.Ib, 1)} A</td><td class="r">${zahl(p.duMax, 1)} %</td></tr>`;
     }).join('');
   }).join('');
   return {
@@ -115,6 +118,24 @@ function schaltungsblatt(): Blatt {
   return {
     titel: 'Schaltungen',
     inhalt: `<table><thead><tr><th>Nr.</th><th>Schaltung</th><th>Bedienstellen</th><th>Geschaltet</th><th>Kreis</th><th>Hinweise</th></tr></thead><tbody>${zeilen}</tbody></table><p>Die Buchstaben stehen im Installationsplan an den Geräten. Geklemmt wird ${z.S.klemmen === 'abzweig' ? 'in Abzweigdosen' : 'in tiefen Gerätedosen'}.</p>${p.ohneSchaltung.map((m) => `<p><b>${esc(m.text)}</b></p>`).join('')}`,
+  };
+}
+
+function grossblatt(): Blatt {
+  const r = z.regeln!, w = (v: number | undefined, einheit = '') => (v == null ? 'offen' : kurz(v) + einheit);
+  const zeilen = z.S.devs.flatMap((d) => {
+    if (d.t !== 'big') return [];
+    const P = geraetLeistung(d, r), m = d.motor, nr = z.kreise.vonGeraet.get(d.id), kreis = nr == null ? undefined : z.pruefung!.kreise[nr];
+    const angaben = [
+      d.p == null && m?.I == null ? 'Leistung angenommen' : '', d.eigen ? 'eigener Stromkreis' : '', d.fi ? `FI Typ ${d.fi}` : '',
+      m ? `Motor: ${w(d.p, ' W')} an der Welle, cos φ ${w(d.cos)}, η ${w(m.eta)}, Bemessungsstrom ${w(m.I, ' A')}, Anlaufstrom ${m.k == null ? 'offen' : kurz(m.k) + '-fach'}` : '',
+      m ? `Anlauf: ${ANLAUF[m.start ?? 'direkt']}. Schutz: ${m.schutz ? MOTORSCHUTZ[m.schutz] : 'offen'}` : '',
+    ].filter(Boolean);
+    return [`<tr><td>${esc(geraetOrtName(d.id))}${d.typ ? `<br><small>${esc(d.typ)}</small>` : ''}</td><td>${d.ph === 3 ? 'dreiphasig' : 'einphasig'}, ${d.steck ? 'Steckdose' : 'fest'}</td><td class="r">${kurz(Math.round(P))} W</td><td class="r">${zahl(strom({ name: '', art: 'big', p: P, ph: d.ph, cos: d.cos }, r), 1)} A</td><td>${kreis ? `${nr! + 1}, ${aufschrift(kreis).replace(' ', '\u00a0')}` : 'offen'}</td><td>${angaben.map(esc).join('<br>')}</td></tr>`];
+  }).join('');
+  return {
+    titel: 'Großverbraucher',
+    inhalt: `<table><thead><tr><th>Gerät</th><th>Anschluss</th><th class="r">Aufnahme</th><th class="r">Strom</th><th>Kreis</th><th>Angaben</th></tr></thead><tbody>${zeilen}</tbody></table><p>Maßgeblich sind Typenschild und Anleitung des Herstellers.</p>`,
   };
 }
 
@@ -147,6 +168,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.plan ? installationsplaene(pruefung.kreise.map((k) => ({ nr: k.kreis.nr, A: k.A, In: k.In }))) : []),
     ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
+    ...(auswahlDruck.gross && z.S.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
   ];
   const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;

@@ -1,5 +1,5 @@
 /** Gemeinsamer Zustand der Oberfläche, Speicherung und Rückgängig. */
-import type { Projekt, Punkt } from '../modell/typen';
+import type { GeraeteVorlage, Projekt, Punkt } from '../modell/typen';
 import type { Ebenen } from '../import/dxf';
 import { geschoss, geschossSicht, startGeschoss } from '../modell/geschosse';
 import { stromkreiseBilden, wegeBerechnen, type Stromkreise, type Weg } from '../modell/leitungswege';
@@ -32,6 +32,8 @@ export const z = {
   P: null as { id: string } | null,
   ablage: browserAblage as Ablage,
   konto: null as Konto | null,
+  /** Eigene Vorlagen für Großverbraucher */
+  eigene: [] as GeraeteVorlage[],
   /** Projekt nur ansehen: kein Recht oder jemand anderes bearbeitet gerade */
   nurLesen: false,
   /** Geschoss, das der Plan zeigt */

@@ -2,6 +2,7 @@
 import type { Beschriftung, Geraet, Projekt } from '../modell/typen';
 import { hatFlaeche, istVerteiler } from '../modell/projekt';
 import { raumVon } from '../modell/raeume';
+import { aufnahme } from './motor';
 import type { Regeln } from './regeln';
 
 export interface Raumlast {
@@ -13,7 +14,7 @@ export interface Raumlast {
 }
 
 /** Leistung eines Geräts in W, ohne Angabe die Annahme der Regeldatei */
-export const geraetLeistung = (d: Geraet, r: Regeln) => (istVerteiler(d) || d.t === 'switch' || d.t === 'dose' ? 0 : d.p ?? r.annahmeLeistung[d.t as 'socket' | 'lamp' | 'big']);
+export const geraetLeistung = (d: Geraet, r: Regeln) => (istVerteiler(d) || d.t === 'switch' || d.t === 'dose' ? 0 : aufnahme(d, r) ?? r.annahmeLeistung[d.t as 'socket' | 'lamp' | 'big']);
 
 export function raumlasten(S: Projekt, r: Regeln): Map<number, Raumlast> {
   const lasten = new Map<number, Raumlast>(S.labels.filter(hatFlaeche).map((raum) => [raum.id, { raum, summe: 0, max: 0 }]));

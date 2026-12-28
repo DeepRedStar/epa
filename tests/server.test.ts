@@ -129,6 +129,26 @@ describe('Einladungen und Rollen', () => {
   });
 });
 
+describe('Eigene Gerätevorlagen', () => {
+  const saege = { name: 'Säge', p: 4000, ph: 3, motor: { k: 6 }, boese: 1 };
+  it('gelten für die ganze Firma, ändern dürfen sie Meister und Admins', async () => {
+    expect((await new Besucher().ruf('GET', '/geraetevorlagen')).status).toBe(401);
+    expect((await azubi.ruf('POST', '/geraetevorlagen', saege)).status).toBe(403);
+    const { d } = await chef.ruf('POST', '/geraetevorlagen', saege);
+    expect((await azubi.ruf('GET', '/geraetevorlagen')).d).toEqual([{ id: d.id, name: 'Säge', p: 4000, ph: 3, motor: { k: 6 } }]);
+    expect((await fremd.ruf('GET', '/geraetevorlagen')).d).toEqual([]);
+    // Gleicher Name ersetzt
+    expect((await chef.ruf('POST', '/geraetevorlagen', { name: 'Säge', p: 5000 })).d.id).toBe(d.id);
+    expect((await chef.ruf('GET', '/geraetevorlagen')).d).toEqual([{ id: d.id, name: 'Säge', p: 5000 }]);
+    expect((await chef.ruf('POST', '/geraetevorlagen', { name: ' ' })).status).toBe(400);
+    expect((await chef.ruf('POST', '/geraetevorlagen', { name: 'x', link: 'javascript:1' })).status).toBe(400);
+    expect((await azubi.ruf('DELETE', '/geraetevorlagen/' + d.id)).status).toBe(403);
+    expect((await fremd.ruf('DELETE', '/geraetevorlagen/' + d.id)).status).toBe(404);
+    expect((await chef.ruf('DELETE', '/geraetevorlagen/' + d.id)).status).toBe(200);
+    expect((await chef.ruf('GET', '/geraetevorlagen')).d).toEqual([]);
+  });
+});
+
 describe('Projekte', () => {
   let id = '';
   it('legt an, speichert und erkennt veraltete Stände', async () => {

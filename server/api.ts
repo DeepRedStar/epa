@@ -2,7 +2,7 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { DatenFehler, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
+import { DatenFehler, geraeteVorlageLesen, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import type { Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
@@ -311,6 +311,25 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     const ich = nurBetreiber(c), id = kennung(c), gesperrt = (await koerper(c)).gesperrt === true;
     if (id === ich.firma_id) nein(409, 'Die eigene Firma lässt sich nicht sperren.');
     if (!(await db.q('UPDATE firma SET gesperrt = $2 WHERE id = $1 RETURNING 1', [id, gesperrt])).length) nein(404, 'Nicht gefunden.');
+    return c.json({ ok: true });
+  });
+
+  /* Eigene Gerätevorlagen: Alle in der Firma nutzen sie, Meister und Admins pflegen sie. */
+
+  const nurMeister = (c: K) => { if (c.var.ich.rolle === 'mitarbeiter') nein(403, 'Vorlagen der Firma ändern nur Meister und Admins.'); return c.var.ich; };
+  app.get('/geraetevorlagen', async (c) => c.json((await db.q('SELECT id, daten FROM geraetevorlage WHERE firma_id = $1 ORDER BY lower(name)', [c.var.ich.firma_id])).map((v) => ({ ...v.daten, id: v.id }))));
+  /** Gleicher Name ersetzt die vorhandene Vorlage */
+  app.post('/geraetevorlagen', async (c) => {
+    const ich = nurMeister(c), v = geraeteVorlageLesen(await koerper(c));
+    return c.json(await db.tx(async (a) => {
+      await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
+      if ((await a.q('SELECT count(*)::int AS n FROM geraetevorlage WHERE firma_id = $1 AND name <> $2', [ich.firma_id, v.name]))[0].n >= 500) nein(409, 'Mehr als 500 eigene Vorlagen sind nicht möglich.');
+      return (await a.q('INSERT INTO geraetevorlage (firma_id, name, daten) VALUES ($1, $2, $3) ON CONFLICT (firma_id, name) DO UPDATE SET daten = excluded.daten RETURNING id', [ich.firma_id, v.name, JSON.stringify(v)]))[0];
+    }));
+  });
+  app.delete('/geraetevorlagen/:id', async (c) => {
+    const ich = nurMeister(c);
+    if (!(await db.q('DELETE FROM geraetevorlage WHERE id = $1 AND firma_id = $2 RETURNING 1', [kennung(c), ich.firma_id])).length) nein(404, 'Diese Vorlage gibt es nicht mehr.');
     return c.json({ ok: true });
   });
 

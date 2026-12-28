@@ -11,7 +11,7 @@ import { anmeldeSeite, hatServer, rechtliches } from './konto';
 import { einpassen } from './plan';
 import { zugangEnde, zugangHolen } from './teilen';
 import { schritte, schrittWaehlen } from './werkzeuge';
-import { aendern, aktuell, berechnen, speichern, vorlagen, vorlagenHolen, z, type Schritt } from './zustand';
+import { aendern, aktuell, berechnen, speichern, vorlagen, vorlagenHolen, z, zeichnen, type Schritt } from './zustand';
 
 let projekte: ProjektInfo[] = [];
 const neuerName = () => $<HTMLInputElement>('np')?.value.trim() || 'Projekt ' + (projekte.length + 1);
@@ -55,6 +55,9 @@ function zeigen(id: string, S: Projekt, step: Schritt) {
   z.step = step;
   z.undo = [];
   z.redo = [];
+  // Ohne die eigenen Vorlagen lässt sich weiterarbeiten, deshalb nicht darauf warten
+  z.eigene = [];
+  z.ablage.geraeteVorlagen().then((l) => { if (z.P?.id === id) { z.eigene = l; if (l.length) zeichnen(); } }, () => {});
   $('home').hidden = true;
   $('app').inert = false;
   berechnen();

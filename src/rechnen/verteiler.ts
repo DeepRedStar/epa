@@ -2,12 +2,15 @@
  * Verteiler: Stromkreise auf FI-Schutzschalter und Außenleiter verteilen
  * (Automatik) und eine Belegung prüfen. Reine Funktionen ohne Oberfläche.
  */
-import type { Aussenleiter, Belegung, FiGruppe } from '../modell/typen';
+import type { Aussenleiter, Belegung, FiArt, FiGruppe, Kennlinie } from '../modell/typen';
+import { hoechsteFiArt } from '../modell/grossgeraete';
 import type { KreisPruefung } from './pruefung';
 import type { Regeln } from './regeln';
 import type { Relais } from './schaltungen';
 import { schlimmste, type Meldung, type Stufe } from './stromkreis';
 
+/** Aufschrift einer Sicherung, die Kennlinie nur wenn sie feststeht */
+export const aufschrift = (k: { In: number; kennlinie?: Kennlinie }) => `${k.kennlinie ?? ''}${String(k.In).replace('.', ',')}${k.kennlinie ? '' : ' A'}`;
 /** Platzbedarf in Teilungseinheiten */
 export const TE_FI = 4;
 export const teKreis = (k: { dreiphasig: boolean }) => (k.dreiphasig ? 3 : 1);
@@ -25,6 +28,8 @@ export interface VKreis {
   zuleitung?: boolean;
   /** Strom je Außenleiter, wenn ungleich */
   strom?: Leiterstroeme;
+  kennlinie?: Kennlinie;
+  fiArt?: FiArt;
 }
 
 type Leiterstroeme = [number, number, number];
@@ -32,6 +37,8 @@ type Leiterstroeme = [number, number, number];
 export interface GruppenErgebnis {
   /** null: Stromkreise ohne FI */
   fi: FiGruppe | null;
+  /** FI-Typ, den die Geräte dahinter verlangen; ohne Angabe undefiniert */
+  fiArt?: FiArt;
   kreise: VKreis[];
   strom: Leiterstroeme;
   stufe: Stufe;
@@ -56,7 +63,7 @@ export interface VerteilerErgebnis {
 const z = (v: number) => v.toFixed(1).replace('.', ',');
 
 export const vKreise = (kreise: KreisPruefung[]): VKreis[] => kreise.map((k) => ({
-  id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, arten: k.arten,
+  id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, arten: k.arten, ...(k.kennlinie ? { kennlinie: k.kennlinie } : {}), ...(k.fiArt ? { fiArt: k.fiArt } : {}),
   ...(k.strom ? { zuleitung: true, strom: k.strom } : {}),
 }));
 
@@ -143,7 +150,9 @@ export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefine
           : { stufe: 'ok', text: k.zuleitung ? `Zuleitung ${k.nr + 1}: Die FI sitzen im Unterverteiler.` : `Stromkreis ${k.nr + 1} darf ohne FI bleiben.` });
       }
     }
-    return { fi, kreise: ks, strom, meldungen, stufe: schlimmste(meldungen.map((m) => m.stufe)) };
+    const fiArt = fi ? hoechsteFiArt(ks.map((k) => k.fiArt)) : undefined, wegen = ks.filter((k) => k.fiArt === fiArt).map((k) => k.nr + 1);
+    if (fiArt) meldungen.push({ stufe: 'ok', text: `FI Typ ${fiArt} nötig wegen ${wegen.length > 1 ? 'der Stromkreise' : 'Stromkreis'} ${wegen.join(', ')}` });
+    return { fi, ...(fiArt ? { fiArt } : {}), kreise: ks, strom, meldungen, stufe: schlimmste(meldungen.map((m) => m.stufe)) };
   };
   const gruppen = b.fis.map((fi) => gruppe(fi, fi.kreise.flatMap((id) => {
     const k = offen.get(id);

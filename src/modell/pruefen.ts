@@ -4,8 +4,9 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Aussenleiter, Belegung, Beschriftung, Geraet, Geschoss, KreisVorgaben, Leitung, Oeffnung, Projekt, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
+import type { Anlaufart, Aussenleiter, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Kennlinie, KreisVorgaben, Leitung, Motor, Oeffnung, Projekt, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
 import { aufNeuenStand } from './geschosse';
+import { istLink } from './grossgeraete';
 
 type Obj = Record<string, unknown>;
 const fehler = (was: string): never => { throw new DatenFehler(`Ungültige Projektdaten: ${was}`); };
@@ -38,12 +39,30 @@ const oeffnungLesen = (x: unknown): Oeffnung => {
   return { id: ganz(o.id, 'Öffnung'), t: einer(o.t, ['door', 'window'] as const, 'Öffnung'), w: ganz(o.w, 'Öffnung'), s: zahl(o.s, 'Öffnung'), l: zahl(o.l, 'Öffnung', 0, 100), ...optional(o, 'z', hoehenLesen) };
 };
 const reihenLesen = (v: unknown) => ganz(v, 'Reihen', 1, 100);
-const geraetLesen = (x: unknown): Geraet => {
-  const o = obj(x, 'Gerät'), was = 'Gerät';
-  const elektrisch = {
-    ...optional(o, 'name', (v) => text(v, was)), ...optional(o, 'p', (v) => zahl(v, was, 0, 1e6)),
-    ...optional(o, 'ph', (v) => einer(v, [1, 3] as const, was)), ...optional(o, 'cos', (v) => zahl(v, was, 0.01, 1)),
+const elektrischLesen = (o: Obj, was: string) => ({
+  ...optional(o, 'name', (v) => text(v, was)), ...optional(o, 'p', (v) => zahl(v, was, 0, 1e6)),
+  ...optional(o, 'ph', (v) => einer(v, [1, 3] as const, was)), ...optional(o, 'cos', (v) => zahl(v, was, 0.01, 1)),
+});
+const motorLesen = (x: unknown): Motor => {
+  const o = obj(x, 'Motor'), was = 'Motor';
+  return {
+    ...optional(o, 'eta', (v) => zahl(v, was, 0.01, 1)), ...optional(o, 'I', (v) => zahl(v, was, 0.01, 10000)), ...optional(o, 'k', (v) => zahl(v, was, 1, 100)),
+    ...optional(o, 'start', (v) => einer<Anlaufart>(v, ['direkt', 'stern', 'sternv', 'sanft', 'fu'], was)), ...optional(o, 'schutz', (v) => einer(v, ['schalter', 'eingebaut'] as const, was)),
   };
+};
+const werteLesen = (o: Obj, was: string): Geraetewerte => ({
+  ...elektrischLesen(o, was), ...optional(o, 'typ', (v) => text(v, was)),
+  ...optional(o, 'link', (v) => { const l = text(v, was, 500); return istLink(l) ? l : fehler('Webadresse'); }),
+  ...(o.eigen === true ? { eigen: true as const } : {}), ...(o.steck === true ? { steck: true as const } : {}),
+  ...optional(o, 'fi', (v) => einer(v, ['A', 'F', 'B'] as const, was)), ...optional(o, 'motor', motorLesen),
+});
+/** Vorlage einer Firma, die ID vergibt die Ablage */
+export function geraeteVorlageLesen(x: unknown): Omit<GeraeteVorlage, 'id'> {
+  const o = obj(x, 'Vorlage'), name = text(o.name, 'Name der Vorlage', 40).trim();
+  return { ...werteLesen(o, 'Vorlage'), name: name || fehler('Name der Vorlage'), ...optional(o, 'h', (v) => zahl(v, 'Vorlage', 0, 100)) };
+}
+const geraetLesen = (x: unknown): Geraet => {
+  const o = obj(x, 'Gerät'), was = 'Gerät', elektrisch = o.t === 'big' ? werteLesen(o, was) : elektrischLesen(o, was);
   if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
   return {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
@@ -56,6 +75,7 @@ const vorgabenLesen = (x: unknown): KreisVorgaben => {
   return {
     ...optional(o, 'A', z), ...optional(o, 'In', z), ...optional(o, 'verlegeart', (v) => einer<Verlegeart>(v, ['A2', 'B2', 'C'], was)),
     ...optional(o, 'temp', z), ...optional(o, 'haeufung', z), ...optional(o, 'gleich', (v) => zahl(v, was, 0, 1)),
+    ...optional(o, 'kennlinie', (v) => einer<Kennlinie>(v, ['B', 'C', 'D'], was)),
   };
 };
 const leitungLesen = (x: unknown): Leitung => {

@@ -1,7 +1,7 @@
 /** Ansicht des Verteilers: Reiheneinbaugeräte je FI, verschiebbar mit Maus, Finger oder über die Seitenleiste. */
 import type { Aussenleiter, Belegung, WandGeraet } from '../modell/typen';
 import { finden, geraet, geraetName, neueId } from '../modell/projekt';
-import { kreisVerschieben, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
+import { kreisVerschieben, aufschrift, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
 import { $, esc, farbe, kurz, toast, zahl } from './hilfen';
 import { aendern, z, zeichnen } from './zustand';
 import { auswaehlen } from './werkzeuge';
@@ -43,13 +43,13 @@ export const fiHinzufuegen = () => belegungAendern((b) => { b.fis.push({ id: neu
 
 function sicherung(k: VKreis) {
   const leiter = k.dreiphasig ? 'L1 L2 L3' : 'L' + z.verteiler!.leiter[k.id], stufe = z.pruefung!.kreise[k.nr].stufe;
-  return `<button class="ls" data-ls="${k.id}" style="--te:${teKreis(k)};--kreis:${farbe(k.nr, '')}" aria-pressed="${z.sel === k.id}" aria-label="Stromkreis ${k.nr + 1}, ${esc(kreisName(k))}, ${kurz(k.In)} A, ${leiter}"><b>${k.nr + 1}</b><span class="hebel"></span><strong>${kurz(k.In)} A</strong><small>${leiter}</small>${stufe === 'ok' ? '' : `<i class="stufe ${stufe}"></i>`}</button>`;
+  return `<button class="ls" data-ls="${k.id}" style="--te:${teKreis(k)};--kreis:${farbe(k.nr, '')}" aria-pressed="${z.sel === k.id}" aria-label="Stromkreis ${k.nr + 1}, ${esc(kreisName(k))}, ${aufschrift(k)}, ${leiter}"><b>${k.nr + 1}</b><span class="hebel"></span><strong>${aufschrift(k)}</strong><small>${leiter}</small>${stufe === 'ok' ? '' : `<i class="stufe ${stufe}"></i>`}</button>`;
 }
 
 function gruppe(g: GruppenErgebnis, i: number) {
   const r = z.regeln!.verteiler;
   const kopf = g.fi
-    ? `<div class="fi" style="--te:4"><b>FI ${i + 1}</b><span class="hebel"></span><strong>${kurz(g.fi.In)} A</strong></div>`
+    ? `<div class="fi" style="--te:4"><b>FI ${i + 1}</b><span class="hebel"></span><strong>${kurz(g.fi.In)} A${g.fiArt ? `, Typ ${g.fiArt}` : ''}</strong></div>`
     : '';
   const bedienung = g.fi
     ? `<label>Nennstrom <select data-fi-in="${i}">${[...new Set([...r.fiNennstroeme, g.fi.In])].sort((a, b) => a - b).map((n) => `<option value="${n}"${n === g.fi!.In ? ' selected' : ''}>${kurz(n)} A</option>`).join('')}</select></label><button data-fi-weg="${i}">Entfernen</button>`

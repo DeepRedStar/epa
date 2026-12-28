@@ -1,9 +1,11 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
-import type { Projekt } from '../modell/typen';
+import type { Projekt, WandGeraet } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
 import { SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
+import { aufnahme } from './motor';
 import type { Regeln } from './regeln';
+import { strom } from './stromkreis';
 
 export interface Position {
   /** Bleibt bei Planänderungen gleich, trägt den Preis */
@@ -46,25 +48,31 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
 
   const anzahl = (t: string) => S.devs.filter((d) => d.t === t).length;
   const halb = S.gruppen.reduce((s, g) => s + (g.halb?.length ?? 0), 0);
-  dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb);
+  const gross = S.devs.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && d.ph !== 3).length, cee = gross.filter((d) => d.steck && d.ph === 3).length;
+  dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko);
   dazu('steckdose-halb', 'Geräte', 'Doppelsteckdose, eine Hälfte geschaltet', halb);
   const schalter = S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus');
   for (const art of Object.keys(SCHALTER) as SchalterArt[]) dazu(art === 'aus' ? 'schalter' : `schalter-${art}`, 'Geräte', SCHALTER[art], schalter.filter((x) => x === art).length);
   // Wo mehrere Leitungen ankommen, wird geklemmt; das braucht Platz hinter dem Einsatz
   const tief = S.devs.filter((d) => (d.t === 'socket' || d.t === 'switch') && S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1).length;
-  dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief);
+  dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
   dazu('leuchte', 'Geräte', 'Leuchtenanschluss', anzahl('lamp'));
-  dazu('anschlussdose', 'Geräte', 'Anschlussdose für Großgeräte', anzahl('big'));
+  dazu('anschlussdose', 'Geräte', 'Anschlussdose für Großgeräte', gross.length - schuko - cee);
+  dazu('cee', 'Geräte', 'CEE-Steckdose, dreiphasig', cee);
+  for (const d of gross) if (d.motor?.schutz === 'schalter') {
+    const I = d.motor.I == null && (d.p == null || d.cos == null || d.motor.eta == null) ? null : strom({ name: '', art: 'big', p: aufnahme(d, r), ph: d.ph, cos: d.cos }, r).toFixed(1).replace('.', ',');
+    dazu(`motorschutz-${I ?? 'offen'}`, 'Geräte', I ? `Motorschutzschalter, einzustellen auf ${I} A` : 'Motorschutzschalter, Einstellung offen', 1);
+  }
 
   if (S.devs.some((d) => d.t === 'board')) {
     for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen ? 1 : 0);
-    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi) dazu(`fi-${g.fi.In}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig`, 1);
+    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}`, 1);
     for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.In - b.In)) {
       const pole = q.dreiphasig ? 3 : 1;
       if (q.kreis.speist != null) dazu(`vorsicherung-${q.In}`, 'Verteiler', `Vorsicherung für Unterverteiler ${k(q.In)} A, 3-polig`, 1);
-      else dazu(`ls-${pole}x${q.In}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig`, 1);
+      else dazu(`ls-${pole}x${q.In}${q.kennlinie ? '-' + q.kennlinie : ''}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig${q.kennlinie ? ', Kennlinie ' + q.kennlinie : ''}`, 1);
     }
     for (const v of p.verteiler) for (const x of v.relais) dazu(x.key, 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
   }

@@ -1,4 +1,5 @@
 /** Schaltgruppen: Bezeichnungen, Zusammenstellen und welche Leiter dadurch in jeder Leitung liegen. */
+import { motorVon } from './grossgeraete';
 import type { Geraet, Projekt, Schaltgruppe, SchaltungsArt } from './typen';
 import type { Stromkreis, Weg } from './leitungswege';
 import { hatFlaeche, geraet, istVerteiler, neueId } from './projekt';
@@ -106,9 +107,11 @@ export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
   const V = k.verteiler, geraete = k.abschnitte.map((a) => geraet(S, a.nach)!), gruppen = imKreis(S, k).filter((x) => x.stellen.length);
   const geschaltet = new Set(gruppen.flatMap(({ g, lasten }) => lasten.filter((id) => !g.halb?.includes(id)))), folgende = new Set(gruppen.flatMap(({ g, stellen }) => (mitTaster(g.art) ? [] : stellen.slice(1))));
   const erste = new Set(gruppen.flatMap(({ g, stellen }) => (mitTaster(g.art) ? stellen : stellen.slice(0, 1))));
-  const drei = geraete.filter((d) => d.ph === 3 || istVerteiler(d)).map((d) => d.id), leiter: [string, number[]][] = [];
+  // Mit dem Anlasser im Verteiler führen beide Enden jeder Wicklung zum Motor
+  const sechs = new Set(geraete.filter((d) => d.ph === 3 && motorVon(d)?.start === 'sternv').map((d) => d.id));
+  const drei = geraete.filter((d) => (d.ph === 3 && !sechs.has(d.id)) || istVerteiler(d)).map((d) => d.id), leiter: [string, number[]][] = [];
   const braucht = (name: string, ids: number[]) => { if (ids.length) leiter.push([name, ids]); };
-  braucht(drei.length ? 'L1' : 'L', [V, ...geraete.filter((d) => d.t !== 'dose' && !geschaltet.has(d.id) && (d.t !== 'switch' || erste.has(d.id) || !folgende.has(d.id))).map((d) => d.id)]);
+  braucht(drei.length ? 'L1' : 'L', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && !geschaltet.has(d.id) && (d.t !== 'switch' || erste.has(d.id) || !folgende.has(d.id))).map((d) => d.id)]);
   if (drei.length) for (const l of ['L2', 'L3']) braucht(l, [V, ...drei]);
   for (const { g, stellen, lasten } of gruppen) {
     const n = kennung(S, g);
@@ -120,7 +123,9 @@ export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
       braucht(`geschaltet ${n}`, lasten.length ? [stellen.at(-1)!, ...lasten] : []);
     }
   }
-  braucht('N', [V, ...geraete.filter((d) => d.t !== 'dose' && (d.t !== 'switch' || S.nSchalter)).map((d) => d.id)]);
+  const mehrere = sechs.size > 1;
+  [...sechs].forEach((id, i) => { for (const l of ['U1', 'V1', 'W1', 'U2', 'V2', 'W2']) braucht(mehrere ? `${l} Motor ${i + 1}` : l, [V, id]); });
+  braucht('N', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && (d.t !== 'switch' || S.nSchalter)).map((d) => d.id)]);
 
   const stelle = new Map(k.abschnitte.map((a, i) => [a.nach, i])), r = k.abschnitte.map((): string[] => []);
   for (const [name, ids] of leiter) {
