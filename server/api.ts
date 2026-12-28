@@ -6,6 +6,7 @@ import { DatenFehler, projektLesen, vorlagenDateiLesen, vorlagenId } from '../sr
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import type { Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
+import type { Senden } from './post';
 import { Bremse, gleich, neuerSchluessel, passwortHash, passwortStimmt, pruefsumme } from './geheimnis';
 
 const KEKS = 'elektroplaner_sitzung', SITZUNG_TAGE = 30, EINLADUNG_TAGE = 7;
@@ -28,10 +29,15 @@ export interface ApiOptionen {
   adresse: (c: Context) => string;
   /** Liest die Regeldatei; sie darf im Betrieb ausgetauscht werden */
   regeln: () => Regeln;
+  /** Nur mit eingerichtetem E-Mail-Versand. `url` ist die feste Adresse der App: Der Host einer Anfrage ließe sich fälschen. */
+  post?: { senden: Senden; url: string; registrierung: boolean };
+  /** Impressum und Datenschutz des Betreibers */
+  rechtliches?: { impressum?: string; datenschutz?: string };
 }
 
 export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   const app = new Hono<Umgebung>(), jeKonto = new Bremse(10), jeAdresse = new Bremse(100);
+  const STUNDE = 3_600_000, postJeKonto = new Bremse(3, STUNDE), postJeAdresse = new Bremse(10, STUNDE), postGesamt = new Bremse(200, STUNDE);
 
   app.onError((e, c) => {
     if (e instanceof ApiFehler) return c.json({ fehler: e.message }, e.status);
@@ -69,7 +75,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   };
   const email = (v: unknown) => {
     const s = text(v, 'E-Mail-Adresse', 200).toLowerCase();
-    return /^[^\s@<>"]+@[^\s@<>"]+$/.test(s) ? s : nein(400, 'Diese E-Mail-Adresse ist ungültig.');
+    return /^[^\s@<>"(),:;[\]\\]+@[^\s@<>"(),:;[\]\\]+$/.test(s) ? s : nein(400, 'Diese E-Mail-Adresse ist ungültig.');
   };
   const passwort = (v: unknown) => (typeof v === 'string' && v.length >= 10 && v.length <= 200 ? v : nein(400, 'Das Passwort braucht mindestens 10 Zeichen.'));
   const rolle = (v: unknown) => (ROLLEN.includes(v as string) ? (v as string) : nein(400, 'Unbekannte Rolle.'));
@@ -86,7 +92,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     const t = getCookie(c, KEKS);
     if (!t) return undefined;
     return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, n.firma_id, f.name AS firma FROM sitzung s
-      JOIN nutzer n ON n.id = s.nutzer_id JOIN firma f ON f.id = n.firma_id WHERE s.token_hash = $1 AND s.laeuft_ab > now() AND n.aktiv`, [pruefsumme(t)]))[0];
+      JOIN nutzer n ON n.id = s.nutzer_id JOIN firma f ON f.id = n.firma_id WHERE s.token_hash = $1 AND s.laeuft_ab > now() AND n.aktiv AND NOT f.gesperrt`, [pruefsumme(t)]))[0];
   };
   const nachAussen = (n: Zeile | undefined) => n && { id: n.id, name: n.name, email: n.email, rolle: n.rolle, betreiber: n.betreiber, firma: n.firma };
   const neuerNutzer = async (a: Abfrage, n: { firma: string; email: string; name: string; rolle: string; hash: string; betreiber?: boolean }) => {
@@ -98,7 +104,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   /* Ohne Anmeldung */
 
-  app.get('/status', async (c) => c.json({ server: true, version: o.version, einrichten: await leer(db), nutzer: nachAussen(await angemeldet(c)) ?? null }));
+  app.get('/status', async (c) => c.json({ server: true, version: o.version, einrichten: await leer(db), registrierung: !!o.post?.registrierung, post: !!o.post, rechtliches: o.rechtliches ?? {}, nutzer: nachAussen(await angemeldet(c)) ?? null }));
 
   app.post('/einrichten', async (c) => {
     const b = await koerper(c), ip = o.adresse(c);
@@ -117,7 +123,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.post('/anmelden', async (c) => {
     const b = await koerper(c), ip = o.adresse(c), mail = String(b.email ?? '').trim().toLowerCase().slice(0, 200);
     if (jeKonto.gesperrt(mail) || jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
-    const n = (await db.q('SELECT id, passwort, aktiv FROM nutzer WHERE email = $1', [mail]))[0];
+    const n = (await db.q('SELECT n.id, n.passwort, n.aktiv AND NOT f.gesperrt AS aktiv FROM nutzer n JOIN firma f ON f.id = n.firma_id WHERE n.email = $1', [mail]))[0];
     if (!(await passwortStimmt(String(b.passwort ?? '').slice(0, 200), n?.passwort)) || !n?.aktiv) {
       jeKonto.fehlversuch(mail);
       jeAdresse.fehlversuch(ip);
@@ -137,13 +143,13 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   /** Gültige Einladung; mit `sperren` bleibt sie bis zum Ende der Transaktion reserviert */
   const einladung = async (a: Abfrage, token: unknown, sperren = false) =>
-    (await a.q(`SELECT e.*, f.name AS firma, n.email FROM einladung e LEFT JOIN firma f ON f.id = e.firma_id LEFT JOIN nutzer n ON n.id = e.nutzer_id
+    (await a.q(`SELECT e.*, f.name AS firma, coalesce(n.email, e.email) AS konto FROM einladung e LEFT JOIN firma f ON f.id = e.firma_id LEFT JOIN nutzer n ON n.id = e.nutzer_id
       WHERE e.token_hash = $1 AND e.laeuft_ab > now()${sperren ? ' FOR UPDATE OF e' : ''}`, [pruefsumme(String(token ?? ''))]))[0]
     ?? nein(404, 'Dieser Link ist abgelaufen oder wurde schon benutzt.');
 
   app.post('/einladung/pruefen', async (c) => {
     const e = await einladung(db, (await koerper(c)).token);
-    return c.json({ art: e.art, firma: e.firma, rolle: e.rolle, email: e.email });
+    return c.json({ art: e.art, firma: e.firma, rolle: e.rolle, email: e.konto });
   });
   app.post('/einladung/annehmen', async (c) => {
     const b = await koerper(c), hash = await passwortHash(passwort(b.passwort));
@@ -156,7 +162,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
         await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [id]);
         await a.q("DELETE FROM einladung WHERE nutzer_id = $1 AND art = 'passwort'", [id]);
       } else {
-        const name = text(b.name, 'Name'), mail = email(b.email);
+        const name = text(b.name, 'Name'), mail = e.email ?? email(b.email);
         const firma = e.art === 'firma' ? (await a.q('INSERT INTO firma (name) VALUES ($1) RETURNING id', [text(b.firma, 'Firma')]))[0].id : e.firma_id;
         id = await neuerNutzer(a, { firma, email: mail, name, rolle: e.art === 'firma' ? 'admin' : e.rolle, hash });
         await a.q('DELETE FROM einladung WHERE id = $1', [e.id]);
@@ -166,12 +172,48 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json({ ok: true });
   });
 
+  /* Selbst registrieren und Passwort vergessen */
+
+  /** Die Antwort ist immer gleich und kommt sofort, damit niemand herausfindet, zu welchen Adressen es ein Konto gibt. */
+  const perPost = async (c: Context, f: (post: NonNullable<ApiOptionen['post']>, mail: string) => Promise<void>) => {
+    const post = o.post ?? nein(404, 'Dieser Server verschickt keine E-Mails.'), mail = email((await koerper(c)).email), ip = o.adresse(c);
+    if (postJeKonto.gesperrt(mail) || postJeAdresse.gesperrt(ip) || postGesamt.gesperrt('')) nein(429, 'Zu viele Anfragen. Bitte versuchen Sie es in einer Stunde noch einmal.');
+    postJeKonto.fehlversuch(mail);
+    postJeAdresse.fehlversuch(ip);
+    postGesamt.fehlversuch('');
+    void f(post, mail).catch((e: Error) => console.error('E-Mail nicht verschickt:', e.message));
+    return c.json({ ok: true });
+  };
+  const postLink = async (e: { art: 'firma' | 'passwort'; email?: string; nutzer?: string }, url: string, stunden: number) => {
+    const token = neuerSchluessel();
+    await db.q('DELETE FROM einladung WHERE laeuft_ab < now()');
+    await db.q("INSERT INTO einladung (token_hash, art, email, nutzer_id, laeuft_ab) VALUES ($1, $2, $3, $4, now() + $5 * interval '1 hour')", [pruefsumme(token), e.art, e.email ?? null, e.nutzer ?? null, stunden]);
+    return `${url}/#einladung=${token}`;
+  };
+  const konto = async (mail: string) => (await db.q('SELECT n.id, n.aktiv AND NOT f.gesperrt AS aktiv FROM nutzer n JOIN firma f ON f.id = n.firma_id WHERE n.email = $1', [mail]))[0];
+  const IGNORIEREN = 'Wenn Sie das nicht angefordert haben, können Sie diese E-Mail ignorieren.';
+
+  app.post('/registrieren', (c) => {
+    if (!o.post?.registrierung) nein(403, 'Auf diesem Server gibt es Konten nur auf Einladung.');
+    return perPost(c, async ({ senden, url }, mail) => {
+      if (await konto(mail)) {
+        await senden(mail, 'Sie haben schon ein Konto', `Guten Tag,\n\nfür diese E-Mail-Adresse gibt es beim Elektroplaner bereits ein Konto. Hier melden Sie sich an:\n\n${url}/\n\nFalls Sie Ihr Passwort nicht mehr wissen, wählen Sie dort „Passwort vergessen“.\n\n${IGNORIEREN}\n`);
+      } else {
+        await senden(mail, 'Bitte bestätigen Sie Ihre E-Mail-Adresse', `Guten Tag,\n\nmit diesem Link bestätigen Sie Ihre E-Mail-Adresse und legen Ihr Konto beim Elektroplaner an:\n\n${await postLink({ art: 'firma', email: mail }, url, 24)}\n\nDer Link gilt 24 Stunden und nur einmal. ${IGNORIEREN}\n`);
+      }
+    });
+  });
+  app.post('/passwort-vergessen', (c) => perPost(c, async ({ senden, url }, mail) => {
+    const n = await konto(mail);
+    if (n?.aktiv) await senden(mail, 'Neues Passwort festlegen', `Guten Tag,\n\nmit diesem Link legen Sie ein neues Passwort für den Elektroplaner fest:\n\n${await postLink({ art: 'passwort', nutzer: n.id }, url, 1)}\n\nDer Link gilt eine Stunde und nur einmal. ${IGNORIEREN}\n`);
+  }));
+
   /** Kundenansicht: immer die zuletzt freigegebene Version, nur der dafür gespeicherte Stand */
   app.post('/kunde', async (c) => {
     const token = String((await koerper(c)).token ?? '').slice(0, 100);
-    return c.json((await db.q(`SELECT v.nr, v.erstellt, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM kundenlink l
+    return c.json({ rechtliches: o.rechtliches ?? {}, ...((await db.q(`SELECT v.nr, v.erstellt, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM kundenlink l
       JOIN projekt p ON p.id = l.projekt_id JOIN firma f ON f.id = p.firma_id JOIN version v ON v.projekt_id = p.id
-      WHERE l.token = $1 ORDER BY v.nr DESC LIMIT 1`, [token]))[0] ?? nein(404, 'Dieser Link ist nicht mehr gültig. Bitte fragen Sie Ihren Elektrobetrieb.'));
+      WHERE l.token = $1 AND NOT f.gesperrt ORDER BY v.nr DESC LIMIT 1`, [token]))[0] ?? nein(404, 'Dieser Link ist nicht mehr gültig. Bitte fragen Sie Ihren Elektrobetrieb.')) });
   });
 
   /* Ab hier nur mit Anmeldung */
@@ -253,6 +295,23 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     const ich = nurAdmin(c), id = kennung(c);
     if (!(await db.q('SELECT 1 FROM nutzer WHERE id = $1 AND firma_id = $2 AND aktiv', [id, ich.firma_id])).length) nein(404, 'Nicht gefunden.');
     return c.json(await einladen(ich, { art: 'passwort', nutzer: id }));
+  });
+
+  /* Betreiber: Überblick über alle Firmen, ohne Einblick in deren Projekte */
+
+  const nurBetreiber = (c: K) => { if (!c.var.ich.betreiber) nein(403, 'Das darf nur der Betreiber des Servers.'); return c.var.ich; };
+  app.get('/firmen', async (c) => {
+    const ich = nurBetreiber(c);
+    return c.json(await db.q(`SELECT f.id, f.name, f.erstellt, f.gesperrt, f.id = $1 AS eigene,
+      (SELECT count(*)::int FROM nutzer n WHERE n.firma_id = f.id) AS nutzer, (SELECT count(*)::int FROM projekt p WHERE p.firma_id = f.id) AS projekte,
+      (SELECT n.email FROM nutzer n WHERE n.firma_id = f.id AND n.rolle = 'admin' AND n.aktiv ORDER BY n.erstellt LIMIT 1) AS kontakt
+      FROM firma f ORDER BY f.erstellt DESC`, [ich.firma_id]));
+  });
+  app.patch('/firmen/:id', async (c) => {
+    const ich = nurBetreiber(c), id = kennung(c), gesperrt = (await koerper(c)).gesperrt === true;
+    if (id === ich.firma_id) nein(409, 'Die eigene Firma lässt sich nicht sperren.');
+    if (!(await db.q('UPDATE firma SET gesperrt = $2 WHERE id = $1 RETURNING 1', [id, gesperrt])).length) nein(404, 'Nicht gefunden.');
+    return c.json({ ok: true });
   });
 
   /* Projekte. $1 bis $3 sind immer Firma, Nutzer und Rolle aus der Sitzung. */

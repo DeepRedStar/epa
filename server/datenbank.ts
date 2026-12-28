@@ -99,6 +99,10 @@ const SCHRITTE = [
      token text NOT NULL UNIQUE,
      erstellt timestamptz NOT NULL DEFAULT now()
    );`,
+  // 4: Offene Registrierung. Einladungen ohne Absender kommen per E-Mail; "email" ist dann die bestätigte Adresse.
+  `ALTER TABLE einladung ALTER COLUMN erstellt_von DROP NOT NULL;
+   ALTER TABLE einladung ADD COLUMN email text;
+   ALTER TABLE firma ADD COLUMN gesperrt boolean NOT NULL DEFAULT false;`,
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {

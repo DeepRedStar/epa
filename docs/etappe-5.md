@@ -1,6 +1,6 @@
 # Etappe 5: Server, Nutzer und Teilen
 
-Stand: Teilschritte 1 bis 3 sind fertig, die offene Registrierung fehlt noch.
+Stand: alle vier Teilschritte sind fertig.
 
 ## Entschieden (2026-12-28)
 
@@ -69,9 +69,19 @@ Stand: Teilschritte 1 bis 3 sind fertig, die offene Registrierung fehlt noch.
 - Wiederherstellen ersetzt nur den Arbeitsstand und lässt sich rückgängig machen.
 - Versionen gibt es nur mit Server, nicht im Browser-Modus.
 
+## Offene Registrierung im Einzelnen
+
+- Aus ist sie, solange der Betreiber sie nicht einschaltet und den E-Mail-Versand einrichtet.
+- Gespeichert wird bis zur Bestätigung nur ein Link mit Adresse, der nach 24 Stunden verfällt. Passwort-Links gelten eine Stunde.
+- Die Antwort ist immer gleich. Niemand erfährt, ob es zu einer Adresse ein Konto gibt.
+- Je Stunde höchstens 3 E-Mails an dieselbe Adresse, 10 je Besucher und 200 insgesamt.
+- Links in E-Mails nutzen die fest eingestellte Adresse der App, nie die der Anfrage.
+- Der Betreiber sieht je Firma Name, Admin-Adresse, Anzahl der Nutzer und Projekte. Sperren löscht nichts.
+- Eine Begrenzung des Speicherplatzes je Firma gibt es noch nicht.
+
 ## Teilschritte
 
 1. **Server und Anmeldung (fertig):** Node.js und PostgreSQL im Docker Compose, Firmen, Rollen, Einladungen, Projekte zentral speichern, Browser-Projekte übernehmen.
 2. **Teilen (fertig):** Sichtbarkeit je Projekt, Lese- und Bearbeitungsrecht, Bearbeitungssperre.
 3. **Versionen und Kundenlink (fertig):** Freigabe, Verlauf, Wiederherstellen, Kundenansicht.
-4. **Offene Registrierung:** Mailversand, Bestätigung, Schutz vor Missbrauch.
+4. **Offene Registrierung (fertig):** Mailversand, Bestätigung, Schutz vor Missbrauch.

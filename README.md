@@ -46,7 +46,7 @@ npm run dev
 | 2 | Rechenkern: Querschnitt, Absicherung, Spannungsfall | fertig, mit Platzhalterwerten |
 | 3 | Verteiler: Automatik, Belegung von Hand, Prüfung | fertig, mit Platzhalterwerten |
 | 4 | Unterlagen: Installationsplan, Verteilerplan, Materialliste | fertig, mit Platzhalterwerten |
-| 5 | Server, Nutzer, Teilen, Docker | fertig bis auf die offene Registrierung |
+| 5 | Server, Nutzer, Teilen, Docker | fertig |
 | 6 | IFC-Import | offen |
 | 7 | Kataloge und Preise | offen |
 

@@ -1,12 +1,15 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiErstellen } from '../server/api';
+import { smtpAdresse } from '../server/post';
 import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
 import { readFileSync } from 'node:fs';
 import { beispielProjekt, offeneAnschliessen } from '../src/modell/projekt';
 import { regelnPruefen } from '../src/rechnen/regeln';
 
 let regeln = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));
+const briefe: { an: string; text: string }[] = [];
+const post = { senden: async (an: string, _: string, text: string) => { briefe.push({ an, text }); }, url: 'https://app.test', registrierung: true };
 const pg = new PGlite();
 const db: Datenbank = {
   q: async (sql, w) => (await pg.query(sql, w as unknown[])).rows as Record<string, unknown>[],
@@ -17,7 +20,7 @@ let app: ReturnType<typeof apiErstellen>;
 beforeAll(async () => {
   await schemaAktualisieren(db);
   await schemaAktualisieren(db); // zweiter Start ändert nichts
-  app = apiErstellen(db, { version: 'test', einrichtungscode: 'geheim', adresse: () => '1.2.3.4', regeln: () => regeln });
+  app = apiErstellen(db, { version: 'test', einrichtungscode: 'geheim', adresse: () => '1.2.3.4', regeln: () => regeln, post });
 });
 afterAll(() => db.ende());
 
@@ -318,4 +321,75 @@ describe('Versionen und Kundenlink', () => {
     expect((await chef.ruf('PUT', '/firma', { telefon: '', email: 'kaputt' })).status).toBe(400);
     expect((await chef.ruf('PUT', '/firma', { telefon: '', email: '' })).status).toBe(200);
   });
+});
+
+describe('Offene Registrierung', () => {
+  const neu = new Besucher(), warten = () => new Promise((ok) => setTimeout(ok, 60));
+  const link = () => /https:\/\/app\.test\/#einladung=([\w-]+)/.exec(briefe.at(-1)?.text ?? '')?.[1];
+  it('legt das Konto erst über den Link an und nutzt die bestätigte Adresse', async () => {
+    expect((await neu.ruf('POST', '/registrieren', { email: 'Neu@Test.de' })).d).toEqual({ ok: true });
+    await warten();
+    expect(briefe).toHaveLength(1);
+    expect(briefe[0].an).toBe('neu@test.de');
+    expect(await db.q("SELECT 1 FROM nutzer WHERE email = 'neu@test.de'")).toEqual([]);
+    const token = link();
+    expect((await neu.ruf('POST', '/einladung/pruefen', { token })).d).toMatchObject({ art: 'firma', email: 'neu@test.de' });
+    expect((await neu.ruf('POST', '/einladung/annehmen', { token, firma: 'Elektro Neu', name: 'Neu', email: 'andere@test.de', passwort: PW })).status).toBe(200);
+    expect((await neu.ruf('GET', '/status')).d.nutzer).toMatchObject({ email: 'neu@test.de', firma: 'Elektro Neu', rolle: 'admin', betreiber: false });
+    expect((await new Besucher().ruf('POST', '/einladung/annehmen', { token, firma: 'x', name: 'x', passwort: PW })).status).toBe(404);
+  });
+  it('verrät nicht, ob es ein Konto gibt', async () => {
+    const b = new Besucher(), n = briefe.length;
+    expect((await b.ruf('POST', '/registrieren', { email: 'chef@test.de' })).d).toEqual({ ok: true });
+    await warten();
+    expect(link()).toBeUndefined(); // nur Hinweis auf das vorhandene Konto
+    expect((await b.ruf('POST', '/passwort-vergessen', { email: 'gibtesnicht@test.de' })).d).toEqual({ ok: true });
+    await warten();
+    expect(briefe).toHaveLength(n + 1);
+  });
+  it('setzt ein vergessenes Passwort zurück', async () => {
+    const b = new Besucher();
+    await b.ruf('POST', '/passwort-vergessen', { email: 'neu@test.de' });
+    await warten();
+    expect((await b.ruf('POST', '/einladung/annehmen', { token: link(), passwort: 'noch ein Passwort' })).status).toBe(200);
+    expect((await neu.ruf('GET', '/projekte')).status).toBe(401);
+    expect((await neu.ruf('POST', '/anmelden', { email: 'neu@test.de', passwort: 'noch ein Passwort' })).status).toBe(200);
+  });
+  it('begrenzt E-Mails und weist unklare Adressen ab', async () => {
+    const b = new Besucher(), stati: number[] = [];
+    for (let i = 0; i < 4; i++) stati.push((await b.ruf('POST', '/registrieren', { email: 'opfer@test.de' })).status);
+    expect(stati).toEqual([200, 200, 200, 429]);
+    for (const email of ['a,b@test.de', 'a@b.de;c@d.de', 'a@test.de\nBcc: x@y.de', '"a"@test.de']) expect((await b.ruf('POST', '/registrieren', { email })).status).toBe(400);
+  });
+  it('gibt es nur, wenn der Betreiber sie einschaltet', async () => {
+    const b = new Besucher();
+    post.registrierung = false;
+    expect((await b.ruf('POST', '/registrieren', { email: 'x@test.de' })).status).toBe(403);
+    expect((await b.ruf('GET', '/status')).d).toMatchObject({ registrierung: false, post: true });
+    post.registrierung = true;
+  });
+  it('lässt den Betreiber Firmen sperren, aber nicht hineinsehen', async () => {
+    expect((await neu.ruf('GET', '/firmen')).status).toBe(403);
+    const f = (await chef.ruf('GET', '/firmen')).d as { id: string; name: string; eigene: boolean }[], id = f.find((x) => x.name === 'Elektro Neu')!.id;
+    expect((await neu.ruf('PATCH', '/firmen/' + id, { gesperrt: false })).status).toBe(403);
+    expect((await chef.ruf('PATCH', '/firmen/' + f.find((x) => x.eigene)!.id, { gesperrt: true })).status).toBe(409);
+    const p = (await neu.ruf('POST', '/projekte', { daten: beispielProjekt() })).d;
+    const v = (await neu.ruf('POST', `/projekte/${p.id}/versionen`, { version: 1 })).d;
+    await neu.ruf('POST', `/projekte/${p.id}/versionen`, { version: 1, bestaetigt: v.hinweise });
+    const { token } = (await neu.ruf('POST', `/projekte/${p.id}/link`, {})).d;
+    expect((await new Besucher().ruf('POST', '/kunde', { token })).status).toBe(200);
+    expect((await chef.ruf('GET', '/projekte/' + p.id)).status).toBe(404);
+    await chef.ruf('PATCH', '/firmen/' + id, { gesperrt: true });
+    expect((await neu.ruf('GET', '/projekte')).status).toBe(401);
+    expect((await new Besucher().ruf('POST', '/anmelden', { email: 'neu@test.de', passwort: 'noch ein Passwort' })).status).toBe(401);
+    expect((await new Besucher().ruf('POST', '/kunde', { token })).status).toBe(404);
+    await chef.ruf('PATCH', '/firmen/' + id, { gesperrt: false });
+    expect((await neu.ruf('GET', '/projekte')).status).toBe(200);
+  });
+});
+
+it('verlangt für SMTP-Zugangsdaten eine verschlüsselte Verbindung', () => {
+  expect(smtpAdresse('smtp://u:p@mail.test:587')).toContain('requireTLS=true');
+  expect(smtpAdresse('smtp://mail.test:25')).not.toContain('requireTLS');
+  expect(() => smtpAdresse('https://mail.test')).toThrow();
 });

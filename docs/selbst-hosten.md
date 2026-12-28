@@ -20,7 +20,7 @@ docker compose logs elektroplaner
 ```
 
 Dann <http://localhost:8080> öffnen und mit dem Code das erste Konto anlegen. Es verwaltet den Server
-und lädt weitere Nutzer und Firmen über Links ein. Ein Mailversand ist nicht nötig.
+und lädt weitere Nutzer und Firmen über Links ein. Ein E-Mail-Versand ist dafür nicht nötig.
 
 Ein anderer Port geht so:
 
@@ -40,6 +40,35 @@ docker run -d --name elektroplaner --restart unless-stopped -p 8080:8080 ghcr.io
 git pull && docker compose pull --ignore-buildable && docker compose up -d --build
 ```
 
+## E-Mail und offene Registrierung
+
+Beides ist freiwillig. Die Werte stehen in einer Datei `.env` neben der `compose.yaml` und gelten nach `docker compose up -d`:
+
+```bash
+APP_URL=https://plan.example.org
+SMTP_URL=smtp://nutzer:passwort@mail.example.org:587
+MAIL_ABSENDER=elektroplaner@example.org
+REGISTRIERUNG=offen
+HINTER_PROXY=ja
+IMPRESSUM_URL=https://example.org/impressum
+DATENSCHUTZ_URL=https://example.org/datenschutz
+```
+
+| Wert | Bedeutung |
+| --- | --- |
+| `APP_URL` | Adresse, unter der Nutzer die App öffnen; steht in den E-Mails |
+| `SMTP_URL` | Zugang zum Mailserver, `smtp://` mit Port 587 oder `smtps://` mit Port 465. Sonderzeichen im Passwort als Prozentzeichen-Code, zum Beispiel `%40` für `@` |
+| `MAIL_ABSENDER` | Absenderadresse; der Mailserver muss sie erlauben |
+| `REGISTRIERUNG` | `offen`: Jeder darf eine eigene Firma anlegen. Leer: nur auf Einladung |
+| `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen |
+| `IMPRESSUM_URL`, `DATENSCHUTZ_URL` | Links auf Anmeldeseite, Startseite und Kundenansicht |
+
+`APP_URL`, `SMTP_URL` und `MAIL_ABSENDER` gehören zusammen. Damit gibt es auch „Passwort vergessen“. Ob der
+Versand klappt, steht nach dem Start im Protokoll.
+
+Wer die Registrierung öffnet, bietet einen öffentlichen Dienst an und ist für Impressum, Datenschutz und die Daten
+der Nutzer verantwortlich. Unter „Nutzer verwalten“ sieht der Betreiber alle Firmen und kann sie sperren.
+
 ## Daten sichern
 
 Alle Projekte und Konten liegen in der Datenbank. Sichern:
@@ -58,11 +87,11 @@ docker compose exec -T datenbank psql -U elektroplaner elektroplaner < sicherung
 
 ## Was Sie wissen sollten
 
-- **HTTPS:** Außerhalb des eigenen Netzes gehört ein Reverse-Proxy mit HTTPS davor, sonst laufen Passwörter unverschlüsselt. Er muss `Host` unverändert und `X-Forwarded-Proto` weitergeben.
+- **HTTPS:** Außerhalb des eigenen Netzes gehört ein Reverse-Proxy mit HTTPS davor, sonst laufen Passwörter unverschlüsselt. Er muss `Host` unverändert und `X-Forwarded-Proto` weitergeben. Setzen Sie dann auch `HINTER_PROXY=ja`.
 - **Datenbank-Passwort:** Die Datenbank ist nur für die App erreichbar. Ein eigenes Passwort setzen Sie vor dem ersten Start als `DB_PASSWORT` in einer Datei `.env` (nur Buchstaben und Ziffern). Später müsste es auch in der Datenbank geändert werden.
 - **Einrichtungscode:** lässt sich mit `EINRICHTUNGSCODE` in `.env` vorgeben.
 - **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor.
-- **Passwort vergessen:** Ein Admin erzeugt unter „Nutzer verwalten“ einen Passwort-Link. Jede Firma sollte deshalb zwei Admins haben.
+- **Passwort vergessen:** Ein Admin erzeugt unter „Nutzer verwalten“ einen Passwort-Link. Jede Firma sollte deshalb zwei Admins haben. Mit eingerichtetem E-Mail-Versand geht es auch ohne Admin.
 - **Eigene Regeldatei:** in `compose.yaml` den Abschnitt `volumes` einkommentieren. Aufbau siehe [Rechenkern](rechenkern.md#regeldatei).
 - **Geänderte Version anbieten:** Die AGPL-3.0 verlangt, dass deren Nutzer an den geänderten Quellcode kommen. Den Link auf der Startseite setzen Sie beim Bauen: `docker build --build-arg QUELLCODE_URL=https://… .`
 

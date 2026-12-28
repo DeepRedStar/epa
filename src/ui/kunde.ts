@@ -6,7 +6,7 @@ import { $, esc } from './hilfen';
 import { blaetterHtml, drucken, installationsplan, materialblatt, vorschauAnpassen, warntext } from './unterlagen';
 import { berechnen, z, zeichnerSetzen } from './zustand';
 
-interface Antwort { nr: number; erstellt: string; stand: Kundenstand; firma: string; telefon: string; email: string }
+interface Antwort { nr: number; erstellt: string; stand: Kundenstand; firma: string; telefon: string; email: string; rechtliches?: { impressum?: string; datenschutz?: string } }
 const REITER = { d3: '3D-Ansicht', plan: 'Installationsplan', material: 'Materialliste' };
 let reiter: keyof typeof REITER = 'd3', a: Antwort;
 
@@ -22,7 +22,7 @@ function zeichnen() {
   }
   $('panel').innerHTML = `<section><h2>${esc(z.S.name)}</h2>${z.S.adresse ? `<p>${esc(z.S.adresse)}</p>` : ''}<p>Version ${a.nr} vom ${datum}</p>${reiter === 'd3' ? '' : '<button class="go" id="kundePdf">Drucken oder als PDF speichern</button>'}<p class="note">${warnung}</p></section>`
     + `<section><h2>Ihr Elektrobetrieb</h2><p><b>${esc(a.firma)}</b></p>${a.telefon ? `<p><a href="tel:${esc(a.telefon.replace(/[^\d+]/g, ''))}">${esc(a.telefon)}</a></p>` : ''}${a.email ? `<p><a href="mailto:${esc(a.email)}">${esc(a.email)}</a></p>` : ''}</section>`
-    + `<section><p class="note">Erstellt mit Elektroplaner, freie Software unter AGPL-3.0. <a href="${esc(__QUELLCODE__)}">Quellcode</a></p></section>`;
+    + `<section><p class="note">Erstellt mit Elektroplaner, freie Software unter AGPL-3.0. <a href="${esc(__QUELLCODE__)}">Quellcode</a>${[[a.rechtliches?.impressum, 'Impressum'], [a.rechtliches?.datenschutz, 'Datenschutz']].map(([u, t]) => (u ? ` · <a href="${esc(u)}">${t}</a>` : '')).join('')}</p></section>`;
 }
 
 /** Zeigt Kundenlink oder interne Vorschau, wenn die Adresse darauf zeigt. Sonst false. */

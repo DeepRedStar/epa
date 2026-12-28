@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.8.0 – 2026-12-28
+
+Offene Registrierung (Etappe 5, Teilschritt 4). Etappe 5 ist damit fertig.
+
+### Neu
+
+- E-Mail-Versand über einen SMTP-Server des Betreibers
+- Offene Registrierung, vom Betreiber einschaltbar: Konto und Firma entstehen erst über den Link in der E-Mail
+- „Passwort vergessen“ per E-Mail
+- Betreiber sieht alle Firmen des Servers und kann sie sperren, ohne Einblick in deren Projekte
+- Links zu Impressum und Datenschutz einstellbar
+- `HINTER_PROXY`, damit Begrenzungen hinter einem Reverse-Proxy je Besucher gelten
+
+Ohne neue Einstellungen ändert sich nichts: Konten gibt es weiter nur auf Einladung.
+
 ## 0.7.0 – 2026-12-28
 
 Versionen und Kundenlink (Etappe 5, Teilschritt 3).

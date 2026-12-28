@@ -13,16 +13,32 @@ import { apiErstellen } from './api';
 import { schemaAktualisieren, verbinden } from './datenbank';
 import { dateienErstellen } from './dateien';
 import { neuerSchluessel } from './geheimnis';
+import { postErstellen } from './post';
 
-const { DATABASE_URL, PORT = '8080', EINRICHTUNGSCODE } = process.env;
+const { DATABASE_URL, PORT = '8080', EINRICHTUNGSCODE, SMTP_URL, MAIL_ABSENDER, APP_URL, REGISTRIERUNG, HINTER_PROXY, IMPRESSUM_URL, DATENSCHUTZ_URL } = process.env;
 const oberflaeche = process.env.OBERFLAECHE || fileURLToPath(new URL('../dist', import.meta.url));
+/** E-Mail braucht alle drei Angaben; fehlt eine, bleibt es bei Einladungslinks. */
+function postLesen() {
+  const offen = REGISTRIERUNG === 'offen';
+  if (!SMTP_URL || !MAIL_ABSENDER || !APP_URL) {
+    if (offen || SMTP_URL) console.error('E-Mail und offene Registrierung bleiben aus: Es fehlt SMTP_URL, MAIL_ABSENDER oder APP_URL.');
+    return undefined;
+  }
+  return { senden: postErstellen(SMTP_URL, MAIL_ABSENDER), url: new URL(APP_URL).href.replace(/\/+$/, ''), registrierung: offen };
+}
+/** Nur Webadressen, die Angaben landen als Link auf der Seite */
+const webadresse = (v?: string) => (v && /^https?:\/\//.test(v) ? v : undefined);
 const app = new Hono(), db = DATABASE_URL ? await verbinden(DATABASE_URL) : null;
 
 if (db) {
   await schemaAktualisieren(db);
   const code = EINRICHTUNGSCODE || neuerSchluessel().slice(0, 12);
   if (!(await db.q('SELECT 1 FROM nutzer LIMIT 1')).length) console.log(`\n  Noch nicht eingerichtet. Einrichtungscode: ${code}\n`);
-  app.route('/api', apiErstellen(db, { version: __VERSION__, regeln: () => regelnPruefen(JSON.parse(readFileSync(join(oberflaeche, 'regeln/regeln.json'), 'utf8'))), einrichtungscode: code, adresse: (c) => getConnInfo(c).remote.address ?? '' }));
+  app.route('/api', apiErstellen(db, { version: __VERSION__, regeln: () => regelnPruefen(JSON.parse(readFileSync(join(oberflaeche, 'regeln/regeln.json'), 'utf8'))), einrichtungscode: code, 
+    // Hinter einem Proxy kommt jede Anfrage von dessen Adresse. Den letzten Eintrag hat er selbst angehängt, die davor kann jeder fälschen.
+    adresse: (c) => (HINTER_PROXY === 'ja' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || (getConnInfo(c).remote.address ?? ''),
+    post: postLesen(), rechtliches: { impressum: webadresse(IMPRESSUM_URL), datenschutz: webadresse(DATENSCHUTZ_URL) },
+  }));
 } else app.get('/api/status', (c) => c.json({ server: false }));
 app.all('/api/*', (c) => c.json({ fehler: 'Nicht gefunden.' }, 404));
 app.all('*', dateienErstellen(oberflaeche));

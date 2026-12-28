@@ -4,7 +4,7 @@ import { $, esc, toast } from './hilfen';
 import { startseite } from './startseite';
 import { z, type Konto } from './zustand';
 
-export interface Status { server: boolean; einrichten?: boolean; nutzer?: Konto | null }
+export interface Status { server: boolean; einrichten?: boolean; registrierung?: boolean; post?: boolean; rechtliches?: { impressum?: string; datenschutz?: string }; nutzer?: Konto | null }
 interface Person { id: string; name: string; email: string; rolle: Rolle; aktiv: boolean }
 interface Offen { id: string; art: 'mitarbeit' | 'firma'; rolle: Rolle | null; laeuft_ab: string }
 type Rolle = NonNullable<Konto['rolle']>;
@@ -15,12 +15,18 @@ let status: Status = { server: false }, einladung = '';
 /** Schlüssel stehen hinter dem #, damit sie nicht in Protokollen landen */
 const link = (token: string) => `${location.origin}${location.pathname}#einladung=${token}`;
 
+/** Pflichtangaben des Betreibers, falls eingetragen */
+export const rechtliches = () => {
+  const r = status.rechtliches ?? {}, l = [[r.impressum, 'Impressum'], [r.datenschutz, 'Datenschutz']].filter((x) => x[0]);
+  return l.length ? `<p class="note">${l.map(([u, t]) => `<a href="${esc(u)}">${t}</a>`).join(' · ')}</p>` : '';
+};
+
 const seite = (titel: string, text: string, inhalt: string, knoepfe = '') => {
   const h = $('home');
   h.hidden = false;
   h.scrollTop = 0;
   $('app').inert = true;
-  h.innerHTML = `<div class="top b"><div class="in"><h1>${esc(titel)}</h1><p>${esc(text)}</p>${knoepfe}</div></div><div class="b"><div class="in konto">${inhalt}</div></div>`;
+  h.innerHTML = `<div class="top b"><div class="in"><h1>${esc(titel)}</h1><p>${esc(text)}</p>${knoepfe}</div></div><div class="b"><div class="in konto">${inhalt}${rechtliches()}</div></div>`;
   h.querySelector<HTMLInputElement>('form input')?.focus();
 };
 const feld = (name: string, titel: string, art = 'text', auto = '', mehr = '') =>
@@ -46,24 +52,32 @@ export async function kontoStarten(): Promise<boolean> {
 }
 export const hatServer = () => status.server;
 
+const zurAnmeldung = '<button data-k="anmelden">Zur Anmeldung</button>';
 const einrichtenSeite = () => seite('Elektroplaner einrichten', 'Sie legen das erste Konto an und verwalten damit den Server.',
   '<p>Den Einrichtungscode zeigt der Server beim Start in seinem Protokoll:</p><p><code>docker compose logs elektroplaner</code></p>'
   + form('einrichten', feld('code', 'Einrichtungscode', 'text', 'off') + feld('firma', 'Name Ihrer Firma', 'text', 'organization') + person(), 'Server einrichten'));
 
 export const anmeldeSeite = () => seite('Elektroplaner', 'Vom Grundriss zur fertigen Leitungsplanung, Schritt für Schritt.',
   form('anmelden', feld('email', 'E-Mail-Adresse', 'email', 'username') + feld('passwort', 'Passwort', 'password', 'current-password'), 'Anmelden')
-  + '<p class="note">Noch kein Konto oder das Passwort vergessen? Der Admin Ihrer Firma schickt Ihnen einen Link.</p><p><button data-k="lokal">Ohne Anmeldung ausprobieren</button></p><p class="note">Ohne Anmeldung bleiben Projekte nur in diesem Browser.</p>');
+  + (status.post ? '<p><button data-k="vergessen">Passwort vergessen</button></p>' : '')
+  + (status.registrierung ? '<p><button data-k="registrieren">Neues Konto anlegen</button></p>' : `<p class="note">Noch kein Konto${status.post ? '' : ' oder das Passwort vergessen'}? Der Admin Ihrer Firma schickt Ihnen einen Link.</p>`)
+  + '<p><button data-k="lokal">Ohne Anmeldung ausprobieren</button></p><p class="note">Ohne Anmeldung bleiben Projekte nur in diesem Browser.</p>');
 
 async function einladungSeite() {
   try {
     const e = await ruf<{ art: string; firma?: string; rolle?: Rolle; email?: string }>('POST', 'einladung/pruefen', { token: einladung });
     if (e.art === 'passwort') seite('Neues Passwort', `Für das Konto ${e.email}`, form('annehmen', neuesPasswort(), 'Passwort speichern'));
-    else if (e.art === 'firma') seite('Willkommen', 'Sie legen eine neue Firma an und werden deren Admin.', form('annehmen', feld('firma', 'Name Ihrer Firma', 'text', 'organization') + person(), 'Konto anlegen'));
+    else if (e.art === 'firma') seite('Willkommen', 'Sie legen eine neue Firma an und werden deren Admin.', form('annehmen', feld('firma', 'Name Ihrer Firma', 'text', 'organization') + (e.email ? feld('name', 'Ihr Name', 'text', 'name') + `<label>E-Mail-Adresse, bestätigt<input type="email" autocomplete="username" value="${esc(e.email)}" readonly></label>` + neuesPasswort() : person()), 'Konto anlegen'));
     else seite(`Willkommen bei ${e.firma}`, `Sie wurden als ${ROLLEN[e.rolle!]} eingeladen.`, form('annehmen', person(), 'Konto anlegen'));
   } catch (e) {
     seite('Einladung', (e as Error).message, '<p>Bitten Sie den Absender um einen neuen Link.</p><p><button data-k="anmelden">Zur Anmeldung</button></p>');
   }
 }
+
+const registrierenSeite = () => seite('Konto anlegen', 'Für Ihre Firma. Kollegen laden Sie danach selbst ein.',
+  form('registrieren', feld('email', 'E-Mail-Adresse', 'email', 'username'), 'Weiter') + '<p class="note">Sie bekommen eine E-Mail mit einem Link. Ihr Konto entsteht erst, wenn Sie ihn öffnen.</p><p class="note">Arbeitet Ihre Firma schon mit dem Elektroplaner? Dann lassen Sie sich von Ihrem Admin einladen.</p>', zurAnmeldung);
+const vergessenSeite = () => seite('Passwort vergessen', 'Wir schicken Ihnen einen Link, mit dem Sie ein neues festlegen.', form('vergessen', feld('email', 'E-Mail-Adresse', 'email', 'username'), 'Link anfordern'), zurAnmeldung);
+const postSeite = (text: string) => seite('Bitte sehen Sie in Ihr Postfach', text, '<p>Nichts angekommen? Prüfen Sie den Spam-Ordner und die Schreibweise der Adresse.</p>', zurAnmeldung);
 
 const zurueck = '<button data-k="zurueck">Zurück zu den Projekten</button>';
 const kontoSeite = () => seite('Ihr Konto', `${z.konto!.name}, ${ROLLEN[z.konto!.rolle!]} bei ${z.konto!.firma}`,
@@ -77,10 +91,17 @@ async function firmaSeite(neuerLink = '') {
     (neuerLink ? `<div class="platz"><p><b>Diesen Link weitergeben.</b> Er gilt einmal und 7 Tage lang. Er wird nur jetzt angezeigt.</p><label>Link<input id="link" readonly value="${esc(neuerLink)}"></label><button data-k="kopieren">Link kopieren</button></div>` : '')
     + `<h2>Nutzer</h2>${f.nutzer.map((n) => `<div class="person${n.aktiv ? '' : ' aus'}"><span><b>${esc(n.name)}</b><small>${esc(n.email)}${n.aktiv ? '' : ', gesperrt'}</small></span>${rollenWahl(`data-rolle="${n.id}" aria-label="Rolle von ${esc(n.name)}"`, n.rolle)}${n.aktiv ? `<button data-k="pwlink" data-id="${n.id}">Passwort-Link</button>` : ''}<button data-k="${n.aktiv ? 'sperren' : 'entsperren'}" data-id="${n.id}">${n.aktiv ? 'Sperren' : 'Entsperren'}</button></div>`).join('')}`
     + `<h2>Einladen</h2><p class="note">Admins verwalten Nutzer und sehen alle Projekte der Firma. Meister geben Versionen für Kunden frei. Mitarbeiter planen.</p><form data-form="einladen"><label>Rolle ${rollenWahl('name="rolle"', 'mitarbeiter')}</label><p class="warn" role="alert"></p><button class="go">Einladungslink erstellen</button></form>`
-    + (z.konto!.betreiber ? '<p><button data-k="firmeneinladung">Neue Firma auf diesen Server einladen</button></p>' : '')
+    + (z.konto!.betreiber ? '<p><button data-k="firmeneinladung">Neue Firma auf diesen Server einladen</button> <button data-k="firmen">Alle Firmen ansehen</button></p>' : '')
     + `<h2>Kontakt für Kunden</h2><p class="note">Steht auf der Seite, die Kunden über den Kundenlink sehen. Beide Angaben sind freiwillig.</p><form data-form="kontakt"><label>Telefon<input name="telefon" type="tel" maxlength="40" value="${esc(f.kontakt.telefon)}"></label><label>E-Mail-Adresse<input name="email" type="email" maxlength="200" value="${esc(f.kontakt.email)}"></label><p class="warn" role="alert"></p><button class="go">Kontakt speichern</button></form>`
     + (f.einladungen.length ? `<h2>Offene Einladungen</h2>${f.einladungen.map((e) => `<div class="person"><span><b>${e.art === 'firma' ? 'Neue Firma' : ROLLEN[e.rolle!]}</b><small>gültig bis ${new Date(e.laeuft_ab).toLocaleDateString('de-DE')}</small></span><button data-k="widerrufen" data-id="${e.id}">Widerrufen</button></div>`).join('')}` : ''),
     zurueck);
+}
+
+interface Firma { id: string; name: string; erstellt: string; gesperrt: boolean; eigene: boolean; nutzer: number; projekte: number; kontakt: string | null }
+async function firmenSeite() {
+  const fs = await ruf<Firma[]>('GET', 'firmen');
+  seite('Firmen auf diesem Server', 'Projekte anderer Firmen können Sie nicht einsehen.', '<p class="note">Gesperrte Firmen können sich nicht anmelden, ihre Kundenlinks sind abgeschaltet. Gelöscht wird dabei nichts.</p>'
+    + fs.map((f) => `<div class="person${f.gesperrt ? ' aus' : ''}"><span><b>${esc(f.name)}</b><small>${esc(f.kontakt ?? 'kein aktiver Admin')}, seit ${new Date(f.erstellt).toLocaleDateString('de-DE')}, ${f.nutzer} Nutzer, ${f.projekte} ${f.projekte === 1 ? 'Projekt' : 'Projekte'}${f.gesperrt ? ', gesperrt' : ''}</small></span>${f.eigene ? '<small>Ihre Firma</small>' : `<button data-k="${f.gesperrt ? 'firmaFrei' : 'firmaSperren'}" data-id="${f.id}">${f.gesperrt ? 'Entsperren' : 'Sperren'}</button>`}</div>`).join(''), zurueck);
 }
 
 const nachAnmeldung = async () => {
@@ -90,6 +111,8 @@ const nachAnmeldung = async () => {
 const FORMULARE: Record<string, (d: Record<string, string>) => Promise<unknown>> = {
   einrichten: async (d) => { await ruf('POST', 'einrichten', d); await nachAnmeldung(); },
   anmelden: async (d) => { await ruf('POST', 'anmelden', d); await nachAnmeldung(); },
+  registrieren: async (d) => { await ruf('POST', 'registrieren', d); postSeite(`Wir haben eine E-Mail an ${d.email} geschickt. Der Link darin gilt 24 Stunden.`); },
+  vergessen: async (d) => { await ruf('POST', 'passwort-vergessen', d); postSeite(`Wenn es zu ${d.email} ein Konto gibt, ist eine E-Mail unterwegs. Der Link darin gilt eine Stunde.`); },
   annehmen: async (d) => { await ruf('POST', 'einladung/annehmen', { ...d, token: einladung }); await nachAnmeldung(); },
   passwort: async (d) => { await ruf('POST', 'ich/passwort', d); startseite(); toast('Passwort geändert. Andere Geräte wurden abgemeldet.'); },
   kontakt: async (d) => { await ruf('PUT', 'firma', d); toast('Kontakt gespeichert.'); },
@@ -106,6 +129,11 @@ const AKTIONEN: Record<string, (id: string) => unknown> = {
   async sperren(id) { await ruf('PATCH', 'nutzer/' + id, { aktiv: false }); await firmaSeite(); },
   async entsperren(id) { await ruf('PATCH', 'nutzer/' + id, { aktiv: true }); await firmaSeite(); },
   async firmeneinladung() { await firmaSeite(link((await ruf<{ token: string }>('POST', 'einladungen', { art: 'firma' })).token)); },
+  registrieren: () => registrierenSeite(),
+  vergessen: () => vergessenSeite(),
+  firmen: () => firmenSeite(),
+  async firmaSperren(id) { await ruf('PATCH', 'firmen/' + id, { gesperrt: true }); await firmenSeite(); },
+  async firmaFrei(id) { await ruf('PATCH', 'firmen/' + id, { gesperrt: false }); await firmenSeite(); },
   async widerrufen(id) { await ruf('DELETE', 'einladungen/' + id); await firmaSeite(); },
   async kopieren() {
     const l = $<HTMLInputElement>('link');
