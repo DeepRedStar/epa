@@ -47,7 +47,7 @@ npm run dev
 | 3 | Verteiler: Automatik, Belegung von Hand, Prüfung | fertig, mit Platzhalterwerten |
 | 4 | Unterlagen: Installationsplan, Verteilerplan, Materialliste | fertig, mit Platzhalterwerten |
 | 5 | Server, Nutzer, Teilen, Docker | fertig |
-| 6 | IFC-Import | offen |
+| 6 | Mehrere Geschosse, Unterverteiler, IFC-Import | geplant |
 | 7 | Kataloge und Preise | offen |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
@@ -74,6 +74,7 @@ Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage)
 - [Verteiler](docs/verteiler.md)
 - [Unterlagen](docs/unterlagen.md)
 - [Etappe 5: Entscheidungen und Plan](docs/etappe-5.md)
+- [Etappe 6: Entscheidungen und Plan](docs/etappe-6.md)
 - [Selbst hosten mit Docker](docs/selbst-hosten.md)
 
 ## Lizenz

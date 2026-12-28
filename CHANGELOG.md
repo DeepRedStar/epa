@@ -2,6 +2,10 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## Unveröffentlicht
+
+- Entscheidungen und Teilschritte für Etappe 6 dokumentiert
+
 ## 0.8.0 – 2026-12-28
 
 Offene Registrierung (Etappe 5, Teilschritt 4). Etappe 5 ist damit fertig.

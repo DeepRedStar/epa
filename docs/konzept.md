@@ -32,10 +32,10 @@ die zuletzt freigegebene, unveränderliche Version, ohne Einkaufspreise.
 | Oberfläche | TypeScript, React | TypeScript; React folgt schrittweise |
 | 3D | Three.js | Three.js |
 | Rechenkern | eigenes TypeScript-Modul mit Tests | vorhanden |
-| IFC-Import | web-ifc | offen |
-| Server | Node.js | offen |
-| Datenbank | PostgreSQL, Daten je Firma getrennt | offen |
-| Auslieferung | Docker Compose | vorhanden, bisher ohne Server und Datenbank |
+| IFC-Import | web-ifc | geplant, siehe [Etappe 6](etappe-6.md) |
+| Server | Node.js mit Hono | vorhanden |
+| Datenbank | PostgreSQL, Daten je Firma getrennt | vorhanden |
+| Auslieferung | Docker Compose | vorhanden |
 
 ## Baureihenfolge
 
@@ -50,6 +50,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Umstellung auf TypeScript jetzt, React schrittweise | neue Funktionen nicht durch einen Neubau aufhalten |
 | 2026-12-28 | Lizenz AGPL-3.0 | jeder darf selbst hosten, Änderungen bleiben offen |
 | 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
+| 2026-12-28 | Projekte mit mehreren Geschossen und Unterverteilern vor dem IFC-Import | IFC-Modelle enthalten ganze Gebäude, Leitungen laufen zwischen den Geschossen |
 | 2026-12-28 | Server mit Hono und PostgreSQL, ein Image für Betrieb mit und ohne Datenbank | wenige Bausteine; ohne `DATABASE_URL` bleibt der Browser-Modus |
 | 2026-12-28 | Demo auf GitHub Pages | der Browser-Modus braucht keinen Server |
 | 2026-12-28 | PDF über die Druckfunktion des Browsers | scharfe Vektorgrafik, kein Server und kein weiterer Baustein nötig |

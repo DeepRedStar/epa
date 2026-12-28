@@ -1,0 +1,45 @@
+# Etappe 6: Mehrere Geschosse, Unterverteiler und IFC-Import
+
+Stand: geplant, noch nicht gebaut.
+
+## Entschieden (2026-12-28)
+
+| Thema | Entscheidung |
+| --- | --- |
+| Geschosse | ein Projekt enthält alle Geschosse; dieser Umbau kommt vor dem Import |
+| Leitungen zwischen Geschossen | über Steigpunkte an einer Wand; ohne eigenen schlägt die App einen über dem Verteiler vor |
+| Verteiler | ein Hauptverteiler und beliebig viele Unterverteiler mit eigener Zuleitung |
+| Neues Geschoss | beim Anlegen wählbar: leer, nur Außenwände oder alle Wände und Räume des Geschosses darunter; Geräte werden nie mitkopiert |
+| Aus dem IFC-Modell | Wände mit Dicke, Türen, Fenster, Raumnamen, Raumhöhen und vorhandene Elektrogeräte |
+| Übrige Bauteile | blass als Vorlage im Plan; runde Wände als kurze gerade Stücke |
+| Testdateien | selbst erzeugt, es liegen keine echten Dateien vor |
+
+## Annahmen, solange niemand widerspricht
+
+- Jedes Geschoss hat eine eigene Raumhöhe und Deckenstärke, voreingestellt sind 2,50 m und 0,30 m.
+- Ein Stromkreis darf Geräte in mehreren Geschossen versorgen.
+- Unterverteiler hängen am Hauptverteiler, nicht aneinander.
+- Zuleitung und Vorsicherung eines Unterverteilers berechnet die App aus der Summe seiner Stromkreise mit einem einstellbaren Gleichzeitigkeitsfaktor.
+- Der Grenzwert für den Spannungsfall gilt für Zuleitung und Stromkreis zusammen.
+- Selektivität zwischen Vorsicherung und Sicherungen wird nicht geprüft, die App weist darauf hin.
+- Neue Grenzwerte sind wieder gekennzeichnete Platzhalter in `public/regeln/regeln.json`.
+- Installationsplan: ein Blatt je Geschoss. Verteilerplan: ein Blatt je Verteiler. Materialliste: eine für das ganze Projekt.
+- Vorhandene Projekte werden beim Öffnen zu Projekten mit einem Geschoss. Freigegebene Versionen und Kundenlinks funktionieren weiter.
+- Gelesen wird die IFC-Datei nur im Browser. Gespeichert werden die übernommenen Bauteile, nicht die Datei.
+
+## Teilschritte
+
+1. **Geschosse:** Datenmodell, Umschalter im Plan, Steigpunkte, Leitungswege über Geschosse, 3D-Ansicht, Unterlagen, Kundenansicht.
+2. **Unterverteiler:** Zuleitung, Vorsicherung, Spannungsfall über beide Strecken, Verteilerpläne.
+3. **IFC-Import, Gebäude:** Geschosse, Wände, Öffnungen, Räume, Vorlage.
+4. **IFC-Import, Elektrogeräte:** Steckdosen, Schalter, Leuchten und Verteiler erkennen und zuordnen.
+
+## Baustein
+
+`web-ifc` unter MPL-2.0, mit der AGPL-3.0 verträglich. Er wird erst beim ersten IFC-Import geladen, etwa 0,6 MB
+komprimiert zuzüglich Programmcode. Die Sicherheitsrichtlinie des Servers muss dafür WebAssembly erlauben.
+
+## Offene Fragen an die fachliche Abnahme
+
+- Welche Gleichzeitigkeitsfaktoren sind für Unterverteiler in Wohngebäuden üblich?
+- Welche Mindestquerschnitte und Mindestabsicherungen sollen für Zuleitungen gelten?
