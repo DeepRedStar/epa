@@ -56,6 +56,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
 | 2026-12-28 | Alte Projekte werden beim Lesen umgewandelt, nicht in der Datenbank | ein Weg für Browser, Server, Versionen und Kundenlinks |
 | 2026-12-28 | Projekte mit mehreren Geschossen und Unterverteilern vor dem IFC-Import | IFC-Modelle enthalten ganze Gebäude, Leitungen laufen zwischen den Geschossen |
+| 2026-12-28 | Hausanschluss gehört zum Projekt und ist freiwillig; Prüfungen bis zur Einspeisung nur mit erfassten Werten | vorhandene Projekte rechnen weiter wie bisher, und die App erfindet keine Netzdaten |
 | 2026-12-28 | Eigene Gerätevorlagen je Firma, Pflege durch Meister und Admins | wie bei Freigaben; alle in der Firma planen mit denselben Werten |
 | 2026-12-28 | Klemmstelle je Projekt wählbar, tiefe Gerätedosen voreingestellt; Abzweigdosen sind Geräte im Plan | beides ist üblich; Wege, Längen und Spannungsfall rechnen damit ohne Sonderfall |
 | 2026-12-28 | Aus IFC-Modellen werden Bauteile übernommen, die Datei selbst bleibt beim Nutzer | kleine Projekte, keine fremden Modelldaten auf dem Server |

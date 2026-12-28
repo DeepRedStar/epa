@@ -2,6 +2,25 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.15.0 – 2026-12-28
+
+Hausanschluss und Prüfungen bis zur Einspeisung (Paket C aus dem Erweiterungskonzept).
+
+### Neu
+
+- Hausanschluss im Schritt „Verteiler“: Phasen, Sicherung und Größe des Kastens, Netzform mit Aufteilung des PEN-Leiters,
+  Schleifenimpedanz, Kurzschlussstrom, Hauptleitung, Zähler, Schutz davor, Netzbetreiber
+- Leistungsbilanz je Außenleiter mit Reserve, aus den Höchstlasten der Räume
+- Abschaltung im Fehlerfall je Stromkreis, über Hauptleitung und Zuleitung gerechnet
+- Kurzschlussschutz: Schaltvermögen am Hauptverteiler und Erwärmung der Leitung
+- Selektivität, vereinfacht über die Nennströme
+- TT-Netz: FI-Pflicht und Berührungsspannung mit dem Erdungswiderstand
+- Einphasiger Anschluss: alle Stromkreise auf einem Außenleiter, Hinweis bei dreiphasigen Geräten
+- Neue Unterlage „Hausanschluss“ mit den berechneten Werten je Stromkreis
+- Regeldatei: neue Abschnitte `hausanschluss` und `kurzschluss`, dazu 25 und 35 mm², alles erfundene Platzhalter
+
+Ohne erfassten Hausanschluss rechnet die App wie bisher und nennt ihn im Schritt „Prüfen“ als nicht erfasst.
+
 ## 0.14.0 – 2026-12-28
 
 Großverbraucher und Motoren (Paket B aus dem Erweiterungskonzept).

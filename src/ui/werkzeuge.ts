@@ -78,7 +78,7 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   devices: () => !!verteiler(z.S) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
   verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
-  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && verteilerOk(),
+  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && verteilerOk(),
   unterlagen: () => false,
 };
 

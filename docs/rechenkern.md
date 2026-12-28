@@ -73,11 +73,11 @@ Code: `src/rechnen/zuleitung.ts`. Die Zuleitung ist immer dreiphasig und fünfad
 
 ## Noch nicht geprüft
 
-- Abschaltbedingung (Schleifenimpedanz)
 - besondere Regeln für Bäder
-- Kurzschlussschutz
-- Selektivität zwischen Vorsicherung und Sicherungen im Unterverteiler
+- Selektivität anhand der Kennlinien, bisher nur über die Nennströme
 - Aufteilung einphasiger Verbraucher auf die Außenleiter
+
+Abschaltung, Kurzschlussschutz und Leistungsbilanz prüft die App nur mit erfasstem [Hausanschluss](hausanschluss.md).
 
 ## Offene Fragen an die fachliche Abnahme
 
@@ -111,5 +111,7 @@ rechnet die App nicht und nennt den Fehler.
 | `unterverteiler` | Gleichzeitigkeit, Mindestwerte und Spannungsfallanteil der Zuleitung in %. Darf in älteren Dateien fehlen |
 | `schaltungen` | Höchststrom für Schalter und für Schaltgeräte im Verteiler in A, deren Platz in Teilungseinheiten. Darf in älteren Dateien fehlen |
 | `motoren` | Spannungsfall beim Anlauf in % und je Kennlinie das Vielfache des Nennstroms, bis zu dem die Sicherung hält. Darf in älteren Dateien fehlen |
+| `hausanschluss` | Auswahl der Sicherungen in A, Gleichzeitigkeit, Warnschwelle, Spannungsfall der Hauptleitung in %. Darf in älteren Dateien fehlen |
+| `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

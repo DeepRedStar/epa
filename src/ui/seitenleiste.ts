@@ -23,7 +23,8 @@ import { gruppenListe, schaltEingabe, schaltKlick, schaltungenAmGeraet, schaltun
 import { grossEingabe, grossFelder, grossKlick, katalogAuswahl } from './grossfelder';
 import { startseite } from './startseite';
 import { auswahlDruck, drucken, preisFelder } from './unterlagen';
-import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben } from './verteilerplan';
+import { anschlussEingabe, anschlussFelder, anschlussKlick, HAK } from './anschluss';
+import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben, verteilerWaehlen } from './verteilerplan';
 import { auswaehlen, FERTIG, geschossWaehlen, offeneGeraete, SCHRITTE, schritte, schrittWaehlen, werkzeugWaehlen } from './werkzeuge';
 import { aendern, aktuell, sicht, vorlagen, z, zeichnen, type Schritt } from './zustand';
 
@@ -243,6 +244,7 @@ const INHALT: Record<Schritt, () => string> = {
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
+    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen);
     const reihen = Array.from({ length: Math.max(6, e.reihen) }, (_, i): [number, string] => [i + 1, `${i + 1} ${i ? 'Reihen' : 'Reihe'}`]);
     const zu = e.zuleitung == null ? null : z.pruefung!.kreise[e.zuleitung];
     return (z.pruefung!.verteiler.length > 1 ? `<h3 style="margin-top:0">${esc(e.name)}</h3>` : '') + '<p>Stromkreise auf einen anderen FI ziehen, oder antippen und hier zuordnen.</p>' + platzhalter()
@@ -259,10 +261,11 @@ const INHALT: Record<Schritt, () => string> = {
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
       + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
+      + `<button class="row" data-hakzeigen><span>Hausanschluss${z.pruefung?.anschluss ? `<div class="stufe ${z.pruefung.anschluss.stufe}"><span>${STUFEN[z.pruefung.anschluss.stufe]}</span></div>` : '<small>noch nicht erfasst</small>'}</span><b>ansehen</b></button>`
       + stromkreise() + (verteiler(z.S) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
       + (offeneListe() || (z.S.cables.length ? '<p><b>Alle Geräte sind angeschlossen.</b></p>' : ''))
       + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
-      + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung der Verteiler. Abschaltbedingung, Kurzschlussschutz und besondere Regeln für Bäder fehlen noch, ebenso die Selektivität zwischen Vorsicherung und Sicherungen. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
+      + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung der Verteiler. Mit erfasstem Hausanschluss kommen Leistungsbilanz, Abschaltung, Kurzschlussschutz und ein vereinfachter Vergleich der Selektivität dazu. Besondere Regeln für Bäder fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
   },
   unterlagen() {
     const m = z.material;
@@ -270,7 +273,7 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('schaltungen', 'Schaltungen') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('anschluss', 'Hausanschluss') + haken('schaltungen', 'Schaltungen') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>`;
@@ -302,7 +305,7 @@ export function seitenleiste() {
   if (z.nurLesen) {
     for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.sel || d.zu || d.act === 'zuleitung' || d.gs || d.druck || d.act === 'drucken' || d.act === 'uebersicht');
+      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.act === 'zuleitung' || d.gs || d.druck || d.act === 'drucken' || d.act === 'uebersicht');
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
@@ -354,6 +357,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     });
     return;
   }
+  if (el.dataset.hak) return anschlussEingabe(el);
   if (el.dataset.gross) return grossEingabe(el);
   if (el.dataset.schaltfeld) return schaltEingabe(el);
   if (el.id === 'f-nSchalter') { aendern(() => { if ((el as HTMLInputElement).checked) S.nSchalter = true; else delete S.nSchalter; }); return; }
@@ -503,6 +507,8 @@ export function seitenleisteStarten() {
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
     else if (b.dataset.schalt) schaltKlick(b);
+    else if (b.dataset.hakact) anschlussKlick(b.dataset.hakact);
+    else if (b.dataset.hakzeigen != null) { schrittWaehlen('verteiler'); verteilerWaehlen(HAK); }
     else if (b.dataset.grossact) void grossKlick(b.dataset.grossact);
     else if (b.dataset.act) AKTIONEN[b.dataset.act]();
     else if (b.dataset.step) schrittWaehlen(b.dataset.step as Schritt);

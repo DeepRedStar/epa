@@ -77,7 +77,9 @@ function stroeme(kreise: VKreis[], leiter: Belegung['leiter']): Leiterstroeme {
 }
 
 /** Verteilt einphasige Stromkreise, die größten zuerst, jeweils auf den schwächsten Außenleiter. */
-function leiterVerteilen(kreise: VKreis[], fest: Belegung['leiter'] = {}): Belegung['leiter'] {
+function leiterVerteilen(kreise: VKreis[], fest: Belegung['leiter'] = {}, einphasig = false): Belegung['leiter'] {
+  // Ein einphasiger Anschluss hat nur einen Außenleiter
+  if (einphasig) return Object.fromEntries(kreise.filter((k) => !k.dreiphasig).map((k) => [k.id, 1 as const]));
   const leiter: Belegung['leiter'] = {};
   for (const k of kreise) if (!k.dreiphasig && fest[k.id]) leiter[k.id] = fest[k.id];
   const s = stroeme(kreise.filter((k) => k.dreiphasig || leiter[k.id]), leiter);
@@ -94,8 +96,8 @@ function leiterVerteilen(kreise: VKreis[], fest: Belegung['leiter'] = {}): Beleg
  * verteilt, damit beim Auslösen eines FI nicht überall das Licht ausgeht.
  * Zuleitungen bleiben ohne FI, die sitzen im Unterverteiler.
  */
-export function automatischVerteilen(alle: VKreis[], r: Regeln): Belegung {
-  const v = r.verteiler, leiter = leiterVerteilen(alle), kreise = alle.filter((k) => !k.zuleitung);
+export function automatischVerteilen(alle: VKreis[], r: Regeln, einphasig = false): Belegung {
+  const v = r.verteiler, leiter = leiterVerteilen(alle, {}, einphasig), kreise = alle.filter((k) => !k.zuleitung);
   if (!kreise.length) return { fis: [], leiter };
   const groesster = v.fiNennstroeme[v.fiNennstroeme.length - 1];
   const start = Math.max(kreise.length > 1 ? v.mindestAnzahlFi : 1, Math.ceil(kreise.length / v.maxKreiseJeFi));
@@ -132,9 +134,9 @@ export function platzieren(breiten: number[], teJeReihe: number) {
 }
 export const reihenZaehlen = (breiten: number[], teJeReihe: number) => (platzieren(breiten, teJeReihe).at(-1)?.reihe ?? -1) + 1;
 
-export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefined, reihen: number | undefined, r: Regeln, relais: Relais[] = []): VerteilerErgebnis {
-  const v = r.verteiler, b = belegung ?? automatischVerteilen(kreise, r);
-  const leiter = leiterVerteilen(kreise, b.leiter), offen = new Map(kreise.map((k) => [k.id, k]));
+export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefined, reihen: number | undefined, r: Regeln, relais: Relais[] = [], einphasig = false): VerteilerErgebnis {
+  const v = r.verteiler, b = belegung ?? automatischVerteilen(kreise, r, einphasig);
+  const leiter = leiterVerteilen(kreise, b.leiter, einphasig), offen = new Map(kreise.map((k) => [k.id, k]));
   const gruppe = (fi: FiGruppe | null, ks: VKreis[]): GruppenErgebnis => {
     const meldungen: Meldung[] = [], strom = stroeme(ks, leiter), max = Math.max(...strom);
     if (fi) {
@@ -166,7 +168,7 @@ export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefine
   if (kreise.filter((k) => !k.zuleitung).length > 1 && mitKreis < v.mindestAnzahlFi) {
     meldungen.push({ stufe: 'pruefen', text: `Nur ${mitKreis} FI in Benutzung, vorgesehen sind mindestens ${v.mindestAnzahlFi}. Löst er aus, fällt zu viel auf einmal aus.` });
   }
-  if (unterschied > v.maxUnterschiedAussenleiter) {
+  if (!einphasig && unterschied > v.maxUnterschiedAussenleiter) {
     meldungen.push({ stufe: 'pruefen', text: `Außenleiter ungleich belastet: ${z(unterschied)} A Unterschied.` });
   }
   const breiten = [...gruppen.flatMap((g) => [...(g.fi ? [TE_FI] : []), ...g.kreise.map(teKreis)]), ...relais.map((x) => x.te)], te = breiten.reduce((a, x) => a + x, 0);

@@ -65,6 +65,33 @@ export interface Regeln {
     /** Vielfaches des Nennstroms, bis zu dem die Sicherung beim Anlauf hält */
     kennlinien: Record<Kennlinie, number>;
   };
+  /** Beide Abschnitte fehlen in Regeldateien, die älter als Version 0.15 sind. */
+  hausanschluss?: {
+    /** Auswahl für die Sicherung im Hausanschlusskasten */
+    nennstroeme: number[];
+    gleichzeitigkeit: number;
+    warnungAbAnteil: number;
+    /** Höchstwert für die Hauptleitung */
+    spannungsfallProzent: number;
+  };
+  kurzschluss?: {
+    /** Widerstand des warmen Leiters gegenüber dem kalten */
+    erwaermungsfaktor: number;
+    /** Vielfaches des Nennstroms, bei dem Leitungsschutzschalter sicher sofort auslösen */
+    ausloesefaktor: Record<Kennlinie, number>;
+    /** Dasselbe für die Schmelzsicherungen vor Unterverteilern */
+    ausloesefaktorSicherung: number;
+    schaltvermoegenKa: number;
+    /** k in A·√s/mm² */
+    materialbeiwert: number;
+    /** Zeilen [bis Nennstrom, I²t in A²s] */
+    durchlassenergie: [number, number][];
+    selektivFaktor: number;
+    /** Bemessungsfehlerstrom in A */
+    fiFehlerstrom: number;
+    /** Erlaubte Berührungsspannung in V */
+    beruehrspannung: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -130,6 +157,20 @@ export function regelnPruefen(x: unknown): Regeln {
     const mo = objekt(r.motoren, 'motoren'), kl = objekt(mo.kennlinien, 'motoren.kennlinien');
     zahl(mo.anlaufSpannungsfallProzent, 'motoren.anlaufSpannungsfallProzent');
     reihe([kl.B, kl.C, kl.D], 'motoren.kennlinien');
+  }
+  if (r.hausanschluss !== undefined) {
+    const h = objekt(r.hausanschluss, 'hausanschluss');
+    reihe(h.nennstroeme, 'hausanschluss.nennstroeme');
+    for (const k of ['gleichzeitigkeit', 'warnungAbAnteil']) if (zahl(h[k], 'hausanschluss.' + k) > 1) fehler(`hausanschluss.${k} darf höchstens 1 sein`);
+    zahl(h.spannungsfallProzent, 'hausanschluss.spannungsfallProzent');
+  }
+  if (r.kurzschluss !== undefined) {
+    const ks = objekt(r.kurzschluss, 'kurzschluss'), af = objekt(ks.ausloesefaktor, 'kurzschluss.ausloesefaktor'), de = ks.durchlassenergie;
+    for (const k of ['erwaermungsfaktor', 'ausloesefaktorSicherung', 'schaltvermoegenKa', 'materialbeiwert', 'selektivFaktor', 'fiFehlerstrom', 'beruehrspannung']) zahl(ks[k], 'kurzschluss.' + k);
+    for (const k of ['erwaermungsfaktor', 'selektivFaktor']) if ((ks[k] as number) < 1) fehler(`kurzschluss.${k} muss mindestens 1 sein`);
+    reihe([af.B, af.C, af.D], 'kurzschluss.ausloesefaktor');
+    if (!Array.isArray(de) || !de.every((x) => Array.isArray(x) && x.length === 2)) fehler('kurzschluss.durchlassenergie braucht Zeilen [bis, Energie]');
+    for (const i of [0, 1]) reihe((de as number[][]).map((x) => x[i]), 'kurzschluss.durchlassenergie');
   }
   return x as Regeln;
 }

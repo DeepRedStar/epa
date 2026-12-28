@@ -4,6 +4,7 @@ import { finden, geraet, geraetName, neueId } from '../modell/projekt';
 import { kreisVerschieben, aufschrift, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
 import { $, esc, farbe, kurz, toast, zahl } from './hilfen';
 import { aendern, z, zeichnen } from './zustand';
+import { anschlussBild, HAK } from './anschluss';
 import { auswaehlen } from './werkzeuge';
 
 const flaeche = $('vt');
@@ -57,14 +58,15 @@ function gruppe(g: GruppenErgebnis, i: number) {
   return `<section class="gruppe" data-gruppe="${g.fi ? i : ''}"><header><h3>${g.fi ? 'FI ' + (i + 1) : 'Ohne FI'}</h3>${bedienung}</header><div class="schiene">${kopf}${g.kreise.map(sicherung).join('')}</div>${g.meldungen.map((m) => `<div class="stufe ${m.stufe}"><span>${esc(m.text)}</span></div>`).join('')}</section>`;
 }
 
-/** Knöpfe zum Umschalten, sobald es Unterverteiler gibt */
-const reiter = () => { const l = z.pruefung?.verteiler ?? []; return l.length < 2 ? '' : `<div class="reiter" role="group" aria-label="Verteiler">${l.map((v) => `<button data-v="${v.id}" aria-pressed="${v.id === z.verteiler?.id}">${esc(v.name)}</button>`).join('')}</div>`; };
+/** Knöpfe zum Umschalten zwischen Hausanschluss und Verteilern */
+const reiter = () => { const l = z.pruefung?.verteiler ?? []; return `<div class="reiter" role="group" aria-label="Verteiler"><button data-v="${HAK}" aria-pressed="${z.v === HAK}">Hausanschluss</button>${l.map((v) => `<button data-v="${v.id}" aria-pressed="${z.v !== HAK && v.id === z.verteiler?.id}">${esc(v.name)}</button>`).join('')}</div>`; };
 export function verteilerWaehlen(id: number) { z.v = id; z.sel = null; zeichnen(); }
 
 export function verteilerZeichnen() {
   if (z.step !== 'verteiler') return;
   const e = z.verteiler;
   if (!e) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
+  if (z.v === HAK) { flaeche.innerHTML = reiter() + anschlussBild(); return; }
   if (!e.gruppen.length) { flaeche.innerHTML = reiter() + '<p>Noch keine Stromkreise. Schließen Sie zuerst im Schritt „Leitungen“ Geräte an diesen Verteiler an.</p>'; return; }
   const max = Math.max(...e.strom, 1);
   const fokus = flaeche.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ls : undefined;

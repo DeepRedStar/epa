@@ -24,6 +24,7 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...(verteiler(S) ? [] : ['Es fehlt ein Verteiler.']),
     ...p.kreise.filter((k) => k.stufe !== 'ok').map((k) => `${k.kreis.speist == null ? 'Stromkreis' : 'Zuleitung'} ${k.kreis.nr + 1}: ${offen(k.meldungen).join(' ') || 'nicht in Ordnung.'}`),
     ...p.verteiler.flatMap((v) => offen([...v.meldungen, ...v.gruppen.flatMap((g) => g.meldungen)]).map((t) => `${v.name}: ${t}`)),
+    ...offen(p.anschluss?.meldungen ?? []).map((t) => `Hausanschluss: ${t}`),
     ...p.schaltungen.filter((x) => x.stufe !== 'ok').map((x) => `Schaltung ${x.kennung}: ${offen(x.meldungen).join(' ')}`),
     ...offen(p.ohneSchaltung),
     ...m.hinweise,

@@ -25,7 +25,7 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Großverbraucher nach Kategorie | **vorhanden** seit 0.14.0, siehe [Großverbraucher](grossverbraucher.md) | Vorrangschaltung, zweiphasiger Herd |
 | Motoren | **vorhanden** seit 0.14.0 | Betriebsart, Anlasser im Verteiler |
 | Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0 | Außenbereich, Nebengebäude |
-| Hausanschluss (HAK) | nein | Phasen, Absicherung, Netzform, Leistungsbilanz |
+| Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Platz im Plan, mehrere Wohnungen, Bestand neben Planung |
 | Nassräume und Außenanlagen | nein | Raumart, Schutzbereiche, Schutzart |
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | Wallbox als einfacher Verbraucher | Erzeuger, Lastmanagement, Anmeldung |
 | Sprechanlage, Rollladen, Smart-Home | nein | Kleinspannung, Bus, Steuergruppen |
@@ -341,7 +341,7 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 | --- | --- | --- | --- |
 | A | Schaltungen, schaltbare Steckdosen, Adernzahl (fertig bis auf Dimmer und Melder) | – | mittel |
 | B | Kategorien, eigene Großverbraucher, Motoren (fertig) | – | mittel |
-| C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität | echte Regelwerte zur Abnahme | groß |
+| C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität (fertig, mit Platzhalterwerten) | echte Regelwerte zur Abnahme | groß |
 | D | Bestandsaufnahme, Status, Fotos, Befund | Server für Fotos | groß |
 | E | Prüf-, Abnahme- und Übergabeprotokoll, Revisionssicherheit | C, für Änderungen auch D | groß |
 | F | Raumarten, Bad, Feuchträume, Außenanlagen, Lageplan | – | groß |

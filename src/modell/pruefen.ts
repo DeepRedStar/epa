@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Anlaufart, Aussenleiter, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Kennlinie, KreisVorgaben, Leitung, Motor, Oeffnung, Projekt, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
+import type { Anlaufart, Aussenleiter, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { istLink } from './grossgeraete';
 
@@ -127,6 +127,16 @@ const gruppeLesen = (x: unknown): Schaltgruppe => {
     ...optional(o, 'halb', ids), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
   };
 };
+const anschlussLesen = (x: unknown): Hausanschluss => {
+  const o = obj(x, 'Hausanschluss'), was = 'Hausanschluss', z = (max: number) => (v: unknown) => zahl(v, was, 0.0001, max), t = (v: unknown) => text(v, was);
+  return {
+    ph: einer(o.ph, [1, 3] as const, was), ...optional(o, 'In', z(10000)), ...optional(o, 'sls', z(10000)), ...optional(o, 'kasten', t),
+    ...optional(o, 'netz', (v) => einer<Netzform>(v, ['TN-C-S', 'TN-S', 'TT', 'IT'], was)), ...optional(o, 'pen', (v) => einer(v, ['hak', 'zaehler', 'verteiler'] as const, was)),
+    ...optional(o, 'Zs', z(1000)), ...optional(o, 'Ik', z(1000)), ...optional(o, 'herkunft', (v) => einer(v, ['netzbetreiber', 'messung'] as const, was)), ...optional(o, 'RA', z(100000)),
+    ...optional(o, 'l', z(10000)), ...optional(o, 'A', z(1000)), ...optional(o, 'verlegeart', (v) => einer<Verlegeart>(v, ['A2', 'B2', 'C'], was)), ...optional(o, 'gleich', z(1)),
+    ...optional(o, 'zaehler', (v) => ganz(v, was, 1, 100)), ...optional(o, 'zaehlerplatz', t), ...optional(o, 'netzbetreiber', t),
+  };
+};
 const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
 
 export function projektLesen(x: unknown): Projekt {
@@ -136,7 +146,7 @@ export function projektLesen(x: unknown): Projekt {
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
-    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen),
+    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
   const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));

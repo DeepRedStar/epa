@@ -16,6 +16,11 @@ Ein Blatt je Verteiler, bei Unterverteilern mit den Werten der Zuleitung.
 
 Ansicht der Reihen und Tabelle je FI mit Sicherung, Außenleiter, Leitung, Betriebsstrom und Spannungsfall.
 
+## Hausanschluss
+
+Angaben zum Anschluss, Bedarf und Reserve, dazu Schleifenimpedanz und Abschaltung je Stromkreis. Erscheint, sobald der
+[Hausanschluss](hausanschluss.md) erfasst ist.
+
 ## Schaltungen
 
 Tabelle aller Schaltungen mit Kennbuchstabe, Bedienstellen, geschalteten Geräten, Stromkreis und offenen Punkten.

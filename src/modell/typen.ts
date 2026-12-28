@@ -205,6 +205,38 @@ export interface Belegung {
   leiter: Record<number, Aussenleiter>;
 }
 
+export type Netzform = 'TN-C-S' | 'TN-S' | 'TT' | 'IT';
+
+/** Übergabepunkt vom Netz bis zum Hauptverteiler. Was fehlt, ist nicht bekannt. */
+export interface Hausanschluss {
+  ph: 1 | 3;
+  /** Sicherung im Hausanschlusskasten in A */
+  In?: number;
+  /** Größe des Kastens, zum Beispiel KH00 */
+  kasten?: string;
+  /** Schutzgerät vor dem Zähler in A */
+  sls?: number;
+  netz?: Netzform;
+  /** Wo der PEN-Leiter aufgeteilt wird, nur TN-C-S */
+  pen?: 'hak' | 'zaehler' | 'verteiler';
+  /** Schleifenimpedanz in Ω und höchster Kurzschlussstrom in kA am Übergabepunkt */
+  Zs?: number;
+  Ik?: number;
+  /** Woher diese beiden Werte stammen */
+  herkunft?: 'netzbetreiber' | 'messung';
+  /** Erdungswiderstand der Anlage in Ω, nur TT */
+  RA?: number;
+  /** Hauptleitung bis zum Hauptverteiler: Länge in m, Querschnitt in mm² */
+  l?: number;
+  A?: number;
+  verlegeart?: Verlegeart;
+  /** Gleichzeitigkeit über die ganze Anlage, sonst aus der Regeldatei */
+  gleich?: number;
+  zaehler?: number;
+  zaehlerplatz?: string;
+  netzbetreiber?: string;
+}
+
 export interface Projekt {
   name: string;
   /** Von unten nach oben, mindestens eines */
@@ -221,6 +253,8 @@ export interface Projekt {
   cables: Leitung[];
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
+  /** Fehlt, solange der Hausanschluss nicht erfasst ist */
+  anschluss?: Hausanschluss;
   /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */
   klemmen?: 'abzweig';
   /** Neutralleiter in jede Schalterdose führen */

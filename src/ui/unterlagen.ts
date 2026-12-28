@@ -11,6 +11,7 @@ import { strom } from '../rechnen/stromkreis';
 import { ANLAUF, MOTORSCHUTZ } from '../modell/grossgeraete';
 import { aufschrift, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
+import { anschlussTabellen } from './anschluss';
 import { geraetOrtName } from './schaltleiste';
 import { geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
@@ -19,7 +20,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, schaltungen: true, gross: true, material: true, preise: false };
+export const auswahlDruck = { plan: true, verteiler: true, anschluss: true, schaltungen: true, gross: true, material: true, preise: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -105,7 +106,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
   }).join('');
   return {
     titel: 'Verteilerplan' + (z.pruefung!.verteiler.length > 1 ? ' ' + e.name : ''),
-    inhalt: `${zu ? `<p>Zuleitung 5 × ${kurz(zu.A)} mm² vom Hauptverteiler, dort Nummer ${zu.kreis.nr + 1}. Vorsicherung ${kurz(zu.In)} A, Betriebsstrom ${zahl(zu.Ib, 1)} A, Spannungsfall ${zahl(zu.duMax, 1)} %.</p>` : ''}${ansicht}<table><thead><tr><th>Kreis</th><th>Verbraucher</th><th class="r">Sicherung</th><th>Außenleiter</th><th class="r">Leitung</th><th class="r">Betriebsstrom</th><th class="r">Spannungsfall</th></tr></thead><tbody>${zeilen}</tbody></table><p>Belastung: ${e.strom.map((s, i) => `L${i + 1} ${zahl(s, 1)} A`).join(', ')}. ${e.te} von ${e.reihen * proReihe} Teilungseinheiten belegt.${e.relais.length ? ` Schaltgeräte: ${e.relais.map((x) => `${x.kennung} ${esc(x.name)}`).join('; ')}.` : ''}${e.gruppen.some((g) => g.kreise.some((k) => k.zuleitung)) || zu ? ' Ob Vorsicherung und nachgeordnete Sicherungen selektiv auslösen, ist nicht geprüft.' : ''}</p>`,
+    inhalt: `${zu ? `<p>Zuleitung 5 × ${kurz(zu.A)} mm² vom Hauptverteiler, dort Nummer ${zu.kreis.nr + 1}. Vorsicherung ${kurz(zu.In)} A, Betriebsstrom ${zahl(zu.Ib, 1)} A, Spannungsfall ${zahl(zu.duMax, 1)} %.</p>` : ''}${ansicht}<table><thead><tr><th>Kreis</th><th>Verbraucher</th><th class="r">Sicherung</th><th>Außenleiter</th><th class="r">Leitung</th><th class="r">Betriebsstrom</th><th class="r">Spannungsfall</th></tr></thead><tbody>${zeilen}</tbody></table><p>Belastung: ${e.strom.map((s, i) => `L${i + 1} ${zahl(s, 1)} A`).join(', ')}. ${e.te} von ${e.reihen * proReihe} Teilungseinheiten belegt.${e.relais.length ? ` Schaltgeräte: ${e.relais.map((x) => `${x.kennung} ${esc(x.name)}`).join('; ')}.` : ''}${e.gruppen.some((g) => g.kreise.some((k) => k.zuleitung)) || zu ? ' Ob Vorsicherung und nachgeordnete Sicherungen selektiv auslösen, ist höchstens über die Nennströme verglichen.' : ''}</p>`,
   };
 }
 
@@ -167,11 +168,12 @@ export function unterlagenZeichnen() {
   const blaetter = [
     ...(auswahlDruck.plan ? installationsplaene(pruefung.kreise.map((k) => ({ nr: k.kreis.nr, A: k.A, In: k.In }))) : []),
     ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
+    ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
     ...(auswahlDruck.gross && z.S.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
   ];
-  const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
+  const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung, ...(pruefung.anschluss ? [pruefung.anschluss] : [])].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
   const warnung = [
     warntext(regeln.platzhalter),
     offen ? 'Die Planung enthält offene Prüfhinweise.' : '',
