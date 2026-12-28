@@ -52,6 +52,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
 | 2026-12-28 | Alte Projekte werden beim Lesen umgewandelt, nicht in der Datenbank | ein Weg für Browser, Server, Versionen und Kundenlinks |
 | 2026-12-28 | Projekte mit mehreren Geschossen und Unterverteilern vor dem IFC-Import | IFC-Modelle enthalten ganze Gebäude, Leitungen laufen zwischen den Geschossen |
+| 2026-12-28 | Sicherungen und Zuleitungen richten sich nach der höchsten gleichzeitigen Last je Raum | übliches Vorgehen in der Praxis; die App schlägt die Summe der Geräte vor, der Wert ist änderbar |
 | 2026-12-28 | Unterverteiler hängen immer direkt am Hauptverteiler | deckt Wohngebäude ab, Zuleitung und Spannungsfall bleiben nachvollziehbar |
 | 2026-12-28 | Server mit Hono und PostgreSQL, ein Image für Betrieb mit und ohne Datenbank | wenige Bausteine; ohne `DATABASE_URL` bleibt der Browser-Modus |
 | 2026-12-28 | Demo auf GitHub Pages | der Browser-Modus braucht keinen Server |

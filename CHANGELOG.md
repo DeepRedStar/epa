@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.11.0 – 2026-12-28
+
+Höchstlast je Raum als Grundlage für Sicherungen und Zuleitungen.
+
+### Neu
+
+- Je Raum die höchste gleichzeitige Leistung eintragen, im Schritt „Räume“ am Raum oder im Schritt „Leitungen“ für alle Räume.
+  Ohne Eintrag schlägt die App die Summe aller Geräte im Raum vor.
+- Stromkreise rechnen je Raum mit höchstens dieser Leistung. Ist sie höher als die Summe der Geräte, rechnet die App mit Reserve.
+- Zuleitung zum Unterverteiler: Höchstlasten der Räume addiert, danach mit dem Gleichzeitigkeitsfaktor verringert
+- Hinweis, wenn die Höchstlast kleiner ist als das größte Gerät im Raum
+
+Ohne Eintrag bleiben alle Ergebnisse wie bisher. Kunden sehen die Höchstlasten nicht.
+
 ## 0.10.0 – 2026-12-28
 
 Unterverteiler (Etappe 6, Teilschritt 2).

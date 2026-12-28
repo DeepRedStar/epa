@@ -1,10 +1,11 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
-import type { KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
+import type { Aussenleiter, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
 import type { Stromkreis, Stromkreise, Weg } from '../modell/leitungswege';
 import { geraet, geraetName, istVerteiler, verteiler } from '../modell/projekt';
 import type { Regeln } from './regeln';
-import { kreisBerechnen, type Bedingungen, type KreisErgebnis, type Meldung, type TeilErgebnis, type Verbraucher } from './stromkreis';
+import { kreisBerechnen, leistung, schlimmste, strom, zahlText, type Bedingungen, type KreisErgebnis, type Meldung, type TeilErgebnis, type Verbraucher } from './stromkreis';
 import { verteilerPruefen, vKreise, type VerteilerErgebnis } from './verteiler';
+import { geraetLeistung, raumFaktor, raumlasten, raumVon } from './raumlast';
 import { zuleitungBerechnen } from './zuleitung';
 
 export const STANDARD: { verlegeart: Verlegeart; temp: number; gleich: number } = { verlegeart: 'C', temp: 30, gleich: 1 };
@@ -63,15 +64,49 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     verlegeart: v.verlegeart ?? STANDARD.verlegeart, temp: v.temp ?? STANDARD.temp,
     haeufung: v.haeufung ?? haeufung[kreis.nr], gleich: v.gleich ?? gleichStandard(kreis, r), A: v.A, In: v.In,
   });
+  const raeume = raumlasten(S, r), raumJe = new Map(S.devs.map((d) => [d.id, raeume.get(raumVon(S, d)?.id ?? -1)]));
+  /** Was ein Raum über einen Stromkreis höchstens zieht, samt Hinweisen */
+  const raumTeile = (kreis: Stromkreis) => {
+    const summen = new Map<number, { W: number; groesstes: number }>(), faktoren = new Map<number, number>(), hinweise: Meldung[] = [];
+    for (const a of kreis.abschnitte) {
+      const l = raumJe.get(a.nach);
+      if (!l) continue;
+      const s = summen.get(l.raum.id) ?? { W: 0, groesstes: 0 }, W = geraetLeistung(geraet(S, a.nach)!, r);
+      summen.set(l.raum.id, { W: s.W + W, groesstes: Math.max(s.groesstes, W) });
+    }
+    for (const [id, s] of summen) {
+      const l = raeume.get(id)!, f = raumFaktor(l, s.W), w = (v: number) => zahlText(v, 0);
+      faktoren.set(id, f);
+      if (l.max < s.groesstes) hinweise.push({ stufe: 'pruefen', text: `Höchstlast von „${l.raum.name}“ mit ${w(l.max)} W ist kleiner als das größte Gerät mit ${w(s.groesstes)} W.` });
+      if (f !== 1) hinweise.push({ stufe: 'ok', text: `Raum „${l.raum.name}“: gerechnet mit ${w(s.W * f)} W statt ${w(s.W)} W, nach der Höchstlast des Raums` });
+    }
+    return { faktoren, hinweise };
+  };
+  const verbraucher = (id: number, faktoren: Map<number, number>): Verbraucher => {
+    const d = geraet(S, id)!;
+    return { name: geraetName(d), art: istVerteiler(d) ? 'switch' : (d.t as Verbraucher['art']), p: d.p, ph: d.ph, cos: d.cos, f: faktoren.get(raumJe.get(id)?.raum.id ?? -1) };
+  };
+  /** Strom je Außenleiter für die Zuleitung: Je Außenleiter zählt ein Raum höchstens mit seiner Höchstlast. */
+  const zuleitungStrom = (eigene: KreisPruefung[], leiter: Record<number, Aussenleiter>) => [1, 2, 3].map((L) => {
+    const jeRaum = new Map<number, { W: number; I: number }>();
+    for (const k of eigene) {
+      if (!k.dreiphasig && leiter[k.kreis.wurzel] !== L) continue;
+      const { faktoren } = raumTeile(k.kreis);
+      for (const a of k.kreis.abschnitte) {
+        const v = verbraucher(a.nach, faktoren), id = raumJe.get(a.nach)?.raum.id ?? 0, s = jeRaum.get(id) ?? { W: 0, I: 0 }, g = k.bedingungen.gleich;
+        jeRaum.set(id, { W: s.W + (leistung(v, r) * g) / (v.ph === 3 ? 3 : 1), I: s.I + strom(v, r) * g });
+      }
+    }
+    return [...jeRaum].reduce((summe, [id, s]) => summe + s.I * (s.W ? Math.min(1, (raeume.get(id)?.max ?? Infinity) / s.W) : 1), 0);
+  }) as [number, number, number];
   const rechnen = (kreis: Stromkreis, vor?: number | null): KreisPruefung => {
     const vorgaben = vorgabenVon(kreis), bedingungen = bedingungenVon(kreis, vorgaben);
-    const index = new Map(kreis.abschnitte.map((a, j) => [a.nach, j]));
+    const { faktoren, hinweise } = raumTeile(kreis), index = new Map(kreis.abschnitte.map((a, j) => [a.nach, j]));
     const teile = kreis.abschnitte.map((a) => {
-      const d = geraet(S, a.nach)!;
-      const last: Verbraucher = { name: geraetName(d), art: istVerteiler(d) ? 'switch' : (d.t as Verbraucher['art']), p: d.p, ph: d.ph, cos: d.cos };
-      return { id: a.leitung, vor: index.get(a.von) ?? null, l: wege.get(a.leitung)?.l ?? null, last };
+      return { id: a.leitung, vor: index.get(a.von) ?? null, l: wege.get(a.leitung)?.l ?? null, last: verbraucher(a.nach, faktoren) };
     });
     const e = kreisBerechnen(teile, bedingungen, r, vor);
+    if (hinweise.length) for (const x of [e, ...e.teile]) { x.meldungen = [...x.meldungen, ...hinweise]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); }
     if (kreis.abschnitte.some((a) => geraet(S, a.nach)!.t === 'sub')) {
       const m: Meldung = { stufe: 'unzulaessig', text: 'Der Unterverteiler hängt nicht direkt am Hauptverteiler und wird nicht mitgerechnet.' };
       for (const x of [e, ...e.teile]) { x.meldungen = [m, ...x.meldungen]; x.stufe = 'unzulaessig'; }
@@ -88,8 +123,9 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const d = geraet(S, k.speist) as WandGeraet, eigene = kreise.liste.filter((x) => x.verteiler === k.speist).map((x) => ergebnis[x.nr]);
     const v = verteilerPruefen(vKreise(eigene), d.belegung, d.reihen, r), vorgaben = vorgabenVon(k), bedingungen = bedingungenVon(k, vorgaben);
     const l = wege.get(k.wurzel)?.l ?? null;
-    const e = zuleitungBerechnen({ id: k.wurzel, l, strom: v.strom, groessteSicherung: Math.max(0, ...eigene.map((x) => x.In)) }, bedingungen, r);
-    ergebnis[k.nr] = { ...e, arten: [], kreis: k, vorgaben, bedingungen, haeufungPlan: haeufung[k.nr], strom: v.strom.map((i) => i * bedingungen.gleich) as KreisPruefung['strom'] };
+    const last = zuleitungStrom(eigene, v.leiter);
+    const e = zuleitungBerechnen({ id: k.wurzel, l, strom: last, groessteSicherung: Math.max(0, ...eigene.map((x) => x.In)) }, bedingungen, r);
+    ergebnis[k.nr] = { ...e, arten: [], kreis: k, vorgaben, bedingungen, haeufungPlan: haeufung[k.nr], strom: last.map((i) => i * bedingungen.gleich) as KreisPruefung['strom'] };
     for (const x of eigene) ergebnis[x.kreis.nr] = rechnen(x.kreis, l == null ? null : e.duMax);
     unter.push({ ...v, id: k.speist, name: geraetName(d), zuleitung: k.nr });
   }

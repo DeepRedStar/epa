@@ -9,6 +9,7 @@ import type { GeraetTyp } from '../modell/typen';
 import { waendeErkennen } from '../import/waende';
 import type { Linie } from '../import/dxf';
 import { gleichStandard, STANDARD, type KreisPruefung } from '../rechnen/pruefung';
+import { raumlasten } from '../rechnen/raumlast';
 import { VERLEGEARTEN } from '../rechnen/regeln';
 import { schlimmste, type Meldung, type Stufe } from '../rechnen/stromkreis';
 import { geschossListe } from './geschossliste';
@@ -65,6 +66,20 @@ function geraetFelder(d: Geraet) {
   }
   return h;
 }
+
+/** Höchste gleichzeitige Leistung eines Raums, leer gilt die Summe der Geräte */
+function raumMaxFeld(id: number, titel: string) {
+  const l = z.regeln && raumlasten(z.S, z.regeln).get(id);
+  return l ? `<label>${titel}<input id="f-max${id}" data-raum="${id}" type="number" inputmode="decimal" min="1" max="100000" step="1" value="${l.raum.max ?? ''}" placeholder="${l.summe ? `Vorschlag ${kurz(Math.round(l.summe))}` : 'noch keine Geräte'}"></label>` : '';
+}
+function raumListe() {
+  const raeume = z.S.labels.filter((l) => l.r), mehrere = z.S.geschosse.length > 1;
+  if (!raeume.length || !z.regeln) return '';
+  return `<details data-merk="raeume"${raumListeOffen ? ' open' : ''}><summary>Höchstlast je Raum</summary>` + notiz('So viel läuft in einem Raum im ungünstigsten Fall gleichzeitig. Ohne Eintrag zählen alle Geräte zusammen. Daraus ergeben sich Sicherungen und Zuleitungen.')
+    + raeume.map((l) => raumMaxFeld(l.id, `${esc(l.name)}${mehrere ? ', ' + esc(geschoss(z.S, l.g)!.name) : ''}, in W`)).join('') + '</details>';
+}
+/** Bleibt beim Neuzeichnen nach einer Eingabe offen */
+let raumListeOffen = false;
 
 const kreisTitel = (k: Stromkreis) => `${k.speist == null ? 'Stromkreis' : 'Zuleitung'} ${k.nr + 1}`;
 function kreisFelder(k: KreisPruefung) {
@@ -124,6 +139,7 @@ function ausgewaehlt() {
       titel = t.o.name;
       h = textfeld(t.o.name);
       if (r) h += zwei(feld('rw', 'Breite innen in m', r[2] - r[0] - WANDDICKE, 0.5, 50), feld('rh', 'Tiefe innen in m', r[3] - r[1] - WANDDICKE, 0.5, 50))
+        + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft')
         + (z.step === 'rooms' ? notiz('Nächsten Raum anbauen: im Plan auf ein Plus tippen.') : '');
       break;
     }
@@ -211,7 +227,7 @@ const INHALT: Record<Schritt, () => string> = {
   cables: () => '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
     + (!verteiler(z.S) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
       : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? 'Jedes offene Gerät bekommt eine eigene Leitung zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.' : 'Jedes offene Gerät bekommt eine eigene Leitung.') : '')
-    + steigHinweis() + platzhalter() + stromkreise() + offeneListe(),
+    + steigHinweis() + platzhalter() + raumListe() + stromkreise() + offeneListe(),
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
@@ -322,6 +338,12 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
       if (Number.isFinite(preis)) preise[key] = Math.max(0, Math.min(100000, Math.round(preis * 100) / 100)); else delete preise[key];
       S.preise = preise;
     });
+    return;
+  }
+  if (el.dataset.raum) {
+    const raum = S.labels.find((l) => l.id === +el.dataset.raum!), v = Math.round(parseFloat(el.value));
+    if (!raum || el.validity.badInput) return seitenleiste();
+    aendern(() => { if (Number.isFinite(v)) raum.max = Math.max(1, Math.min(100000, v)); else delete raum.max; });
     return;
   }
   const k = el.dataset.f, t = finden(S, z.sel);
@@ -444,6 +466,7 @@ export function seitenleisteStarten() {
   const panel = $('panel');
   panel.addEventListener('pointerdown', (e) => { gedrueckt = !!(e.target as Element).closest('button'); }, true);
   for (const art of ['pointerup', 'pointercancel']) addEventListener(art, () => { if (gedrueckt) { gedrueckt = false; planen(); } }, true);
+  panel.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.dataset.merk === 'raeume') raumListeOffen = d.open; }, true);
   panel.addEventListener('change', (e) => {
     // Erst nach dem Fokuswechsel neu zeichnen, damit die Tabulatortaste weiterspringt
     verzoegern = true;

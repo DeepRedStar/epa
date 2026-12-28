@@ -27,7 +27,7 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...m.hinweise,
   ];
   const projekt: Projekt = {
-    name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls, opens: S.opens, labels: S.labels,
+    name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls, opens: S.opens, labels: S.labels.map(({ max, ...l }) => l),
     devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h })),
     cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })),
     ...(S.kunde ? { kunde: S.kunde } : {}), ...(S.adresse ? { adresse: S.adresse } : {}),

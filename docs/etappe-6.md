@@ -19,7 +19,7 @@ Stand: Teilschritte 1 und 2 sind fertig, der IFC-Import ist geplant.
 - Jedes Geschoss hat eine eigene Raumhöhe und Deckenstärke, voreingestellt sind 2,50 m und 0,30 m.
 - Ein Stromkreis darf Geräte in mehreren Geschossen versorgen.
 - Unterverteiler hängen am Hauptverteiler, nicht aneinander.
-- Zuleitung und Vorsicherung eines Unterverteilers berechnet die App aus der Summe seiner Stromkreise mit einem einstellbaren Gleichzeitigkeitsfaktor.
+- Zuleitung und Vorsicherung eines Unterverteilers berechnet die App aus den Höchstlasten seiner Räume mit einem einstellbaren Gleichzeitigkeitsfaktor.
 - Der Grenzwert für den Spannungsfall gilt für Zuleitung und Stromkreis zusammen.
 - Selektivität zwischen Vorsicherung und Sicherungen wird nicht geprüft, die App weist darauf hin.
 - Neue Grenzwerte sind wieder gekennzeichnete Platzhalter in `public/regeln/regeln.json`.

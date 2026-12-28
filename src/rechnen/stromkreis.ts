@@ -15,6 +15,8 @@ export interface Verbraucher {
   p?: number;
   ph?: 1 | 3;
   cos?: number;
+  /** Faktor aus der Höchstlast des Raums, sonst 1 */
+  f?: number;
 }
 
 export interface Teilstueck {
@@ -68,7 +70,7 @@ const z = zahlText;
 type Melden = (stufe: Stufe, text: string) => void;
 
 export function leistung(v: Verbraucher, r: Regeln) {
-  return v.art === 'switch' ? 0 : v.p ?? r.annahmeLeistung[v.art];
+  return v.art === 'switch' ? 0 : (v.p ?? r.annahmeLeistung[v.art]) * (v.f ?? 1);
 }
 
 /** Betriebsstrom eines Verbrauchers in A */

@@ -67,7 +67,7 @@ export function geschossAnlegen(S: Projekt, von: number, lage: 'oben' | 'unten',
   const neu: Geschoss = { id: neueId(S), name: vorschlagName(S, stelle), H: vorlage.H, decke: vorlage.decke };
   const V = geschossSicht(S, von), waende = was === 'alles' ? V.walls : was === 'aussen' ? aussenwaende(V.walls) : [];
   S.walls.push(...waende.map((w): Wand => ({ ...w, id: neueId(S), g: neu.id, a: [...w.a], b: [...w.b] })));
-  if (was === 'alles') S.labels.push(...V.labels.map((l) => ({ ...structuredClone(l), id: neueId(S), g: neu.id })));
+  if (was === 'alles') S.labels.push(...V.labels.map(({ max, ...l }) => ({ ...structuredClone(l), id: neueId(S), g: neu.id })));
   S.geschosse.splice(stelle, 0, neu);
   return neu;
 }

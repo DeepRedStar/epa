@@ -36,12 +36,24 @@ kleinsten Querschnitt, der Belastbarkeit und Spannungsfall einhält. Beides läs
 **Häufung:** Sie wird aus dem Plan ermittelt. Stromkreise gelten als gehäuft, wenn sie zusammen mehr als
 `haeufungAbLaenge` Meter denselben Weg nehmen. Der Wert lässt sich überschreiben.
 
+## Höchstlast je Raum
+
+Code: `src/rechnen/raumlast.ts`. Für jeden Raum gilt die höchste Leistung, die dort gleichzeitig läuft. Vorschlag ist
+die Summe aller Geräte im Raum, ein eigener Wert ersetzt ihn. Wandgeräte zählen zu dem Raum, in den sie zeigen.
+
+- **Höchstlast kleiner als die Summe:** Sie kann ganz an einem Stromkreis anfallen. Ein Stromkreis rechnet je Raum
+  deshalb mit dem kleineren Wert aus Höchstlast und seinen eigenen Geräten.
+- **Höchstlast größer als die Summe:** Alle Geräte im Raum wachsen im gleichen Verhältnis.
+- Innerhalb eines Stromkreises verteilt sich die Leistung im Verhältnis der Geräte. Der Spannungsfall an einem
+  einzelnen Gerät kann dadurch etwas zu klein ausfallen, wenn die ganze Last am Ende der Leitung hängt.
+- Geräte außerhalb von Räumen und Räume, die nur einen Namen, aber keine Maße haben, zählen voll.
+
 ## Zuleitung zu einem Unterverteiler
 
 Code: `src/rechnen/zuleitung.ts`. Die Zuleitung ist immer dreiphasig und fünfadrig.
 
-1. Betriebsströme aller Stromkreise des Unterverteilers je Außenleiter addieren und mit der Gleichzeitigkeit
-   multiplizieren. Ib ist der am stärksten belastete Außenleiter.
+1. Höchstlasten der Räume addieren und mit der Gleichzeitigkeit multiplizieren, getrennt je Außenleiter. Ein Raum
+   zählt je Außenleiter höchstens mit seiner Höchstlast, denn sie kann ganz auf einem liegen. Ib ist der am stärksten belastete Außenleiter.
 2. Vorsicherung: kleinster Nennstrom, der für Ib reicht, den Mindestwert einhält und größer ist als die größte
    Sicherung im Unterverteiler.
 3. Spannungsfall ΔU = (Ib + I_N) · l / (κ · A), bezogen auf 230 V. I_N ist der Strom im Neutralleiter aus der ungleichen
@@ -73,7 +85,7 @@ Code: `src/rechnen/zuleitung.ts`. Die Zuleitung ist immer dreiphasig und fünfad
 2. Welche Leistung ist je Steckdose anzunehmen? Heute: ein Platzhalter.
 3. Ab welcher gemeinsamen Strecke zählt Häufung?
 4. Welche Verlegearten fehlen im Alltag? Heute: A2, B2 und C.
-5. Zuleitungen: Welche Gleichzeitigkeit, welcher Mindestquerschnitt, welche Mindestabsicherung und welcher Anteil am Spannungsfall sind üblich?
+5. Zuleitungen: Welcher Faktor auf die Summe der Raum-Höchstlasten, welcher Mindestquerschnitt, welche Mindestabsicherung und welcher Anteil am Spannungsfall sind üblich?
 6. Darf der Leistungsfaktor bei Zuleitungen unberücksichtigt bleiben?
 
 ## Regeldatei

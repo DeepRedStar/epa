@@ -60,7 +60,7 @@ const rechteckLesen = (v: unknown): Rechteck => {
 };
 const beschriftungLesen = (x: unknown): Beschriftung => {
   const o = obj(x, 'Raum');
-  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen) };
+  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
 };
 const VORLAGE_ID = /^[\w-]{1,64}$/;
 export const vorlagenId = (v: unknown) => (typeof v === 'string' && VORLAGE_ID.test(v) ? v : fehler('Vorlage'));

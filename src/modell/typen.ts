@@ -112,6 +112,8 @@ export interface Beschriftung {
   y: number;
   name: string;
   r?: Rechteck;
+  /** Höchste gleichzeitige Leistung im Raum in W; fehlt sie, gilt die Summe der Geräte */
+  max?: number;
 }
 
 export interface Vorlage {

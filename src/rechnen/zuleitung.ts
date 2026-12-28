@@ -11,7 +11,7 @@ export interface ZuleitungEingabe {
   id: number;
   /** Länge in m, null ohne Weg */
   l: number | null;
-  /** Summe der Betriebsströme je Außenleiter im Unterverteiler, ohne Gleichzeitigkeit */
+  /** Summe der Raum-Höchstlasten je Außenleiter als Strom, ohne Gleichzeitigkeit */
   strom: Leiterstroeme;
   /** Größte Sicherung im Unterverteiler, 0 ohne Stromkreis */
   groessteSicherung: number;
