@@ -3,8 +3,9 @@ import type { Geraet, Punkt, Wand } from '../modell/typen';
 import { abstand, anStelle, auf, dicke, WANDDICKE } from '../modell/geometrie';
 import { aufraeumen, finden, freieSeiten, geraet, imRaum, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
 import type { Stufe } from '../rechnen/stromkreis';
+import { offeneGruppe, schalten } from './schaltleiste';
 import { $, esc, farbe, meter, toast } from './hilfen';
-import { geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg } from './grundriss';
+import { geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg, schaltungenSvg } from './grundriss';
 import { seitenleiste } from './seitenleiste';
 import { ansichtAusrichten } from './ansicht3d';
 import { leuchteSetzen, setzen, verbinden, werkzeugWaehlen } from './werkzeuge';
@@ -87,8 +88,10 @@ export function planZeichnen() {
 
   h += raeumeSvg(S, sel);
   if (z.S.geschosse.length > 1 && z.step !== 'rooms' && z.step !== 'openings') h += steigSvg(z.S, sel);
+  const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
+  if (tool === 'schalt') h += schaltungenSvg(S, offen);
   h += S.devs.map((d) => {
-    const an = sel === d.id || z.from === d.id;
+    const an = sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
     return geraetSvg(S, d, an ? 'var(--acc)' : farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'), an);
   }).join('') + zeichen;
 
@@ -181,13 +184,15 @@ function druecken(e: PointerEvent) {
     $('f-name')?.focus();
     return;
   }
+  if (tool === 'schalt') return schalten(geraetBei(p));
   if (tool === 'cable') {
     // Prüfzeichen bleiben auch beim Leitungziehen antippbar
     const g = geraetBei(p), hinweis = (e.target as Element).closest<SVGElement>('g[data-id]');
     if (!g && hinweis && !z.from) { z.sel = +hinweis.dataset.id!; return zeichnen(); }
     return verbinden(g);
   }
-  const vorhanden = istGeraetTyp(tool) ? geraetBei(p) : undefined;
+  // Eine Abzweigdose darf dicht über einem Schalter sitzen
+  const nah = istGeraetTyp(tool) ? geraetBei(p) : undefined, vorhanden = tool === 'dose' && nah?.t !== 'dose' ? undefined : nah;
   if (tool === 'select' || vorhanden) {
     z.sel = vorhanden ? vorhanden.id : treffer(e, p);
     const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'steig' || (t.k === 'labels' && !t.o.r));

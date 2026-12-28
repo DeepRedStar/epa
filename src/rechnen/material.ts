@@ -2,6 +2,7 @@
 import type { Projekt } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
+import { SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
 import type { Regeln } from './regeln';
 
 export interface Position {
@@ -35,19 +36,25 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
 
   let ohneWeg = 0;
   for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.A - b.A)) {
-    const adern = q.dreiphasig ? 5 : 3;
     for (const a of q.kreis.abschnitte) {
       const l = wege.get(a.leitung)?.l;
       if (l == null) ohneWeg++;
-      else dazu(`leitung-${adern}x${q.A}`, 'Leitungen', `Mantelleitung ${adern} × ${k(q.A)} mm²`, l * (1 + S.waste / 100), 'm');
+      else for (const adern of p.adern.get(a.leitung)!.verlegt) dazu(`leitung-${adern}x${q.A}`, 'Leitungen', `Mantelleitung ${adern} × ${k(q.A)} mm²`, l * (1 + S.waste / 100), 'm');
     }
   }
   for (const m of mengen.values()) m.menge = Math.ceil(m.menge - 1e-6);
 
   const anzahl = (t: string) => S.devs.filter((d) => d.t === t).length;
-  dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket'));
-  dazu('schalter', 'Geräte', 'Schalter', anzahl('switch'));
-  dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch'));
+  const halb = S.gruppen.reduce((s, g) => s + (g.halb?.length ?? 0), 0);
+  dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb);
+  dazu('steckdose-halb', 'Geräte', 'Doppelsteckdose, eine Hälfte geschaltet', halb);
+  const schalter = S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus');
+  for (const art of Object.keys(SCHALTER) as SchalterArt[]) dazu(art === 'aus' ? 'schalter' : `schalter-${art}`, 'Geräte', SCHALTER[art], schalter.filter((x) => x === art).length);
+  // Wo mehrere Leitungen ankommen, wird geklemmt; das braucht Platz hinter dem Einsatz
+  const tief = S.devs.filter((d) => (d.t === 'socket' || d.t === 'switch') && S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1).length;
+  dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief);
+  dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
+  dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
   dazu('leuchte', 'Geräte', 'Leuchtenanschluss', anzahl('lamp'));
   dazu('anschlussdose', 'Geräte', 'Anschlussdose für Großgeräte', anzahl('big'));
 
@@ -59,6 +66,7 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
       if (q.kreis.speist != null) dazu(`vorsicherung-${q.In}`, 'Verteiler', `Vorsicherung für Unterverteiler ${k(q.In)} A, 3-polig`, 1);
       else dazu(`ls-${pole}x${q.In}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig`, 1);
     }
+    for (const v of p.verteiler) for (const x of v.relais) dazu(x.key, 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
   }
 
   const positionen = [...mengen.values()], offen = S.devs.filter((d) => d.t !== 'board').length - new Set(p.kreise.flatMap((q) => q.kreis.abschnitte.map((a) => a.nach))).size;

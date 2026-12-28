@@ -1,6 +1,7 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
 import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
+import { dosenHoehe } from '../modell/anschliessen';
 import { anStelle, laenge, oeffnungHoehe, type Projektion } from '../modell/geometrie';
 import { keinWegText, verbindungVerboten } from '../modell/leitungswege';
 import { finden, geraet, geraetName, GERAETE, istGeraetTyp, neueId, verbunden, verteiler } from '../modell/projekt';
@@ -22,6 +23,8 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
   big: { name: 'Großgerät', bild: '<path d="M4 5h16v14H4zM13 7l-4 6h6l-4 5"/>', hinweis: 'Herd, Wallbox oder Ähnliches: auf die Wand tippen' },
   board: { name: 'Verteiler', bild: '<path d="M4 4h16v16H4zM4 12h16M9 4v8M14 4v8"/>', hinweis: 'Auf die Wand tippen; es gibt einen Hauptverteiler pro Projekt' },
   sub: { name: 'Unterverteiler', bild: '<path d="M4 7h16v10H4zM4 17L20 7"/>', hinweis: 'Auf die Wand tippen, zum Beispiel im Obergeschoss' },
+  schalt: { name: 'Schaltung', bild: '<circle cx="5" cy="18" r="3"/><path d="M7 16L16 6l3 3"/><path d="M10 18h10" stroke-dasharray="2 2"/>', hinweis: 'Schalter und Leuchten nacheinander antippen' },
+  dose: { name: 'Abzweigdose', bild: '<circle cx="12" cy="12" r="4"/><path d="M3 12h5M16 12h5M12 16v5"/>', hinweis: 'Auf die Wand tippen, die Dose sitzt 30 cm unter der Decke' },
   cable: { name: 'Leitung', bild: '<path d="M4 19c0-9 16-5 16-14"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>', hinweis: 'Erst das eine Gerät antippen, dann das andere oder den Verteiler' },
   steig: { name: 'Steigpunkt', bild: '<circle cx="12" cy="12" r="9"/><path d="M12 17V7M8 11l4-4 4 4"/>', hinweis: 'An die Wand tippen, an der Leitungen in andere Geschosse laufen' },
 };
@@ -30,8 +33,8 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   import: { name: 'Vorlage', werkzeuge: ['select', 'scale'] },
   rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name'] },
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
-  devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big'] },
-  cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'steig'] },
+  devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big', 'schalt'] },
+  cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'schalt', 'dose', 'steig'] },
   verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
   unterlagen: { name: 'Unterlagen', werkzeuge: [] },
@@ -75,7 +78,7 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   devices: () => !!verteiler(z.S) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
   verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
-  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && verteilerOk(),
+  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && verteilerOk(),
   unterlagen: () => false,
 };
 
@@ -86,7 +89,8 @@ export function hinweisZeigen() {
 
 export function werkzeugWaehlen(t: Werkzeug) {
   z.tool = t;
-  z.from = z.ptr = null;
+  z.from = z.ptr = z.gruppe = null;
+  if (t === 'schalt') z.sel = null;
   z.cal = [];
   hinweisZeigen();
   zeichnen();
@@ -165,7 +169,7 @@ export function setzen(n: Projektion) {
     return werkzeugWaehlen('cable');
   }
   if (!istGeraetTyp(t) || t === 'lamp') return;
-  const typ: WandGeraetTyp = t, h = GERAETE[typ].hoehe;
+  const typ: WandGeraetTyp = t, h = typ === 'dose' ? dosenHoehe(geschoss(z.S, n.w.g)!.H) : GERAETE[typ].hoehe;
   const imWeg = z.S.opens.some((o) => {
     const [u, ob] = oeffnungHoehe(o, geschoss(z.S, n.w.g)!.H);
     return o.w === n.w.id && Math.abs(o.s - s) < o.l / 2 && h > u && h < ob;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { aufNeuenStand, aussenwaende, geschossAnlegen, geschossLoeschen, geschossSicht, hoehenlagen, startGeschoss, steigpunkte } from '../src/modell/geschosse';
 import { keinWegText, stromkreiseBilden, wegeBerechnen } from '../src/modell/leitungswege';
 import { projektLesen } from '../src/modell/pruefen';
-import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt, leeresProjekt, raumAnlegen, strecken } from '../src/modell/projekt';
 import type { Projekt, WandGeraet } from '../src/modell/typen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';

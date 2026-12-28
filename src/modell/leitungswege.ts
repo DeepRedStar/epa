@@ -2,10 +2,10 @@
  * Leitungswege: kürzester Weg durch die obere und untere Installationszone,
  * vereinfacht nach DIN 18015-3.
  */
-import type { Geraet, Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
-import { abstand, anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
+import type { Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
+import { anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
 import { geschossSicht, geschossVon, hoehenlagen, steigAnschluss, steigpunkte } from './geschosse';
-import { geraet, istVerteiler, naechsteWand, neueId, verbunden, verteiler, wand } from './projekt';
+import { geraet, naechsteWand, verteiler, wand } from './projekt';
 
 /** Abstand der waagerechten Zonen von Decke und Boden */
 const ZONE = 0.3;
@@ -231,21 +231,3 @@ export function verbindungVerboten(S: Projekt, a: number, b: number): string | n
   }
   return S.devs.filter((d) => d.t === 'sub' && gesehen.has(d.id)).length > 1 ? falsch : null;
 }
-
-/**
- * Schließt alles Offene an: Unterverteiler an den Hauptverteiler, Geräte mit eigener Leitung an den nächsten
- * Verteiler im selben Geschoss, sonst an den Hauptverteiler.
- */
-export function offeneAnschliessen(S: Projekt) {
-  const b = verteiler(S);
-  if (!b) return;
-  for (const d of S.devs) if (d.t === 'sub' && !verbunden(S, b.id, d.id)) S.cables.push({ id: neueId(S), a: b.id, b: d.id });
-  const orte = S.devs.filter(istVerteiler).map((d) => ({ id: d.id, g: geschossVon(S, d), p: geraetOrt(S, d) }));
-  for (const d of S.devs) {
-    if (istVerteiler(d) || verbunden(S, b.id, d.id)) continue;
-    const g = geschossVon(S, d), p = geraetOrt(S, d);
-    const nah = orte.filter((o) => o.g === g).sort((x, y) => abstand(x.p, p) - abstand(y.p, p))[0];
-    S.cables.push({ id: neueId(S), a: nah?.id ?? b.id, b: d.id });
-  }
-}
-const geraetOrt = (S: Projekt, d: Geraet): Punkt => (d.t === 'lamp' ? [d.x, d.y] : anStelle(wand(S, d.w)!, d.s));

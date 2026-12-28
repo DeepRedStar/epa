@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Aussenleiter, Belegung, Beschriftung, Geraet, Geschoss, KreisVorgaben, Leitung, Oeffnung, Projekt, Punkt, Rechteck, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
+import type { Aussenleiter, Belegung, Beschriftung, Geraet, Geschoss, KreisVorgaben, Leitung, Oeffnung, Projekt, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
 import { aufNeuenStand } from './geschosse';
 
 type Obj = Record<string, unknown>;
@@ -46,7 +46,7 @@ const geraetLesen = (x: unknown): Geraet => {
   };
   if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
   return {
-    id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
+    id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch,
     ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen) } : {}),
   };
@@ -97,6 +97,16 @@ const belegungLesen = (x: unknown): Belegung => {
     leiter: Object.fromEntries(Object.entries(obj(o.leiter, was)).map(([k, v]) => [ganz(+k, was), einer<Aussenleiter>(v, [1, 2, 3], was)])),
   };
 };
+const gruppeLesen = (x: unknown): Schaltgruppe => {
+  const o = obj(x, 'Schaltung'), was = 'Schaltung', ids = (v: unknown) => {
+    const l = liste(v, was, (y) => ganz(y, was), 500);
+    return new Set(l).size === l.length ? l : fehler(was);
+  };
+  return {
+    id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
+    ...optional(o, 'halb', ids), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
+  };
+};
 const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
 
 export function projektLesen(x: unknown): Projekt {
@@ -104,11 +114,12 @@ export function projektLesen(x: unknown): Projekt {
   const S: Projekt = {
     name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
-    cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen),
+    cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
+    ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
-  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
   const geschosse = new Set(S.geschosse.map((g) => g.id));
@@ -116,6 +127,8 @@ export function projektLesen(x: unknown): Projekt {
   // Verweise ins Leere würden die Darstellung abbrechen
   if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w))) fehler('Wand fehlt');
   if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');
+  const art = new Map(S.devs.map((d) => [d.id, d.t]));
+  if (S.gruppen.some((g) => g.stellen.some((id) => art.get(id) !== 'switch') || g.lasten.some((id) => art.get(id) !== 'lamp' && art.get(id) !== 'socket') || g.halb?.some((id) => !g.lasten.includes(id)))) fehler('Schaltung');
   return S;
 }
 

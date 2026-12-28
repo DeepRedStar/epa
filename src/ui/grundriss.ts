@@ -1,15 +1,19 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
-import type { Geraet, Leitung, Projekt, Punkt, Rechteck } from '../modell/typen';
+import type { Geraet, Leitung, Projekt, Punkt, Rechteck, Schaltgruppe } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
 import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
+import { gruppenVon, kennung, schalterArt, type SchalterArt } from '../modell/schaltung';
 import { geraet, wand } from '../modell/projekt';
 import { esc, zahl } from './hilfen';
 
 /** Symbolmitte eines Geräts, vor die Wand gerückt */
 export function symbolOrt(S: Projekt, d: Geraet, vor = 0.14): Punkt {
   if (d.t === 'lamp') return [d.x, d.y];
-  const w = wand(S, d.w)!, u = richtung(w), p = anStelle(w, d.s), f = dicke(w) / 2 + vor;
+  const w = wand(S, d.w)!, u = richtung(w), p = anStelle(w, d.s);
+  // Abzweigdosen liegen in der Wand, meist über einem Schalter
+  if (d.t === 'dose') return p;
+  const f = dicke(w) / 2 + vor;
   return [p[0] - u[1] * d.d * f, p[1] + u[0] * d.d * f];
 }
 
@@ -19,14 +23,39 @@ export const SYMBOLE: Record<Geraet['t'], string> = {
   lamp: '<circle r=".17"/><path d="M-.12 -.12L.12 .12M.12 -.12L-.12 .12"/>',
   big: '<path d="M-.17 -.1H.17V.18H-.17zM.03 -.06L-.05 .05H.05L-.03 .14"/>',
   sub: '<path d="M-.22 -.12H.22V.12H-.22zM-.22 .12L.22 -.12"/>',
+  dose: '<circle r=".075"/><circle r=".02"/>',
   board: '<path d="M-.28 -.12H.28V.12H-.28zM-.28 0H.28M-.09 -.12V0M.09 -.12V0"/>',
 };
+
+/** Schalter nach ihrer Aufgabe; ohne Zuordnung gilt das Zeichen des Ausschalters */
+export const SCHALTER_SYMBOLE: Record<SchalterArt, string> = {
+  aus: SYMBOLE.switch,
+  serie: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.05 .05L-.17 .2L-.24 .15"/>',
+  wechsel: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.05 -.05L-.17 -.2L-.24 -.15"/>',
+  doppelwechsel: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.05 -.05L-.17 -.2L-.24 -.15M.08 .02L.24 .08M-.08 -.02L-.24 -.08"/>',
+  kreuz: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.05 -.05L-.17 -.2L-.24 -.15M-.05 .05L-.17 .2L-.24 .15M.05 -.05L.17 -.2L.24 -.15"/>',
+  taster: '<circle r=".1"/><circle r=".045"/>',
+  doppeltaster: '<circle r=".1"/><circle r=".045"/><path d="M0 -.1V.1"/>',
+};
+/** Zusatz an einer geschalteten Steckdose */
+export const GESCHALTET = '<path d="M.04 .06L.2 -.1L.25 -.05"/>';
+const symbol = (S: Projekt, d: Geraet) => (d.t === 'switch' ? SCHALTER_SYMBOLE[schalterArt(S, d.id)?.art ?? 'aus']
+  : SYMBOLE[d.t] + (d.t === 'socket' && gruppenVon(S, d.id).length ? GESCHALTET : ''));
+
+/** Was zusammengehört, gestrichelt verbunden und mit Kennbuchstaben. `S` darf nur ein Geschoss enthalten. */
+export const schaltungenSvg = (S: Projekt, offen?: Schaltgruppe) => S.gruppen.map((g) => {
+  const orte = (ids: number[]) => ids.flatMap((id) => { const d = geraet(S, id); return d ? [symbolOrt(S, d)] : []; });
+  const stellen = orte(g.stellen), lasten = orte(g.lasten), an = g === offen, letzte = stellen.at(-1), c = an ? 'var(--acc)' : 'var(--mute)';
+  const linien = [...stellen.slice(1).map((p, i) => [stellen[i], p]), ...(letzte ? lasten.map((p) => [letzte, p]) : [])].map(([a, b]) => `M${a}L${b}`).join('');
+  return `<path d="${linien || 'M0 0'}" fill="none" stroke="${c}" stroke-width="${an ? 0.05 : 0.03}" stroke-dasharray=".1 .08" pointer-events="none"/>`
+    + [...stellen, ...lasten].map(([x, y]) => `<text x="${x + 0.26}" y="${y - 0.14}" font-size=".26" font-weight="700" fill="${c}" stroke="var(--paper)" stroke-width=".06" paint-order="stroke" pointer-events="none">${kennung(S, g)}</text>`).join('');
+}).join('');
 
 export function geraetSvg(S: Projekt, d: Geraet, farbe: string, markiert = false) {
   const [x, y] = symbolOrt(S, d);
   let a = 0;
   if (d.t !== 'lamp') { const u = richtung(wand(S, d.w)!); a = (Math.atan2(u[0] * d.d, -u[1] * d.d) * 180) / Math.PI - 90; }
-  return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${SYMBOLE[d.t]}</g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${symbol(S, d)}</g>`;
 }
 
 /** Wände mit Türen und Fenstern */

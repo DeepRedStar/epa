@@ -11,7 +11,7 @@ import { browserAblage, type Ablage } from './ablage';
 
 export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check' | 'unterlagen';
 export type Werkzeug =
-  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'cable' | 'steig';
+  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
 export interface Konto { name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string }
@@ -44,6 +44,8 @@ export const z = {
   sel: null as number | null,
   /** Erstes Gerät beim Leitungziehen */
   from: null as number | null,
+  /** Schaltgruppe, die das Werkzeug „Schaltung“ gerade zusammenstellt */
+  gruppe: null as number | null,
   /** Punkte für den Maßstab */
   cal: [] as Punkt[],
   drag: null as Ziehen | null,

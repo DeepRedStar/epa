@@ -20,8 +20,8 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 
 | Wunsch | Heute vorhanden | Es fehlt |
 | --- | --- | --- |
-| Verschiedene Schaltungen | Schalter als Gerät ohne Funktion | Schaltungsarten, Zuordnung zu Leuchten, Adernzahl |
-| Schaltbare Steckdosen | nein | Schaltgruppe mit Steckdosen |
+| Verschiedene Schaltungen | **vorhanden** seit 0.13.0, siehe [Schaltungen](schaltungen.md) | Dimmer, Melder, Zeitschaltung, Stromlaufplan |
+| Schaltbare Steckdosen | **vorhanden** seit 0.13.0 | – |
 | Großverbraucher nach Kategorie | acht Vorlagen mit Leistung und Phasen | Kategorien, Besonderheiten, eigene Vorlagen |
 | Motoren | nein | Motorwerte, Anlauf, Motorschutz |
 | Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0 | Außenbereich, Nebengebäude |
@@ -339,7 +339,7 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 
 | Paket | Inhalt | Braucht | Aufwand |
 | --- | --- | --- | --- |
-| A | Schaltungen, schaltbare Steckdosen, Adernzahl | – | mittel |
+| A | Schaltungen, schaltbare Steckdosen, Adernzahl (fertig bis auf Dimmer und Melder) | – | mittel |
 | B | Kategorien, eigene Großverbraucher, Motoren | – | mittel |
 | C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität | echte Regelwerte zur Abnahme | groß |
 | D | Bestandsaufnahme, Status, Fotos, Befund | Server für Fotos | groß |
@@ -360,6 +360,7 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 
 | Thema | Entscheidung |
 | --- | --- |
+| Klemmstelle | je Projekt wählbar: tiefe Gerätedosen oder Abzweigdosen |
 | Reihenfolge | erst IFC-Import, dann Schaltungen und Großverbraucher |
 | Unterschrift | auf dem Bildschirm reicht, keine qualifizierte Signatur |
 | Baustelle ohne Netz | Bestandsaufnahme läuft ohne Verbindung weiter, auch bei kurzen Unterbrechungen |

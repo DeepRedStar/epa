@@ -10,6 +10,7 @@ import { geschossSicht, hoehenlagen, steigAnschluss, steigpunkte } from '../mode
 import { anStelle, auf, dicke, laenge, oeffnungHoehe, richtung } from '../modell/geometrie';
 import { geraet, imRaum, istGeraetTyp, wand } from '../modell/projekt';
 import { $, farbe, toast } from './hilfen';
+import { offeneGruppe, schalten } from './schaltleiste';
 import { auswaehlen, leuchteSetzen, setzen, verbinden } from './werkzeuge';
 import { aktuell, sicht, z } from './zustand';
 
@@ -67,6 +68,7 @@ const inRaum = (p: Punkt, geschoss: number) => z.S.labels.some((l) => l.g === ge
 
 function antippen(hits: Intersection<Object3D>[]) {
   const id = hits.find((h) => h.object.userData.d)?.object.userData.d as number | undefined, { tool } = z;
+  if (tool === 'schalt') return schalten(id == null ? undefined : geraet(z.S, id));
   if (tool === 'cable') return verbinden(id == null ? undefined : geraet(z.S, id));
   if (id != null && (tool === 'select' || istGeraetTyp(tool))) return auswaehlen(id);
   if (tool === 'lamp') {
@@ -137,7 +139,7 @@ export function ansichtBauen() {
 
   const akzent = cssFarbe('--acc'), unsichtbar = new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const bodenFarbe = cssFarbe('--floor');
-  const AUSSEHEN = { socket: [0.13, 0.13, 0xf26a1b], switch: [0.13, 0.13, 0x2d86c9], big: [0.22, 0.22, 0xc22f3f], board: [0.4, 0.55, 0x39474c], sub: [0.34, 0.38, 0x5b6f77] } as const;
+  const AUSSEHEN = { socket: [0.13, 0.13, 0xf26a1b], switch: [0.13, 0.13, 0x2d86c9], big: [0.22, 0.22, 0xc22f3f], board: [0.4, 0.55, 0x39474c], sub: [0.34, 0.38, 0x5b6f77], dose: [0.09, 0.09, 0x8a969a] } as const;
   const mauer = mat(0xf4f6f5, z.xray ? 0.34 : 1), glas = mat(0x7fc4de, 0.4), rahmen = mat(0x8a5a35);
 
   const lagen = hoehenlagen(z.S), gezeigt = z.ganz ? z.S.geschosse : [aktuell()];
@@ -177,8 +179,9 @@ export function ansichtBauen() {
       quader(w, s, L + t / 2, 0, f.H, t, mauer);
     }
 
+    const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
     for (const d of S.devs) {
-      const an = z.sel === d.id || z.from === d.id;
+      const an = z.sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
       if (d.t === 'lamp') {
         const k = new Mesh(new SphereGeometry(0.15, 20, 14), new MeshBasicMaterial({ color: an ? akzent : 0xffd77a }));
         k.position.set(d.x, fuss + f.H - 0.12, d.y);

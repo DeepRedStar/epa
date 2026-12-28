@@ -113,15 +113,16 @@ export function aussenwaende(walls: Wand[]): Wand[] {
 
 /* Ältere Projekte */
 
-/** Projekte bis Version 0.8 kannten nur ein Geschoss. Unbekanntes bleibt unverändert, geprüft wird in pruefen.ts. */
+/** Projekte bis Version 0.8 kannten nur ein Geschoss, bis 0.12 keine Schaltgruppen. Unbekanntes bleibt unverändert, geprüft wird in pruefen.ts. */
 export function aufNeuenStand(x: unknown): Projekt {
   const o = x as Projekt & { H?: number; bg?: Vorlage };
-  if (!o || typeof o !== 'object' || Array.isArray(o) || o.geschosse) return o;
+  if (!o || typeof o !== 'object' || Array.isArray(o) || (o.geschosse && o.gruppen)) return o;
+  if (o.geschosse) return { ...o, gruppen: [] };
   const { H, bg, ...rest } = o, id = o.n + 1;
   const mit = <T>(l: T[]) => (Array.isArray(l) ? l.map((e) => ({ ...e, g: id })) : l);
   return {
     ...rest, n: id, geschosse: [{ id, name: 'Erdgeschoss', H: H!, decke: 0.3, ...(bg ? { bg } : {}) }], steig: [],
-    walls: mit(o.walls), labels: mit(o.labels),
+    gruppen: [], walls: mit(o.walls), labels: mit(o.labels),
     devs: Array.isArray(o.devs) ? o.devs.map((d) => (d?.t === 'lamp' ? { ...d, g: id } : d)) : o.devs,
   };
 }

@@ -2,10 +2,13 @@
 import type { Aussenleiter, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
 import type { Stromkreis, Stromkreise, Weg } from '../modell/leitungswege';
 import { geraet, geraetName, istVerteiler, verteiler } from '../modell/projekt';
+import { adernErmitteln, umwege, verlegteAdern, type Adern } from '../modell/schaltung';
 import type { Regeln } from './regeln';
+import { ohneSchaltung, relaisIn, schaltungenPruefen, type SchaltPruefung } from './schaltungen';
 import { kreisBerechnen, leistung, schlimmste, strom, zahlText, type Bedingungen, type KreisErgebnis, type Meldung, type TeilErgebnis, type Verbraucher } from './stromkreis';
 import { verteilerPruefen, vKreise, type VerteilerErgebnis } from './verteiler';
-import { geraetLeistung, raumFaktor, raumlasten, raumVon } from './raumlast';
+import { geraetLeistung, raumFaktor, raumlasten } from './raumlast';
+import { raumVon } from '../modell/raeume';
 import { zuleitungBerechnen } from './zuleitung';
 
 export const STANDARD: { verlegeart: Verlegeart; temp: number; gleich: number } = { verlegeart: 'C', temp: 30, gleich: 1 };
@@ -35,6 +38,11 @@ export interface Pruefung {
   leitungen: Map<number, TeilErgebnis>;
   /** Hauptverteiler zuerst, dann die angeschlossenen Unterverteiler */
   verteiler: VerteilerPruefung[];
+  /** Benötigte Leiter und verlegte Adern je Leitung; ohne Anschluss an den Verteiler fehlt sie */
+  adern: Map<number, Adern>;
+  schaltungen: SchaltPruefung[];
+  /** Schalter und Leuchten ohne Schaltung */
+  ohneSchaltung: Meldung[];
 }
 
 /**
@@ -84,7 +92,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   };
   const verbraucher = (id: number, faktoren: Map<number, number>): Verbraucher => {
     const d = geraet(S, id)!;
-    return { name: geraetName(d), art: istVerteiler(d) ? 'switch' : (d.t as Verbraucher['art']), p: d.p, ph: d.ph, cos: d.cos, f: faktoren.get(raumJe.get(id)?.raum.id ?? -1) };
+    return { name: geraetName(d), art: istVerteiler(d) || d.t === 'dose' ? 'switch' : (d.t as Verbraucher['art']), p: d.p, ph: d.ph, cos: d.cos, f: faktoren.get(raumJe.get(id)?.raum.id ?? -1) };
   };
   /** Strom je Außenleiter für die Zuleitung: Je Außenleiter zählt ein Raum höchstens mit seiner Höchstlast. */
   const zuleitungStrom = (eigene: KreisPruefung[], leiter: Record<number, Aussenleiter>) => [1, 2, 3].map((L) => {
@@ -101,9 +109,9 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   }) as [number, number, number];
   const rechnen = (kreis: Stromkreis, vor?: number | null): KreisPruefung => {
     const vorgaben = vorgabenVon(kreis), bedingungen = bedingungenVon(kreis, vorgaben);
-    const { faktoren, hinweise } = raumTeile(kreis), index = new Map(kreis.abschnitte.map((a, j) => [a.nach, j]));
+    const { faktoren, hinweise } = raumTeile(kreis), index = new Map(kreis.abschnitte.map((a, j) => [a.nach, j])), umweg = umwege(S, kreis, wege);
     const teile = kreis.abschnitte.map((a) => {
-      return { id: a.leitung, vor: index.get(a.von) ?? null, l: wege.get(a.leitung)?.l ?? null, last: verbraucher(a.nach, faktoren) };
+      return { id: a.leitung, vor: index.get(a.von) ?? null, l: wege.get(a.leitung)?.l ?? null, last: verbraucher(a.nach, faktoren), umweg: umweg.get(a.nach) };
     });
     const e = kreisBerechnen(teile, bedingungen, r, vor);
     if (hinweise.length) for (const x of [e, ...e.teile]) { x.meldungen = [...x.meldungen, ...hinweise]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); }
@@ -121,7 +129,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     if (k.speist == null) continue;
     // Die Ströme im Unterverteiler hängen nicht von der Zuleitung ab, nur der Spannungsfall
     const d = geraet(S, k.speist) as WandGeraet, eigene = kreise.liste.filter((x) => x.verteiler === k.speist).map((x) => ergebnis[x.nr]);
-    const v = verteilerPruefen(vKreise(eigene), d.belegung, d.reihen, r), vorgaben = vorgabenVon(k), bedingungen = bedingungenVon(k, vorgaben);
+    const v = verteilerPruefen(vKreise(eigene), d.belegung, d.reihen, r, relaisIn(S, kreise, k.speist, r)), vorgaben = vorgabenVon(k), bedingungen = bedingungenVon(k, vorgaben);
     const l = wege.get(k.wurzel)?.l ?? null;
     const last = zuleitungStrom(eigene, v.leiter);
     const e = zuleitungBerechnen({ id: k.wurzel, l, strom: last, groessteSicherung: Math.max(0, ...eigene.map((x) => x.In)) }, bedingungen, r);
@@ -129,8 +137,24 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     for (const x of eigene) ergebnis[x.kreis.nr] = rechnen(x.kreis, l == null ? null : e.duMax);
     unter.push({ ...v, id: k.speist, name: geraetName(d), zuleitung: k.nr });
   }
-  const b = verteiler(S), haupt = verteilerPruefen(vKreise(ergebnis.filter((k) => k.kreis.verteiler === b?.id)), S.belegung, S.reihen, r);
+  const b = verteiler(S), haupt = verteilerPruefen(vKreise(ergebnis.filter((k) => k.kreis.verteiler === b?.id)), S.belegung, S.reihen, r, b ? relaisIn(S, kreise, b.id, r) : []);
+  const adern = new Map<number, Adern>();
+  for (const k of ergebnis) {
+    const leiter = adernErmitteln(S, k.kreis), zuViel: string[] = [];
+    k.kreis.abschnitte.forEach((a, i) => {
+      const verlegt = verlegteAdern(leiter[i].length, k.A);
+      adern.set(a.leitung, { leiter: leiter[i], verlegt });
+      if (verlegt.length < 2) return;
+      const text = `${leiter[i].length} Adern nötig, das sind ${verlegt.length} Leitungen nebeneinander (${verlegt.map((n) => n + '-adrig').join(' und ')}).`, m: Meldung = { stufe: 'pruefen', text };
+      const teil = k.teile.find((t) => t.id === a.leitung)!;
+      teil.meldungen = [...teil.meldungen, m];
+      teil.stufe = schlimmste([teil.stufe, 'pruefen']);
+      zuViel.push(text);
+    });
+    if (zuViel.length) { k.meldungen = [...k.meldungen, { stufe: 'pruefen', text: `${zuViel.length === 1 ? 'Eine Leitung braucht' : `${zuViel.length} Leitungen brauchen`} mehr Adern, als ein Kabel hat.` }]; k.stufe = schlimmste([k.stufe, 'pruefen']); }
+  }
   return {
+    adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),
     kreise: ergebnis, leitungen: new Map(ergebnis.flatMap((e) => e.teile.map((t) => [t.id, t]))),
     verteiler: [{ ...haupt, id: b?.id ?? 0, name: unter.length ? 'Hauptverteiler' : 'Verteiler' }, ...unter],
   };

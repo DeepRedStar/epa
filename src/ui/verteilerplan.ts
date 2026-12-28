@@ -10,7 +10,7 @@ const flaeche = $('vt');
 
 /** Kurzname eines Stromkreises: erster Verbraucher und Raum */
 export function kreisName(k: VKreis) {
-  const geraete = (z.kreise.liste[k.nr]?.abschnitte ?? []).map((a) => geraet(z.S, a.nach)!);
+  const geraete = (z.kreise.liste[k.nr]?.abschnitte ?? []).map((a) => geraet(z.S, a.nach)!).filter((x) => x.t !== 'dose');
   if (k.zuleitung) return 'Zuleitung ' + geraetName(geraete[0]);
   const d = geraete.find((x) => x.t !== 'switch') ?? geraete[0];
   return d ? geraetName(d) + (geraete.length > 1 ? ` +${geraete.length - 1}` : '') : '';
@@ -69,7 +69,8 @@ export function verteilerZeichnen() {
   const max = Math.max(...e.strom, 1);
   const fokus = flaeche.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ls : undefined;
   flaeche.innerHTML = reiter() + `<div class="leiter" aria-label="Belastung der Außenleiter">${e.strom.map((s, i) => `<span>L${i + 1}</span><i><i style="width:${(s / max) * 100}%"></i></i><b>${zahl(s, 1)} A</b>`).join('')}</div>`
-    + e.gruppen.map(gruppe).join('') + '<button data-fi-neu>FI hinzufügen</button>';
+    + e.gruppen.map(gruppe).join('')
+    + (e.relais.length ? `<section class="gruppe"><header><h3>Schaltgeräte</h3></header><div class="schiene">${e.relais.map((x) => `<div class="fi" style="--te:${Math.max(2, x.te)}"><b>${x.kennung}</b><strong>${x.key === 'treppenlicht' ? 'Zeit' : 'Stoß'}</strong></div>`).join('')}</div>${e.relais.map((x) => `<p class="note">${x.kennung}: ${esc(x.name)}</p>`).join('')}</section>` : '') + '<button data-fi-neu>FI hinzufügen</button>';
   if (z.nurLesen) for (const x of flaeche.querySelectorAll<HTMLButtonElement>('select,[data-fi-weg],[data-fi-neu]')) x.disabled = true;
   if (fokus) flaeche.querySelector<HTMLElement>(`[data-ls="${fokus}"]`)?.focus({ preventScroll: true });
 }

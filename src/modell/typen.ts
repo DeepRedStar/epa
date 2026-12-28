@@ -42,7 +42,7 @@ export interface Oeffnung {
   z?: [number, number];
 }
 
-export type WandGeraetTyp = 'socket' | 'switch' | 'big' | 'board' | 'sub';
+export type WandGeraetTyp = 'socket' | 'switch' | 'big' | 'board' | 'sub' | 'dose';
 export type GeraetTyp = WandGeraetTyp | 'lamp';
 
 /** Elektrische Angaben; fehlt p, gilt die Annahme aus der Regeldatei. */
@@ -106,6 +106,22 @@ export interface Leitung {
   kreis?: KreisVorgaben;
 }
 
+export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe';
+
+/** Bedienstellen und was sie schalten, unabhängig vom Verlauf der Leitungen */
+export interface Schaltgruppe {
+  id: number;
+  art: SchaltungsArt;
+  /** Schalter oder Taster; bei Wechsel- und Kreuzschaltung zählt die Reihenfolge */
+  stellen: number[];
+  /** Leuchten und Steckdosen */
+  lasten: number[];
+  /** Doppelsteckdosen, bei denen eine Hälfte dauerhaft versorgt bleibt */
+  halb?: number[];
+  /** Nur Treppenlicht: Nachlaufzeit in Minuten */
+  zeit?: number;
+}
+
 export interface Beschriftung {
   id: number;
   /** Geschoss-ID */
@@ -167,6 +183,11 @@ export interface Projekt {
   devs: Geraet[];
   cables: Leitung[];
   labels: Beschriftung[];
+  gruppen: Schaltgruppe[];
+  /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */
+  klemmen?: 'abzweig';
+  /** Neutralleiter in jede Schalterdose führen */
+  nSchalter?: true;
   /** Fehlt sie, verteilt die App automatisch */
   belegung?: Belegung;
   /** Reihen im Verteiler, sonst so viele wie nötig */

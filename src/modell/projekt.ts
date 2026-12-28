@@ -1,4 +1,5 @@
 import type { Beschriftung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Wand } from './typen';
+import { gruppenAufraeumen } from './schaltung';
 import { anStelle, auf, imVieleck, laenge, richtung, WANDDICKE } from './geometrie';
 
 /** Bezeichnung und übliche Einbauhöhe je Geräteart */
@@ -9,13 +10,14 @@ export const GERAETE: Record<GeraetTyp, { name: string; hoehe: number }> = {
   big: { name: 'Großverbraucher', hoehe: 0.3 },
   board: { name: 'Verteiler', hoehe: 1.4 },
   sub: { name: 'Unterverteiler', hoehe: 1.4 },
+  dose: { name: 'Abzweigdose', hoehe: 0 },
 };
 
 export const istGeraetTyp = (t: string): t is GeraetTyp => Object.hasOwn(GERAETE, t);
 export const geraetName = (d: Geraet) => d.name || GERAETE[d.t].name;
 
 export const leeresProjekt = (name = 'Neues Projekt'): Projekt => ({
-  name, geschosse: [{ id: 1, name: 'Erdgeschoss', H: 2.5, decke: 0.3 }], steig: [], waste: 10, n: 1, walls: [], opens: [], devs: [], cables: [], labels: [],
+  name, geschosse: [{ id: 1, name: 'Erdgeschoss', H: 2.5, decke: 0.3 }], steig: [], waste: 10, n: 1, walls: [], opens: [], devs: [], cables: [], labels: [], gruppen: [],
 });
 
 export function beispielProjekt(): Projekt {
@@ -46,6 +48,7 @@ export function beispielProjekt(): Projekt {
       { id: 51, g: 60, x: 6.4, y: 1.6, name: 'Küche', r: [4.6, 0, 8, 3] },
       { id: 52, g: 60, x: 6.3, y: 4.4, name: 'Schlafen', r: [4.6, 3, 8, 6] },
     ],
+    gruppen: [{ id: 45, art: 'aus', stellen: [24], lasten: [25] }],
   };
 }
 
@@ -118,6 +121,7 @@ export function aufraeumen(S: Projekt) {
   for (const o of S.opens) klemmen(o, o.l / 2);
   for (const d of S.devs) if (d.t !== 'lamp') klemmen(d, 0.05);
   S.cables = S.cables.filter((c) => geraet(S, c.a) && geraet(S, c.b));
+  gruppenAufraeumen(S);
 }
 
 const aufRand = (r: Rechteck, p: Punkt) => {

@@ -2,6 +2,35 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.13.0 – 2026-12-28
+
+Schaltungen (Paket A aus dem Erweiterungskonzept).
+
+### Neu
+
+- Werkzeug „Schaltung“: Schalter, Leuchten und Steckdosen antippen, die zusammengehören. Aus-, Wechsel-, Kreuz-,
+  Stromstoßschaltung und Treppenlicht; Serienschaltung entsteht, wenn ein Schalter zu zwei Schaltungen gehört.
+- Vorschlag je Raum, und je nach Anzahl der Bedienstellen die passende Schaltungsart
+- Schaltbare Steckdosen, auf Wunsch bleibt bei Doppeldosen eine Hälfte immer an
+- Adernzahl je Leitungsabschnitt aus der Schaltung, mit Liste der Leiter an jeder Leitung
+- Klemmstelle je Projekt wählbar: tiefe Gerätedosen oder Abzweigdosen. „Alle Leitungen neu verlegen“ stellt um.
+- Neutralleiter auf Wunsch in jeder Schalterdose
+- Prüfung: fehlende oder unpassende Bedienstellen, Schaltung auf zwei Stromkreisen, Belastung der Schalter
+- Stromstoßschalter und Treppenlicht-Zeitschalter belegen Platz im Verteiler
+- Neue Unterlage „Schaltungen“, Kennbuchstaben und eigene Schaltzeichen im Installationsplan
+- Regeldatei: neuer Abschnitt `schaltungen`, erfundene Platzhalter. Ohne ihn weist die App auf die fehlenden Werte hin.
+
+### Geändert
+
+- „Offene Geräte zum Verteiler führen“ legt jede Schaltung an einen gemeinsamen Stromkreis
+- Leitungen hinter einem dreiphasigen Gerät haben nur so viele Adern wie nötig, bisher immer fünf
+- Materialliste unterscheidet Schalterarten und nennt tiefe Gerätedosen, wo weitergeklemmt wird. Preise für
+  „Schalter“ und „Gerätedose“ bleiben erhalten, die neuen Positionen brauchen eigene.
+- Spannungsfall berücksichtigt den Umweg über den Schalter
+
+In vorhandenen Projekten sind Schalter noch niemandem zugeordnet, die App weist darauf hin. Projekte mit
+Schaltungen lassen sich mit älteren Versionen nicht zuverlässig öffnen.
+
 ## 0.12.0 – 2026-12-28
 
 IFC-Import (Etappe 6, Teilschritte 3 und 4). Damit ist Etappe 6 fertig.

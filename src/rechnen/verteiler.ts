@@ -5,6 +5,7 @@
 import type { Aussenleiter, Belegung, FiGruppe } from '../modell/typen';
 import type { KreisPruefung } from './pruefung';
 import type { Regeln } from './regeln';
+import type { Relais } from './schaltungen';
 import { schlimmste, type Meldung, type Stufe } from './stromkreis';
 
 /** Platzbedarf in Teilungseinheiten */
@@ -42,6 +43,8 @@ export interface VerteilerErgebnis {
   gruppen: GruppenErgebnis[];
   leiter: Belegung['leiter'];
   strom: Leiterstroeme;
+  /** Weitere Einbaugeräte, die Schaltungen brauchen */
+  relais: Relais[];
   te: number;
   reihen: number;
   reihenNoetig: number;
@@ -122,7 +125,7 @@ export function platzieren(breiten: number[], teJeReihe: number) {
 }
 export const reihenZaehlen = (breiten: number[], teJeReihe: number) => (platzieren(breiten, teJeReihe).at(-1)?.reihe ?? -1) + 1;
 
-export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefined, reihen: number | undefined, r: Regeln): VerteilerErgebnis {
+export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefined, reihen: number | undefined, r: Regeln, relais: Relais[] = []): VerteilerErgebnis {
   const v = r.verteiler, b = belegung ?? automatischVerteilen(kreise, r);
   const leiter = leiterVerteilen(kreise, b.leiter), offen = new Map(kreise.map((k) => [k.id, k]));
   const gruppe = (fi: FiGruppe | null, ks: VKreis[]): GruppenErgebnis => {
@@ -157,13 +160,13 @@ export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefine
   if (unterschied > v.maxUnterschiedAussenleiter) {
     meldungen.push({ stufe: 'pruefen', text: `Außenleiter ungleich belastet: ${z(unterschied)} A Unterschied.` });
   }
-  const breiten = gruppen.flatMap((g) => [...(g.fi ? [TE_FI] : []), ...g.kreise.map(teKreis)]), te = breiten.reduce((a, x) => a + x, 0);
+  const breiten = [...gruppen.flatMap((g) => [...(g.fi ? [TE_FI] : []), ...g.kreise.map(teKreis)]), ...relais.map((x) => x.te)], te = breiten.reduce((a, x) => a + x, 0);
   const belegt = reihenZaehlen(breiten, v.teJeReihe), mitReserve = Math.ceil((te * (1 + v.reserveProzent / 100)) / v.teJeReihe - 1e-9);
   const reihenNoetig = Math.max(belegt, mitReserve), n = reihen ?? reihenNoetig;
   if (n < belegt) meldungen.push({ stufe: 'unzulaessig', text: `Der Verteiler ist zu klein: ${belegt} Reihen nötig, ${n} vorhanden.` });
   else if (n < reihenNoetig) meldungen.push({ stufe: 'pruefen', text: `Weniger als ${v.reserveProzent} % Platzreserve.` });
   return {
-    automatisch: !belegung, gruppen, leiter, strom, te, reihen: n, reihenNoetig, meldungen,
+    automatisch: !belegung, gruppen, leiter, strom, relais, te, reihen: n, reihenNoetig, meldungen,
     stufe: schlimmste([...meldungen, ...gruppen].map((m) => m.stufe)),
   };
 }

@@ -27,6 +27,8 @@ export interface Teilstueck {
   l: number | null;
   /** Gerät am Ende */
   last: Verbraucher;
+  /** Der Strom dieses Geräts läuft erst über einen Schalter abseits des direkten Wegs */
+  umweg?: { l: number; ueber: number[] };
 }
 
 export interface Bedingungen {
@@ -118,6 +120,10 @@ export function kreisBerechnen(teile: Teilstueck[], b: Bedingungen, r: Regeln, v
     for (let j: number | null = i; j != null; j = teile[j].vor) {
       I[j] += strom(t.last, r) * b.gleich;
       du1[j] += spannungsfall(t.last, teile[j].l ?? 0, r) * b.gleich;
+    }
+    if (t.umweg) {
+      du1[i] += spannungsfall(t.last, t.umweg.l, r) * b.gleich;
+      for (const j of t.umweg.ueber) I[j] += strom(t.last, r) * b.gleich;
     }
   });
   const unbekannt = teile.map(() => false);

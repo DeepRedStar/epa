@@ -24,12 +24,14 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...(verteiler(S) ? [] : ['Es fehlt ein Verteiler.']),
     ...p.kreise.filter((k) => k.stufe !== 'ok').map((k) => `${k.kreis.speist == null ? 'Stromkreis' : 'Zuleitung'} ${k.kreis.nr + 1}: ${offen(k.meldungen).join(' ') || 'nicht in Ordnung.'}`),
     ...p.verteiler.flatMap((v) => offen([...v.meldungen, ...v.gruppen.flatMap((g) => g.meldungen)]).map((t) => `${v.name}: ${t}`)),
+    ...p.schaltungen.filter((x) => x.stufe !== 'ok').map((x) => `Schaltung ${x.kennung}: ${offen(x.meldungen).join(' ')}`),
+    ...offen(p.ohneSchaltung),
     ...m.hinweise,
   ];
   const projekt: Projekt = {
     name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls, opens: S.opens, labels: S.labels.map(({ max, ...l }) => l),
     devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h })),
-    cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })),
+    cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })), gruppen: S.gruppen,
     ...(S.kunde ? { kunde: S.kunde } : {}), ...(S.adresse ? { adresse: S.adresse } : {}),
   };
   return {

@@ -7,7 +7,8 @@ import { leeresProjekt, raumAnlegen } from '../src/modell/projekt';
 import type { WandGeraet } from '../src/modell/typen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import { projektPruefen } from '../src/rechnen/pruefung';
-import { raumlasten, raumVon } from '../src/rechnen/raumlast';
+import { raumlasten } from '../src/rechnen/raumlast';
+import { raumVon } from '../src/modell/raeume';
 import { regelnPruefen } from '../src/rechnen/regeln';
 
 const R = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));

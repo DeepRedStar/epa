@@ -1,6 +1,6 @@
 /** Startseite: Projektliste, neues Projekt und Dateiimport, für Browser und Server gleich. */
 import type { Projekt, Vorlage, Wand } from '../modell/typen';
-import { offeneAnschliessen } from '../modell/leitungswege';
+import { offeneAnschliessen } from '../modell/anschliessen';
 import { beispielProjekt, leeresProjekt } from '../modell/projekt';
 import { dateiLesen, ifcDateiLesen, ImportFehler, istIfc } from '../import/datei';
 import { browserAblage, db, dbSpeichern, lokaleUebernehmen, nurLokal, serverAblage, ServerFehler, umzugSetzen, type ProjektInfo } from './ablage';

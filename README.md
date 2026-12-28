@@ -49,7 +49,8 @@ npm run dev
 | 5 | Server, Nutzer, Teilen, Docker | fertig |
 | 6 | Mehrere Geschosse, Unterverteiler, IFC-Import | fertig |
 | 7 | Kataloge und Preise | offen |
-| ab 8 | [Erweiterungen](docs/erweiterungskonzept.md): Schaltungen, Hausanschluss, Bestand, Protokolle, Energie, Gebäudetechnik | Konzept |
+| 8 | [Schaltungen](docs/schaltungen.md) und Adernzahl | fertig, mit Platzhalterwerten |
+| ab 9 | [Erweiterungen](docs/erweiterungskonzept.md): Großverbraucher, Hausanschluss, Bestand, Protokolle, Energie, Gebäudetechnik | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).
@@ -75,6 +76,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Erweiterungskonzept](docs/erweiterungskonzept.md)
 - [Rechenkern und Regeldatei](docs/rechenkern.md)
 - [Verteiler](docs/verteiler.md)
+- [Schaltungen](docs/schaltungen.md)
 - [Unterlagen](docs/unterlagen.md)
 - [Etappe 5: Entscheidungen und Plan](docs/etappe-5.md)
 - [Etappe 6: Entscheidungen und Plan](docs/etappe-6.md)

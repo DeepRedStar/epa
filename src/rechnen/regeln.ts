@@ -50,6 +50,15 @@ export interface Regeln {
     /** Anteil am erlaubten Spannungsfall, den die Zuleitung höchstens verbrauchen soll */
     spannungsfallProzent: number;
   };
+  /** Schalter und Schaltgeräte. Fehlt in Regeldateien, die älter als Version 0.13 sind. */
+  schaltungen?: {
+    /** Strom in A, den ein Schalter in der Wand schalten darf */
+    nennstromSchalter: number;
+    /** Dasselbe für Stromstoßschalter und Treppenlicht-Zeitschalter */
+    nennstromRelais: number;
+    /** Platzbedarf im Verteiler in Teilungseinheiten */
+    teRelais: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -105,6 +114,11 @@ export function regelnPruefen(x: unknown): Regeln {
     const uv = objekt(r.unterverteiler, 'unterverteiler');
     if (zahl(uv.gleichzeitigkeit, 'unterverteiler.gleichzeitigkeit') > 1) fehler('unterverteiler.gleichzeitigkeit darf höchstens 1 sein');
     for (const k of ['mindestNennstrom', 'mindestQuerschnitt', 'spannungsfallProzent']) zahl(uv[k], 'unterverteiler.' + k);
+  }
+  if (r.schaltungen !== undefined) {
+    const sg = objekt(r.schaltungen, 'schaltungen');
+    for (const k of ['nennstromSchalter', 'nennstromRelais']) zahl(sg[k], 'schaltungen.' + k);
+    if (!Number.isInteger(zahl(sg.teRelais, 'schaltungen.teRelais')) || (sg.teRelais as number) > (vt.teJeReihe as number)) fehler('schaltungen.teRelais muss eine ganze Zahl sein und in eine Reihe passen');
   }
   return x as Regeln;
 }

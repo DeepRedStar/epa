@@ -4,7 +4,7 @@ import { apiErstellen } from '../server/api';
 import { smtpAdresse } from '../server/post';
 import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
 import { readFileSync } from 'node:fs';
-import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt } from '../src/modell/projekt';
 import { regelnPruefen } from '../src/rechnen/regeln';
 

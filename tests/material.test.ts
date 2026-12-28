@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { stromkreiseBilden, wegeBerechnen } from '../src/modell/leitungswege';
-import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt } from '../src/modell/projekt';
 import { betrag, materialErmitteln } from '../src/rechnen/material';
 import { projektPruefen } from '../src/rechnen/pruefung';
@@ -21,7 +21,8 @@ it('zählt Geräte, Schutzgeräte und Leitungen', () => {
   expect(menge(m, 'leitung-3x6')).toBe(l(40, 41, 42, 43));
   expect(menge(m, 'leitung-5x6')).toBe(l(44));
   expect(menge(m, 'steckdose')).toBe(5);
-  expect(menge(m, 'geraetedose')).toBe(6);
+  // Zwei Dosen klemmen weiter: Steckdose 21 und Schalter 24
+  expect([menge(m, 'geraetedose'), menge(m, 'geraetedose-tief')]).toEqual([4, 2]);
   expect(m.positionen.filter((p) => p.key.startsWith('fi-')).reduce((s, p) => s + p.menge, 0)).toBe(2);
   expect(m.positionen.filter((p) => p.key.startsWith('ls-')).reduce((s, p) => s + p.menge, 0)).toBe(3);
 });

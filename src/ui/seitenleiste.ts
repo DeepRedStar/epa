@@ -3,7 +3,7 @@ import type { Aussenleiter, Geraet, KreisVorgaben, Leitung, Verlegeart } from '.
 import { geschoss, geschossAnlegen, geschossLoeschen, geschossVon, steigAnschluss, type Uebernahme } from '../modell/geschosse';
 import { keinWegText, type Stromkreis } from '../modell/leitungswege';
 import { abstand, dicke, flaeche, laenge, richtung, WANDDICKE } from '../modell/geometrie';
-import { offeneAnschliessen } from '../modell/leitungswege';
+import { dosenHoehe, neuVerlegen, offeneAnschliessen } from '../modell/anschliessen';
 import { finden, geraet, geraetName, GERAETE, hatFlaeche, loeschen, naechsteWand, neueId, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
 import type { GeraetTyp } from '../modell/typen';
 import { waendeErkennen } from '../import/waende';
@@ -16,6 +16,7 @@ import { geschossListe } from './geschossliste';
 import { $, esc, euro, farbe, kurz, meter, toast, zahl } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { einpassen, vorlageZeichnen } from './plan';
+import { gruppenListe, schaltEingabe, schaltKlick, schaltungenAmGeraet, schaltungFelder } from './schaltleiste';
 import { startseite } from './startseite';
 import { auswahlDruck, drucken, preisFelder } from './unterlagen';
 import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben } from './verteilerplan';
@@ -51,7 +52,8 @@ function geraetFelder(d: Geraet) {
   let h = '';
   if (d.t === 'big') h += auswahl('vorlage', 'Schnellauswahl', [['', 'Gerät wählen …'], ...VORLAGEN_GROSS.map((v, i): [number, string] => [i, `${v.name}, ${kurz(v.p / 1000)} kW`])], '');
   h += textfeld(geraetName(d));
-  if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s));
+  if (d.t === 'dose') h += feld('s', 'Ab Wandanfang in m', d.s) + notiz('Sitzt 30 cm unter der Decke.');
+  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s));
   if (d.t === 'socket' || d.t === 'lamp' || d.t === 'big') {
     const annahme = z.regeln?.annahmeLeistung[d.t];
     h += '<h3>Anschluss</h3>' + zwei(
@@ -59,6 +61,7 @@ function geraetFelder(d: Geraet) {
       auswahl('ph', 'Phasen', [[1, 'Einphasig'], [3, 'Dreiphasig']], d.ph ?? 1),
     ) + feld('cos', 'Leistungsfaktor cos φ', d.cos ?? 1, 0.1, 1);
   }
+  h += schaltungenAmGeraet(d);
   if (d.t !== 'board') {
     const nr = z.kreise.vonGeraet.get(d.id);
     h += notiz(nr == null ? 'Noch nicht angeschlossen' : d.t === 'sub' ? `Versorgt über Zuleitung ${nr + 1}` : `Angeschlossen an Stromkreis ${nr + 1}`);
@@ -110,7 +113,8 @@ function leitungFelder(c: Leitung) {
   h += weg ? `<p class="big">${meter(weg.l)}</p>${notiz('Reine Weglänge ohne Zuschlag')}` : `<p class="warn">${keinWegText(z.S, c)}</p>`;
   h += platzhalter();
   if (t && k) {
-    h += `<h3>${STUFEN[t.stufe]}</h3>${meldungen(t.meldungen)}<dl class="werte"><dt>Querschnitt</dt><dd>${kurz(k.A)} mm²</dd><dt>Sicherung</dt><dd>${kurz(k.In)} A</dd><dt>Strom in dieser Leitung</dt><dd>${zahl(t.strom, 1)} A</dd></dl>${kreisFelder(k)}`;
+    const adern = z.pruefung!.adern.get(c.id)!;
+    h += `<h3>${STUFEN[t.stufe]}</h3>${meldungen(t.meldungen)}<dl class="werte"><dt>Leitung</dt><dd>${adern.verlegt.join(' + ')} × ${kurz(k.A)} mm²</dd><dt>Sicherung</dt><dd>${kurz(k.In)} A</dd><dt>Strom in dieser Leitung</dt><dd>${zahl(t.strom, 1)} A</dd></dl>${notiz(`${adern.leiter.length} Adern nötig: ${adern.leiter.join(', ')}`)}${kreisFelder(k)}`;
   } else if (z.regeln) h += '<div class="stufe pruefen"><span>Noch nicht mit dem Verteiler verbunden, deshalb nicht berechnet.</span></div>';
   return h;
 }
@@ -174,12 +178,17 @@ const steigHinweis = () => (z.S.geschosse.length < 2 || !verteiler(z.S) ? ''
   : z.S.steig.length ? notiz(`${z.S.steig.length} ${z.S.steig.length === 1 ? 'Steigpunkt' : 'Steigpunkte'} gesetzt, Leitungen nehmen den kürzesten Weg.`)
     : notiz('In andere Geschosse führt die App über den gestrichelten Vorschlag am Verteiler. Mit dem Werkzeug „Steigpunkt“ legen Sie die Stelle selbst fest.'));
 
+/** Wo geklemmt wird, gilt für das ganze Projekt */
+const klemmFelder = () => auswahl('klemmen', 'Geklemmt wird in', [['', 'tiefen Gerätedosen hinter Schalter und Steckdose'], ['abzweig', 'Abzweigdosen unter der Decke']], z.S.klemmen)
+  + `<label class="chk"><input type="checkbox" id="f-nSchalter" data-f="nSchalter"${z.S.nSchalter ? ' checked' : ''}>Neutralleiter in jede Schalterdose</label>`
+  + (z.S.cables.length ? '<button class="wide" data-act="neuVerlegen">Alle Leitungen neu verlegen</button>' : '');
+
 function stromkreise() {
   const f = 1 + z.S.waste / 100, summe = (ids: number[]) => ids.reduce((a, id) => a + (z.wege.get(id)?.l ?? 0), 0) * f;
   return `<p class="big">${meter(summe(z.S.cables.map((c) => c.id)), 1)}</p>${notiz(`Leitung gesamt inklusive ${kurz(z.S.waste)} % Zuschlag`)}` + z.kreise.liste.map((k, i, alle) => {
     // Nach Verteilern gegliedert, sobald es mehr als einen gibt
     const kopf = alle.some((x) => x.speist != null) && k.verteiler !== alle[i - 1]?.verteiler ? `<h3>${esc(geraetName(geraet(z.S, k.verteiler)!))}</h3>` : '';
-    const n = k.abschnitte.length, p = z.pruefung?.kreise[k.nr];
+    const n = k.abschnitte.filter((a) => geraet(z.S, a.nach)!.t !== 'dose').length, p = z.pruefung?.kreise[k.nr];
     const technik = p ? `<small>${kurz(p.A)} mm², ${kurz(p.In)} A, Spannungsfall ${zahl(p.duMax, 1)} %</small><div class="stufe ${p.stufe}"><span>${STUFEN[p.stufe]}</span></div>` : '';
     return `${kopf}<button class="row" data-sel="${k.wurzel}"><i style="background:${farbe(k.nr, '')}"></i><span>${kreisTitel(k)}, ${k.speist == null ? `${n} ${n === 1 ? 'Gerät' : 'Geräte'}` : esc(geraetName(geraet(z.S, k.speist)!))}${technik}</span><b>${meter(summe(k.abschnitte.map((a) => a.leitung)), 1)}</b></button>`;
   }).join('');
@@ -224,11 +233,12 @@ const INHALT: Record<Schritt, () => string> = {
     ? '<p>Jetzt Steckdosen, Schalter, Leuchten und Großgeräte setzen. Tippen Sie im Raum neben die Wand, an die das Gerät soll.</p>'
     : '<p class="warn">Zuerst den Verteiler setzen: neben die Wand tippen, an der er hängen soll.</p>')
     + (Object.keys(GERAETE) as GeraetTyp[]).map((t) => [GERAETE[t].name, z.S.devs.filter((d) => d.t === t).length] as const)
-      .filter((x) => x[1]).map((x) => `<div class="row">${x[0]}<b>${x[1]}</b></div>`).join(''),
+      .filter((x) => x[1]).map((x) => `<div class="row">${x[0]}<b>${x[1]}</b></div>`).join('')
+    + (z.tool !== 'schalt' && z.S.devs.some((d) => d.t === 'switch') ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung?.ohneSchaltung ?? []) + '<button class="wide" data-schalt="oeffnen">Schaltungen zusammenstellen</button>' : ''),
   cables: () => '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
     + (!verteiler(z.S) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
-      : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? 'Jedes offene Gerät bekommt eine eigene Leitung zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.' : 'Jedes offene Gerät bekommt eine eigene Leitung.') : '')
-    + steigHinweis() + platzhalter() + raumListe() + stromkreise() + offeneListe(),
+      : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene, zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.' : 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene.') : '')
+    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe(),
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
@@ -247,6 +257,7 @@ const INHALT: Record<Schritt, () => string> = {
     return platzhalter()
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
+      + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
       + stromkreise() + (verteiler(z.S) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
       + (offeneListe() || (z.S.cables.length ? '<p><b>Alle Geräte sind angeschlossen.</b></p>' : ''))
       + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
@@ -258,7 +269,7 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('schaltungen', 'Schaltungen') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>`;
@@ -283,7 +294,7 @@ export function seitenleiste() {
   $('steps').innerHTML = l.map((k, j) => `<button data-step="${k}"${k === z.step ? ' aria-current="step"' : ''} class="${FERTIG[k]() ? 'ok' : ''}">${j + 1}. ${SCHRITTE[k].name}</button>`).join('');
   $('steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const fokus = panel.contains(document.activeElement) ? document.activeElement!.id : '';
-  panel.innerHTML = ausgewaehlt() + `<section style="padding-bottom:16px"><h2>${SCHRITTE[z.step].name}</h2>${INHALT[z.step]()}</section>`
+  panel.innerHTML = (z.tool === 'schalt' ? schaltungFelder(meldungen) : ausgewaehlt()) + `<section style="padding-bottom:16px"><h2>${SCHRITTE[z.step].name}</h2>${INHALT[z.step]()}</section>`
     + `<datalist id="names">${NAMEN.map((x) => `<option value="${x}">`).join('')}</datalist>`
     + `<div id="nav">${i > 0 ? `<button data-step="${l[i - 1]}">Zurück</button>` : ''}${weiter ? `<button class="go" data-step="${weiter}">Weiter: ${SCHRITTE[weiter].name}</button>` : '<button class="go" data-act="uebersicht">Fertig, zur Übersicht</button>'}</div>`;
   // Beim Ansehen bleiben Navigation, Auswahl und Drucken bedienbar
@@ -341,6 +352,13 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     });
     return;
   }
+  if (el.dataset.schaltfeld) return schaltEingabe(el);
+  if (el.id === 'f-nSchalter') { aendern(() => { if ((el as HTMLInputElement).checked) S.nSchalter = true; else delete S.nSchalter; }); return; }
+  if (el.id === 'f-klemmen') {
+    aendern(() => { if (el.value) S.klemmen = 'abzweig'; else delete S.klemmen; });
+    if (S.cables.length) toast('Gilt für neue Leitungen. Vorhandene ändern Sie mit „Alle Leitungen neu verlegen“.', 6000);
+    return;
+  }
   if (el.dataset.raum) {
     const raum = S.labels.find((l) => l.id === +el.dataset.raum!), v = Math.round(parseFloat(el.value));
     if (!raum || el.validity.badInput) return seitenleiste();
@@ -358,7 +376,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   } else if (!text && (k === 'name' || k === 'gname')) return seitenleiste();
 
   aendern(() => {
-    if (k === 'H') { aktuell().H = v; for (const d of sicht().devs) if (d.t !== 'lamp' && d.h > v - 0.1) d.h = v - 0.1; return; }
+    if (k === 'H') { aktuell().H = v; for (const d of sicht().devs) if (d.t === 'dose') d.h = dosenHoehe(v); else if (d.t !== 'lamp' && d.h > v - 0.1) d.h = v - 0.1; return; }
     if (k === 'decke') { aktuell().decke = v; return; }
     if (k === 'gname') { aktuell().name = text; return; }
     if (k === 'waste') { S.waste = v; return; }
@@ -447,6 +465,10 @@ const AKTIONEN: Record<string, () => void> = {
   },
   drucken: () => drucken(),
   auto: () => aendern(() => offeneAnschliessen(z.S)),
+  neuVerlegen() {
+    aendern(() => { neuVerlegen(z.S); z.sel = null; });
+    toast('Leitungen neu verlegt. Eigene Vorgaben und Belegungen sind zurückgesetzt. Mit ↶ machen Sie das rückgängig.', 7000);
+  },
 };
 
 /** Die Zuleitung selbst gehört in den Schritt „Leitungen“ */
@@ -478,6 +500,7 @@ export function seitenleisteStarten() {
     const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
+    else if (b.dataset.schalt) schaltKlick(b);
     else if (b.dataset.act) AKTIONEN[b.dataset.act]();
     else if (b.dataset.step) schrittWaehlen(b.dataset.step as Schritt);
     else if (b.dataset.sel) { auswaehlen(+b.dataset.sel); panel.scrollTop = 0; }

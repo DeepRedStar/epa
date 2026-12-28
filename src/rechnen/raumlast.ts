@@ -1,8 +1,7 @@
 /** Höchste gleichzeitige Leistung je Raum: Vorschlag aus den Geräten, oder der eingetragene Höchstwert. */
 import type { Beschriftung, Geraet, Projekt } from '../modell/typen';
-import { anStelle, dicke, richtung } from '../modell/geometrie';
-import { geschossVon } from '../modell/geschosse';
-import { hatFlaeche, imRaum, istVerteiler, wand } from '../modell/projekt';
+import { hatFlaeche, istVerteiler } from '../modell/projekt';
+import { raumVon } from '../modell/raeume';
 import type { Regeln } from './regeln';
 
 export interface Raumlast {
@@ -13,22 +12,8 @@ export interface Raumlast {
   max: number;
 }
 
-/** Raum, in dem ein Gerät sitzt. Wandgeräte gehören zu dem Raum, in den sie zeigen. */
-export function raumVon(S: Projekt, d: Geraet): Beschriftung | undefined {
-  const g = geschossVon(S, d);
-  let x: number, y: number;
-  if (d.t === 'lamp') ({ x, y } = d);
-  else {
-    const w = wand(S, d.w)!, p = anStelle(w, d.s), u = richtung(w);
-    // Ein Stück vor der Wand, damit auch dicke Wände richtig zugeordnet werden
-    const vor = d.d * (dicke(w) / 2 + 0.05);
-    [x, y] = [p[0] - u[1] * vor, p[1] + u[0] * vor];
-  }
-  return S.labels.find((l) => l.g === g && imRaum(l, [x, y]));
-}
-
 /** Leistung eines Geräts in W, ohne Angabe die Annahme der Regeldatei */
-export const geraetLeistung = (d: Geraet, r: Regeln) => (istVerteiler(d) || d.t === 'switch' ? 0 : d.p ?? r.annahmeLeistung[d.t as 'socket' | 'lamp' | 'big']);
+export const geraetLeistung = (d: Geraet, r: Regeln) => (istVerteiler(d) || d.t === 'switch' || d.t === 'dose' ? 0 : d.p ?? r.annahmeLeistung[d.t as 'socket' | 'lamp' | 'big']);
 
 export function raumlasten(S: Projekt, r: Regeln): Map<number, Raumlast> {
   const lasten = new Map<number, Raumlast>(S.labels.filter(hatFlaeche).map((raum) => [raum.id, { raum, summe: 0, max: 0 }]));

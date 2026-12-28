@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { geschossAnlegen } from '../src/modell/geschosse';
-import { offeneAnschliessen, stromkreiseBilden, verbindungVerboten, wegeBerechnen } from '../src/modell/leitungswege';
+import { offeneAnschliessen } from '../src/modell/anschliessen';
+import { stromkreiseBilden, verbindungVerboten, wegeBerechnen } from '../src/modell/leitungswege';
 import { projektLesen } from '../src/modell/pruefen';
 import { leeresProjekt, loeschen, raumAnlegen } from '../src/modell/projekt';
 import type { Projekt, WandGeraet } from '../src/modell/typen';

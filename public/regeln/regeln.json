@@ -31,5 +31,10 @@
     "mindestNennstrom": 32,
     "mindestQuerschnitt": 10,
     "spannungsfallProzent": 1
+  },
+  "schaltungen": {
+    "nennstromSchalter": 10,
+    "nennstromRelais": 16,
+    "teRelais": 1
   }
 }
