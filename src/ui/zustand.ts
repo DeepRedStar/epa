@@ -32,6 +32,8 @@ export const z = {
   P: null as { id: string } | null,
   ablage: browserAblage as Ablage,
   konto: null as Konto | null,
+  /** Projekt nur ansehen: kein Recht oder jemand anderes bearbeitet gerade */
+  nurLesen: false,
   step: 'rooms' as Schritt,
   tool: 'select' as Werkzeug,
   /** Ausgewähltes Element */
@@ -67,7 +69,7 @@ export function berechnen() {
 }
 
 export function speichern() {
-  if (z.P) z.ablage.speichern(z.P.id, z.S, z.step);
+  if (z.P && !z.nurLesen) z.ablage.speichern(z.P.id, z.S, z.step);
 }
 
 /** Wird von main.ts gesetzt und zeichnet alle Ansichten neu. */
@@ -77,6 +79,7 @@ export const zeichnen = () => zeichner();
 
 /** Jede Änderung am Projekt läuft hier durch: merken, ändern, aufräumen, speichern, zeichnen. */
 export function aendern(f: () => void) {
+  if (z.nurLesen) return zeichnen(); // setzt auch Eingabefelder zurück
   schrittMerken(JSON.stringify(z.S));
   f();
   aufraeumen(z.S);
@@ -89,6 +92,7 @@ export function schrittMerken(vorher: string) {
   z.redo = [];
 }
 export function zurueck(von: string[], nach: string[]) {
+  if (z.nurLesen) return;
   const s = von.pop();
   if (s == null) return;
   nach.push(JSON.stringify(z.S));

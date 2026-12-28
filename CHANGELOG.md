@@ -2,7 +2,24 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
-## Unveröffentlicht
+## 0.6.0 – 2026-12-28
+
+Teilen und Bearbeitungssperre (Etappe 5, Teilschritt 2).
+
+### Neu
+
+- Projekte teilen: Zugriff für die ganze Firma und für einzelne Personen, jeweils ansehen oder bearbeiten
+- Immer nur einer bearbeitet; die anderen sehen Änderungen nach wenigen Sekunden
+- Nach 10 Minuten ohne Eingabe wird ein Projekt frei; Meister und Admins können sofort übernehmen
+- Projektliste zeigt, wer ein Projekt angelegt hat und wer es gerade bearbeitet
+- Nur-Ansehen-Modus: Auswahl, Prüfung und Drucken gehen, Änderungen nicht
+
+### Geändert
+
+- Löschen können ein Projekt nur der Ersteller und Admins
+- Die Datenbank wird beim ersten Start automatisch erweitert. Vorhandene Projekte bleiben privat
+
+### Behoben und dokumentiert
 
 - Behoben: Demo und Docker-Image ließen sich auf GitHub nicht bauen, weil `actions/checkout` mit dem SHA-256-Format des Repos nicht zurechtkommt
 - Weitere Entscheidungen zu Teilen, Sperre, Freigabe und Kundenseite dokumentiert

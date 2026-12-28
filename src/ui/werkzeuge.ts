@@ -48,7 +48,7 @@ export const FERTIG: Record<Schritt, () => boolean> = {
 };
 
 export function hinweisZeigen() {
-  $('hint').textContent = z.tool === 'cable' && z.from ? `Von ${geraetName(geraet(z.S, z.from)!)} zu …` : WERKZEUGE[z.tool].hinweis;
+  $('hint').textContent = z.tool === 'cable' && z.from ? `Von ${geraetName(geraet(z.S, z.from)!)} zu …` : z.nurLesen ? 'Antippen zum Auswählen' : WERKZEUGE[z.tool].hinweis;
   for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.t === z.tool));
 }
 
@@ -64,11 +64,11 @@ export function schrittWaehlen(k: Schritt) {
   if (!z.S.walls.length && k !== 'import' && k !== 'rooms') return toast('Legen Sie zuerst einen Raum an.');
   z.step = k;
   z.sel = k === 'rooms' ? z.S.labels.filter((l) => l.r).pop()?.id ?? null : null;
-  $('tools').innerHTML = SCHRITTE[k].werkzeuge.map((t) =>
+  $('tools').innerHTML = SCHRITTE[k].werkzeuge.filter((t) => !z.nurLesen || t === 'select').map((t) =>
     `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${WERKZEUGE[t].bild}</svg>${WERKZEUGE[t].name}</button>`).join('');
   const start: Partial<Record<Schritt, Werkzeug>> = { openings: 'door', devices: verteiler(z.S) ? 'socket' : 'board', cables: 'cable' };
   speichern();
-  werkzeugWaehlen(k === 'import' && z.S.bg?.k === 'img' ? 'scale' : start[k] ?? 'select');
+  werkzeugWaehlen(z.nurLesen ? 'select' : k === 'import' && z.S.bg?.k === 'img' ? 'scale' : start[k] ?? 'select');
   $('panel').scrollTop = 0;
 }
 

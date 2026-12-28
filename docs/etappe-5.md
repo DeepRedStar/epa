@@ -1,6 +1,6 @@
 # Etappe 5: Server, Nutzer und Teilen
 
-Stand: Teilschritt 1 ist fertig, die übrigen sind offen. Bis Teilschritt 2 sieht ein Projekt nur, wer es angelegt hat, dazu die Admins der Firma.
+Stand: Teilschritte 1 und 2 sind fertig, die übrigen sind offen.
 
 ## Entschieden (2026-12-28)
 
@@ -49,9 +49,18 @@ Stand: Teilschritt 1 ist fertig, die übrigen sind offen. Bis Teilschritt 2 sieh
 - Nach 10 Fehlversuchen je Konto oder 100 je Adresse ist die Anmeldung 15 Minuten gesperrt.
 - Jeder Speichervorgang nennt die Version, auf der er aufbaut. Passt sie nicht, wird nichts überschrieben.
 
+## Teilen und Sperre im Einzelnen
+
+- Rechte prüft allein der Server, die Oberfläche blendet nur aus. Es gilt das höhere aus Firmen- und Personenrecht.
+- Eine Sperre gehört zu Nutzer und Fenster. Dasselbe Konto kann in einem zweiten Fenster weiterarbeiten.
+- Das Fenster meldet sich alle 10 Sekunden. Bleibt das 150 Sekunden aus, etwa nach einem Absturz, ist das Projekt frei.
+- „Sofort übernehmen“ gilt für Meister nur bei Projekten, die sie bearbeiten dürfen.
+- Wer das Projekt verliert, bekommt einen Hinweis. Noch nicht gespeicherte Änderungen landen in einer eigenen Kopie.
+- Wird das Bearbeitungsrecht entzogen, endet auch die Sperre.
+
 ## Teilschritte
 
 1. **Server und Anmeldung (fertig):** Node.js und PostgreSQL im Docker Compose, Firmen, Rollen, Einladungen, Projekte zentral speichern, Browser-Projekte übernehmen.
-2. **Teilen:** Sichtbarkeit je Projekt, Lese- und Bearbeitungsrecht, Bearbeitungssperre.
+2. **Teilen (fertig):** Sichtbarkeit je Projekt, Lese- und Bearbeitungsrecht, Bearbeitungssperre.
 3. **Versionen und Kundenlink:** Freigabe, Verlauf, Wiederherstellen, Kundenansicht.
 4. **Offene Registrierung:** Mailversand, Bestätigung, Schutz vor Missbrauch.

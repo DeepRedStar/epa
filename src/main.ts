@@ -10,6 +10,7 @@ import { kontoHoerer, kontoStarten } from './ui/konto';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
 import { demoOeffnen, startseite, startseiteStarten } from './ui/startseite';
+import { teilenStarten } from './ui/teilen';
 import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
 import { werkzeugWaehlen } from './ui/werkzeuge';
 import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
@@ -26,8 +27,9 @@ zeichnerSetzen(() => {
   seitenleiste();
   ansichtBauen();
   $<HTMLInputElement>('pname').value = z.S.name;
-  $<HTMLButtonElement>('undo').disabled = !z.undo.length;
-  $<HTMLButtonElement>('redo').disabled = !z.redo.length;
+  $<HTMLInputElement>('pname').disabled = z.nurLesen;
+  $<HTMLButtonElement>('undo').disabled = z.nurLesen || !z.undo.length;
+  $<HTMLButtonElement>('redo').disabled = z.nurLesen || !z.redo.length;
 });
 
 function ansichtWaehlen(v: typeof z.view) {
@@ -59,7 +61,7 @@ $('redo').onclick = vor;
 $('pname').onchange = (e) => aendern(() => { z.S.name = (e.target as HTMLInputElement).value.trim() || 'Ohne Namen'; });
 
 addEventListener('keydown', (e) => {
-  if (!z.P || /INPUT|SELECT/.test((e.target as Element).tagName)) return;
+  if (!z.P || document.querySelector('dialog[open]') || /INPUT|SELECT/.test((e.target as Element).tagName)) return;
   const k = e.key.toLowerCase(), strg = e.ctrlKey || e.metaKey;
   if (strg && k === 'z') { e.preventDefault(); if (e.shiftKey) vor(); else rueck(); }
   else if (strg && k === 'y') { e.preventDefault(); vor(); }
@@ -71,6 +73,7 @@ planStarten();
 seitenleisteStarten();
 verteilerplanStarten();
 startseiteStarten();
+teilenStarten();
 try { ansichtStarten(); } catch {
   $('msg3').innerHTML = '<span>Die 3D-Ansicht ist in diesem Browser nicht verfügbar. Der Plan funktioniert trotzdem.</span>';
 }

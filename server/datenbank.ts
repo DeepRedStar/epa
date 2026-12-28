@@ -63,6 +63,22 @@ const SCHRITTE = [
      daten jsonb NOT NULL,
      PRIMARY KEY (projekt_id, id)
    );`,
+  // 2: Teilen und Bearbeitungssperre. Ohne Eintrag ist ein Projekt privat.
+  `ALTER TABLE projekt ADD COLUMN firma_recht text CHECK (firma_recht IN ('lesen', 'bearbeiten'));
+   CREATE TABLE freigabe (
+     projekt_id uuid NOT NULL REFERENCES projekt(id) ON DELETE CASCADE,
+     nutzer_id uuid NOT NULL REFERENCES nutzer(id) ON DELETE CASCADE,
+     recht text NOT NULL CHECK (recht IN ('lesen', 'bearbeiten')),
+     PRIMARY KEY (projekt_id, nutzer_id)
+   );
+   CREATE INDEX freigabe_nutzer ON freigabe(nutzer_id);
+   CREATE TABLE sperre (
+     projekt_id uuid PRIMARY KEY REFERENCES projekt(id) ON DELETE CASCADE,
+     nutzer_id uuid NOT NULL REFERENCES nutzer(id) ON DELETE CASCADE,
+     fenster text NOT NULL,
+     aktiv timestamptz NOT NULL,
+     gesehen timestamptz NOT NULL
+   );`,
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {

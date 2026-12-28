@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Fehler, dessen Text der Nutzer sehen darf */
 class ApiFehler extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 429, text: string) { super(text); }
+  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 423 | 429, text: string) { super(text); }
 }
 const nein = (status: ApiFehler['status'], text: string): never => { throw new ApiFehler(status, text); };
 
@@ -225,6 +225,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (!neu.aktiv) {
         await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [id]);
         await a.q('DELETE FROM einladung WHERE nutzer_id = $1 OR erstellt_von = $1', [id]);
+        await a.q('DELETE FROM sperre WHERE nutzer_id = $1', [id]);
       }
     });
     return c.json({ ok: true });
@@ -235,18 +236,38 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json(await einladen(ich, { art: 'passwort', nutzer: id }));
   });
 
-  /* Projekte: eigene, für Admins alle der Firma */
+  /* Projekte. $1 bis $3 sind immer Firma, Nutzer und Rolle aus der Sitzung. */
 
-  const DARF = "p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin')";
+  const geteilt = (recht: string) => `EXISTS (SELECT 1 FROM freigabe g WHERE g.projekt_id = p.id AND g.nutzer_id = $2${recht})`;
+  /** Teilen und Löschen: Besitzer und Admins */
+  const VERWALTEN = "(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin'))";
+  const BEARBEITEN = `(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin' OR coalesce(p.firma_recht = 'bearbeiten', false) OR ${geteilt(" AND g.recht = 'bearbeiten'")}))`;
+  const SEHEN = `(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin' OR p.firma_recht IS NOT NULL OR ${geteilt('')}))`;
+  /** Eine Sperre endet nach 10 Minuten ohne Eingabe oder wenn sich das Fenster nicht mehr meldet. Browser melden sich im Hintergrund nur jede Minute. */
+  const FREI = "(s.aktiv < now() - interval '10 minutes' OR s.gesehen < now() - interval '150 seconds')";
   const wer = (c: K) => [c.var.ich.firma_id, c.var.ich.id, c.var.ich.rolle];
   const schritt = (v: unknown) => (SCHRITTE.includes(v as string) ? (v as string) : 'rooms');
+  const fenster = (v: unknown) => (typeof v === 'string' && /^[0-9a-f]{16,64}$/.test(v) ? v : nein(400, 'Ungültige Anfrage.'));
+  const FEHLT = 'Dieses Projekt gibt es nicht mehr, oder es ist nicht mehr für Sie freigegeben.';
+
+  /** Hält das Projekt bis zum Ende der Transaktion fest und liest erst danach die Sperre, sonst wäre sie womöglich veraltet */
+  const festhalten = async (a: Abfrage, c: K, id: string) => {
+    const p = (await a.q(`SELECT p.version, ${BEARBEITEN} AS bearbeiten, ${VERWALTEN} AS verwalten FROM projekt p WHERE ${SEHEN} AND p.id = $4 FOR UPDATE`, [...wer(c), id]))[0] ?? nein(404, FEHLT);
+    const s = (await a.q(`SELECT s.nutzer_id, s.fenster, n.name, ${FREI} AS frei FROM sperre s JOIN nutzer n ON n.id = s.nutzer_id WHERE s.projekt_id = $1`, [id]))[0];
+    return { p, s };
+  };
+  const sperreSetzen = (a: Abfrage, c: K, id: string, f: string, ruhe: number) =>
+    a.q(`INSERT INTO sperre VALUES ($1, $2, $3, now() - $4 * interval '1 second', now())
+      ON CONFLICT (projekt_id) DO UPDATE SET nutzer_id = excluded.nutzer_id, fenster = excluded.fenster, aktiv = excluded.aktiv, gesehen = excluded.gesehen`, [id, c.var.ich.id, f, ruhe]);
 
   app.get('/projekte', async (c) => c.json(await db.q(`SELECT p.id, p.name, p.geaendert, n.name AS besitzer, p.besitzer_id = $2 AS eigenes,
-    p.daten->'walls' AS walls, jsonb_array_length(p.daten->'labels') AS raeume
-    FROM projekt p JOIN nutzer n ON n.id = p.besitzer_id WHERE ${DARF} ORDER BY p.geaendert DESC`, wer(c))));
+    p.daten->'walls' AS walls, jsonb_array_length(p.daten->'labels') AS raeume, ${VERWALTEN} AS verwalten, ${BEARBEITEN} AS bearbeiten,
+    p.firma_recht IS NOT NULL OR EXISTS (SELECT 1 FROM freigabe g WHERE g.projekt_id = p.id) AS geteilt,
+    (SELECT b.name FROM sperre s JOIN nutzer b ON b.id = s.nutzer_id WHERE s.projekt_id = p.id AND s.nutzer_id <> $2 AND NOT ${FREI}) AS bearbeiter
+    FROM projekt p JOIN nutzer n ON n.id = p.besitzer_id WHERE ${SEHEN} ORDER BY p.geaendert DESC`, wer(c))));
   app.get('/projekte/:id', async (c) => {
-    const p = (await db.q(`SELECT p.id, p.daten, p.schritt, p.version FROM projekt p WHERE ${DARF} AND p.id = $4`, [...wer(c), kennung(c)]))[0];
-    return c.json(p ?? nein(404, 'Dieses Projekt gibt es nicht mehr.'));
+    const p = (await db.q(`SELECT p.id, p.daten, p.schritt, p.version FROM projekt p WHERE ${SEHEN} AND p.id = $4`, [...wer(c), kennung(c)]))[0];
+    return c.json(p ?? nein(404, FEHLT));
   });
   app.post('/projekte', async (c) => {
     const b = await koerper(c), S = projektLesen(b.daten);
@@ -254,24 +275,78 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       [c.var.ich.firma_id, c.var.ich.id, S.name, schritt(b.schritt), JSON.stringify(S)]))[0]);
   });
   app.put('/projekte/:id', async (c) => {
-    const b = await koerper(c), id = kennung(c), S = projektLesen(b.daten);
-    const r = await db.q(`UPDATE projekt p SET name = $4, schritt = $5, daten = $6, version = version + 1, geaendert = now() WHERE ${DARF} AND p.id = $7 AND p.version = $8 RETURNING version`,
-      [...wer(c), S.name, schritt(b.schritt), JSON.stringify(S), id, Number.isInteger(b.version) ? b.version : -1]);
-    if (r[0]) return c.json(r[0]);
-    const da = (await db.q(`SELECT 1 FROM projekt p WHERE ${DARF} AND p.id = $4`, [...wer(c), id])).length;
-    return nein(da ? 409 : 404, da ? 'Das Projekt wurde inzwischen an anderer Stelle geändert.' : 'Dieses Projekt gibt es nicht mehr.');
+    const b = await koerper(c), id = kennung(c), S = projektLesen(b.daten), f = fenster(b.fenster);
+    return c.json(await db.tx(async (a) => {
+      const { p, s } = await festhalten(a, c, id);
+      if (!p.bearbeiten) nein(403, 'Sie dürfen dieses Projekt nur ansehen.');
+      if (s && (s.nutzer_id !== c.var.ich.id || s.fenster !== f)) nein(423, `${s.name} hat das Projekt übernommen.`);
+      if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen an anderer Stelle geändert.');
+      await sperreSetzen(a, c, id, f, 0);
+      return (await a.q('UPDATE projekt SET name = $2, schritt = $3, daten = $4, version = version + 1, geaendert = now() WHERE id = $1 RETURNING version', [id, S.name, schritt(b.schritt), JSON.stringify(S)]))[0];
+    }));
   });
   app.delete('/projekte/:id', async (c) => {
-    const r = await db.q(`DELETE FROM projekt p WHERE ${DARF} AND p.id = $4 RETURNING 1`, [...wer(c), kennung(c)]);
-    return r.length ? c.json({ ok: true }) : nein(404, 'Dieses Projekt gibt es nicht mehr.');
+    const r = await db.q(`DELETE FROM projekt p WHERE ${VERWALTEN} AND p.id = $4 RETURNING 1`, [...wer(c), kennung(c)]);
+    return r.length ? c.json({ ok: true }) : nein(404, 'Löschen können nur der Ersteller und Admins.');
   });
+
+  /**
+   * Bearbeitungssperre. `art`: schauen (nur Stand abfragen), holen (falls frei), halten (regelmäßig melden),
+   * uebernehmen (Meister und Admins jederzeit, sonst falls frei oder im eigenen anderen Fenster), freigeben.
+   */
+  app.post('/projekte/:id/sperre', async (c) => {
+    const b = await koerper(c), id = kennung(c), f = fenster(b.fenster), ich = c.var.ich;
+    const ruhe = typeof b.ruhe === 'number' ? Math.max(0, Math.min(86400, b.ruhe)) : 0;
+    return c.json(await db.tx(async (a) => {
+      const { p, s } = await festhalten(a, c, id), eigen = s?.nutzer_id === ich.id, sofort = p.bearbeiten && ich.rolle !== 'mitarbeiter';
+      let meine = eigen && s.fenster === f;
+      if (meine && (b.art === 'freigeben' || !p.bearbeiten)) {
+        await a.q('DELETE FROM sperre WHERE projekt_id = $1', [id]);
+        return { meine: false, frei: true, von: null, eigen: false, sofort, ...p };
+      }
+      const darf = { holen: !s || meine || s.frei, halten: !s || meine, uebernehmen: !s || s.frei || eigen || sofort }[b.art as string];
+      if (darf && p.bearbeiten) {
+        await sperreSetzen(a, c, id, f, b.art === 'halten' ? ruhe : 0);
+        meine = true;
+      }
+      return { meine, frei: !meine && (!s || s.frei), von: meine || !s || s.frei ? null : s.name, eigen: !meine && eigen, sofort, ...p };
+    }));
+  });
+
+  app.get('/projekte/:id/freigaben', async (c) => {
+    const id = kennung(c), p = (await db.q(`SELECT p.firma_recht, p.besitzer_id FROM projekt p WHERE ${VERWALTEN} AND p.id = $4`, [...wer(c), id]))[0] ?? nein(404, FEHLT);
+    return c.json({
+      firma: p.firma_recht,
+      personen: await db.q(`SELECT n.id, n.name, n.email, n.rolle, g.recht, n.id = $3 AS besitzer FROM nutzer n LEFT JOIN freigabe g ON g.nutzer_id = n.id AND g.projekt_id = $2
+        WHERE n.firma_id = $1 AND n.aktiv ORDER BY lower(n.name)`, [c.var.ich.firma_id, id, p.besitzer_id]),
+    });
+  });
+  app.put('/projekte/:id/freigaben', async (c) => {
+    const b = await koerper(c), id = kennung(c), recht = (v: unknown) => (v === 'lesen' || v === 'bearbeiten' ? v : nein(400, 'Unbekanntes Recht.'));
+    const firma = b.firma == null ? null : recht(b.firma), personen = Object.entries(b.personen && typeof b.personen === 'object' ? b.personen : {}).map(([n, r]) => [UUID.test(n) ? n : nein(400, 'Unbekannte Person.'), recht(r)]);
+    await db.tx(async (a) => {
+      const p = (await a.q(`SELECT p.besitzer_id FROM projekt p WHERE ${VERWALTEN} AND p.id = $4 FOR UPDATE`, [...wer(c), id]))[0] ?? nein(404, FEHLT);
+      await a.q('UPDATE projekt SET firma_recht = $2 WHERE id = $1', [id, firma]);
+      await a.q('DELETE FROM freigabe WHERE projekt_id = $1', [id]);
+      for (const [n, r] of personen) {
+        if (n === p.besitzer_id) continue;
+        const ok = await a.q('INSERT INTO freigabe SELECT $1, n.id, $3 FROM nutzer n WHERE n.id = $2 AND n.firma_id = $4 AND n.aktiv RETURNING 1', [id, n, r, c.var.ich.firma_id]);
+        if (!ok.length) nein(400, 'Diese Person gehört nicht zu Ihrer Firma.');
+      }
+      // Wer nicht mehr bearbeiten darf, blockiert auch niemanden mehr
+      await a.q(`DELETE FROM sperre s USING nutzer n, projekt p WHERE s.projekt_id = $1 AND p.id = $1 AND n.id = s.nutzer_id AND n.rolle <> 'admin' AND n.id <> p.besitzer_id
+        AND p.firma_recht IS DISTINCT FROM 'bearbeiten' AND NOT EXISTS (SELECT 1 FROM freigabe g WHERE g.projekt_id = p.id AND g.nutzer_id = n.id AND g.recht = 'bearbeiten')`, [id]);
+    });
+    return c.json({ ok: true });
+  });
+
   app.get('/projekte/:id/vorlagen/:vorlage', async (c) => {
-    const v = (await db.q(`SELECT v.daten FROM vorlage v JOIN projekt p ON p.id = v.projekt_id WHERE ${DARF} AND p.id = $4 AND v.id = $5`, [...wer(c), kennung(c), vorlagenId(c.req.param('vorlage'))]))[0];
+    const v = (await db.q(`SELECT v.daten FROM vorlage v JOIN projekt p ON p.id = v.projekt_id WHERE ${SEHEN} AND p.id = $4 AND v.id = $5`, [...wer(c), kennung(c), vorlagenId(c.req.param('vorlage'))]))[0];
     return c.json(v?.daten ?? nein(404, 'Die Vorlage gibt es nicht mehr.'));
   });
   app.put('/projekte/:id/vorlagen/:vorlage', async (c) => {
     const id = kennung(c), daten = vorlagenDateiLesen(await koerper(c));
-    if (!(await db.q(`SELECT 1 FROM projekt p WHERE ${DARF} AND p.id = $4`, [...wer(c), id])).length) nein(404, 'Dieses Projekt gibt es nicht mehr.');
+    if (!(await db.q(`SELECT 1 FROM projekt p WHERE ${BEARBEITEN} AND p.id = $4`, [...wer(c), id])).length) nein(404, FEHLT);
     await db.q('INSERT INTO vorlage VALUES ($1,$2,$3) ON CONFLICT (projekt_id, id) DO UPDATE SET daten = excluded.daten', [id, vorlagenId(c.req.param('vorlage')), JSON.stringify(daten)]);
     return c.json({ ok: true });
   });

@@ -3,7 +3,7 @@ import type { Projekt, Wand } from '../modell/typen';
 import { $, toast } from './hilfen';
 import type { Schritt, VorlagenDatei } from './zustand';
 
-export interface ProjektInfo { id: string; name: string; walls: Wand[]; raeume: number; t: number; besitzer?: string }
+export interface ProjektInfo { id: string; name: string; walls: Wand[]; raeume: number; t: number; besitzer?: string; geteilt?: boolean; bearbeiter?: string | null; nurAnsehen?: boolean; loeschbar?: boolean }
 
 export interface Ablage {
   art: 'browser' | 'server';
@@ -90,19 +90,37 @@ export class ServerFehler extends Error {
   constructor(readonly status: number, text: string) { super(text); }
 }
 /** Status 0 heißt: Server nicht erreichbar */
-export async function ruf<T = unknown>(methode: string, pfad: string, daten?: unknown): Promise<T> {
+export async function ruf<T = unknown>(methode: string, pfad: string, daten?: unknown, keepalive = false): Promise<T> {
   let r: Response;
   try {
-    r = await fetch('api/' + pfad, { method: methode, ...(daten === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) }) });
+    r = await fetch('api/' + pfad, { method: methode, keepalive, ...(daten === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) }) });
   } catch { throw new ServerFehler(0, 'Der Server ist nicht erreichbar.'); }
   const d = await r.json().catch(() => null);
   if (!r.ok) throw new ServerFehler(r.status, d?.fehler ?? 'Der Server antwortet nicht wie erwartet.');
   return d as T;
 }
 
+/** Stand der Bearbeitungssperre aus Sicht dieses Fensters */
+export interface Sperre {
+  meine: boolean; frei: boolean;
+  /** Wer gerade bearbeitet, falls nicht dieses Fenster */
+  von: string | null;
+  /** Derselbe Nutzer in einem anderen Fenster */
+  eigen: boolean;
+  /** Darf jederzeit übernehmen */
+  sofort: boolean;
+  bearbeiten: boolean; verwalten: boolean; version: number;
+}
+/** Unterscheidet mehrere Fenster desselben Nutzers. randomUUID gibt es nur mit HTTPS. */
+const fenster = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+export const sperreRufen = (id: string, art: 'schauen' | 'holen' | 'halten' | 'uebernehmen' | 'freigeben', ruhe = 0, keepalive = false) =>
+  ruf<Sperre>('POST', `projekte/${id}/sperre`, { art, fenster, ruhe }, keepalive);
+
 /** Zuletzt bestätigter Stand des offenen Projekts */
 let stand: { id: string; version: number; text: string } | null = null;
 let ausstehend: { id: string; text: string } | null = null, uhr: ReturnType<typeof setTimeout> | undefined, laeuft: Promise<void> | null = null;
+/** Version, auf der die Anzeige beruht */
+export const geladeneVersion = () => stand?.version ?? 0;
 /** Wird gerufen, wenn ein Projekt wegen eines Konflikts als Kopie weiterlebt */
 let umzug: (alt: string, neu: string, name: string) => Promise<void> = async () => {};
 export const umzugSetzen = (f: typeof umzug) => { umzug = f; };
@@ -118,13 +136,13 @@ function senden(): Promise<void> {
       if (text === stand.text) { ausstehend = null; break; }
       anzeigen('Wird gespeichert …');
       try {
-        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + id, { ...inhalt, version: stand.version });
+        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + id, { ...inhalt, version: stand.version, fenster });
         stand = { id, version, text };
         if (ausstehend?.text === text) ausstehend = null;
         anzeigen('Gespeichert');
       } catch (e) {
         const s = (e as ServerFehler).status;
-        if (s === 409 || s === 404) {
+        if (s === 409 || s === 404 || s === 403 || s === 423) {
           // Fremde Änderungen nie überschreiben: den eigenen Stand als neues Projekt sichern
           try {
             inhalt.daten.name = inhalt.daten.name.slice(0, 180) + ' (Kopie)';
@@ -150,8 +168,8 @@ function senden(): Promise<void> {
 
 export const serverAblage: Ablage = {
   art: 'server',
-  liste: async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean }[]>('GET', 'projekte'))
-    .map((p) => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer })),
+  liste: async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean; verwalten: boolean; bearbeiten: boolean; geteilt: boolean; bearbeiter: string | null }[]>('GET', 'projekte'))
+    .map((p) => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer, geteilt: p.geteilt, bearbeiter: p.bearbeiter, nurAnsehen: !p.bearbeiten, loeschbar: p.verwalten })),
   async laden(id) {
     const p = await ruf<{ daten: Projekt; schritt: Schritt; version: number }>('GET', 'projekte/' + id);
     stand = { id, version: p.version, text: packen(p.daten, p.schritt) };

@@ -235,6 +235,13 @@ export function seitenleiste() {
   panel.innerHTML = ausgewaehlt() + `<section style="padding-bottom:16px"><h2>${SCHRITTE[z.step].name}</h2>${INHALT[z.step]()}</section>`
     + `<datalist id="names">${NAMEN.map((x) => `<option value="${x}">`).join('')}</datalist>`
     + `<div id="nav">${i > 0 ? `<button data-step="${l[i - 1]}">Zurück</button>` : ''}${weiter ? `<button class="go" data-step="${weiter}">Weiter: ${SCHRITTE[weiter].name}</button>` : '<button class="go" data-act="uebersicht">Fertig, zur Übersicht</button>'}</div>`;
+  // Beim Ansehen bleiben Navigation, Auswahl und Drucken bedienbar
+  if (z.nurLesen) {
+    for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,button')) {
+      const d = x.dataset;
+      x.disabled = !(d.step || d.sel || d.druck || d.act === 'drucken' || d.act === 'uebersicht');
+    }
+  }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
 }
 
@@ -368,7 +375,7 @@ const AKTIONEN: Record<string, () => void> = {
 export function auswahlLoeschen() {
   const id = z.sel;
   // Im Verteiler wird nur eingebaut: Entf darf dort keine Leitung löschen
-  if (id == null || z.step === 'verteiler' || !finden(z.S, id)) return;
+  if (z.nurLesen || id == null || z.step === 'verteiler' || !finden(z.S, id)) return;
   aendern(() => { loeschen(z.S, id); z.sel = null; });
 }
 

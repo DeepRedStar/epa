@@ -17,7 +17,7 @@ export function kreisName(k: VKreis) {
 /** Übernimmt die berechnete Belegung ins Projekt, bevor sie von Hand geändert wird. */
 export function belegungAendern(f: (b: Belegung) => void) {
   const e = z.verteiler;
-  if (!e) return;
+  if (!e || z.nurLesen) return zeichnen();
   if (!z.S.belegung) toast('Ab jetzt ist die Belegung von Hand festgelegt.');
   aendern(() => {
     // Nur noch vorhandene Stromkreise übernehmen, die Außenleiter dabei festhalten
@@ -60,6 +60,7 @@ export function verteilerZeichnen() {
   const fokus = flaeche.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ls : undefined;
   flaeche.innerHTML = `<div class="leiter" aria-label="Belastung der Außenleiter">${e.strom.map((s, i) => `<span>L${i + 1}</span><i><i style="width:${(s / max) * 100}%"></i></i><b>${zahl(s, 1)} A</b>`).join('')}</div>`
     + e.gruppen.map(gruppe).join('') + '<button data-fi-neu>FI hinzufügen</button>';
+  if (z.nurLesen) for (const x of flaeche.querySelectorAll<HTMLButtonElement>('select,[data-fi-weg],[data-fi-neu]')) x.disabled = true;
   if (fokus) flaeche.querySelector<HTMLElement>(`[data-ls="${fokus}"]`)?.focus({ preventScroll: true });
 }
 
@@ -89,7 +90,7 @@ export function verteilerplanStarten() {
   flaeche.addEventListener('pointerdown', (e) => {
     gezogen = false;
     const el = (e.target as Element).closest<HTMLElement>('[data-ls]');
-    if (e.button || !el) return;
+    if (e.button || !el || z.nurLesen) return;
     zug = { id: +el.dataset.ls!, el, x: e.clientX, y: e.clientY, an: false };
     el.setPointerCapture(e.pointerId);
   });

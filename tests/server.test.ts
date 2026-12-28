@@ -28,6 +28,7 @@ class Besucher {
     return { status: r.status, d: (await r.json()) as any, kopf: r.headers };
   }
 }
+const F1 = '1'.repeat(32), F2 = '2'.repeat(32);
 const PW = 'ein langes Passwort', chef = new Besucher(), azubi = new Besucher(), fremd = new Besucher();
 const beitreten = async (b: Besucher, von: Besucher, einladung: object, name: string, mehr: object = {}) => {
   const { d } = await von.ruf('POST', '/einladungen', einladung);
@@ -128,8 +129,8 @@ describe('Projekte', () => {
     id = neu.d.id;
     expect(neu.d.version).toBe(1);
     S.name = 'Geändert';
-    expect((await azubi.ruf('PUT', '/projekte/' + id, { daten: S, schritt: 'check', version: 1 })).d.version).toBe(2);
-    expect((await azubi.ruf('PUT', '/projekte/' + id, { daten: S, schritt: 'check', version: 1 })).status).toBe(409);
+    expect((await azubi.ruf('PUT', '/projekte/' + id, { daten: S, schritt: 'check', version: 1, fenster: F1 })).d.version).toBe(2);
+    expect((await azubi.ruf('PUT', '/projekte/' + id, { daten: S, schritt: 'check', version: 1, fenster: F1 })).status).toBe(409);
     expect((await azubi.ruf('GET', '/projekte/' + id)).d).toMatchObject({ daten: S, schritt: 'check', version: 2 });
   });
   it('zeigt Projekte dem Besitzer und Admins seiner Firma, sonst niemandem', async () => {
@@ -139,7 +140,7 @@ describe('Projekte', () => {
     for (const b of [kollege, fremd]) {
       expect((await b.ruf('GET', '/projekte')).d).toEqual([]);
       expect((await b.ruf('GET', '/projekte/' + id)).status).toBe(404);
-      expect((await b.ruf('PUT', '/projekte/' + id, { daten: beispielProjekt(), version: 2 })).status).toBe(404);
+      expect((await b.ruf('PUT', '/projekte/' + id, { daten: beispielProjekt(), version: 2, fenster: F1 })).status).toBe(404);
       expect((await b.ruf('PUT', `/projekte/${id}/vorlagen/f1`, { layers: {} })).status).toBe(404);
       expect((await b.ruf('DELETE', '/projekte/' + id)).status).toBe(404);
     }
@@ -152,5 +153,91 @@ describe('Projekte', () => {
     expect((await azubi.ruf('PUT', pfad, { src: 'https://boese.test/x.jpg' })).status).toBe(400);
     expect((await azubi.ruf('DELETE', '/projekte/' + id)).status).toBe(200);
     expect(await db.q('SELECT * FROM vorlage')).toEqual([]);
+  });
+});
+
+describe('Teilen und Sperre', () => {
+  const kollege = new Besucher(), meister = new Besucher();
+  let id = '', kId = '', mId = '';
+  const teilen = (firma: string | null, personen: object = {}) => azubi.ruf('PUT', `/projekte/${id}/freigaben`, { firma, personen });
+  const sperre = async (b: Besucher, art: string, fenster: string, ruhe = 0) => (await b.ruf('POST', `/projekte/${id}/sperre`, { art, fenster, ruhe })).d;
+  const sichern = (b: Besucher, version: number, fenster: string) => b.ruf('PUT', '/projekte/' + id, { daten: beispielProjekt(), version, fenster });
+  beforeAll(async () => {
+    id = (await azubi.ruf('POST', '/projekte', { daten: beispielProjekt() })).d.id;
+    await beitreten(kollege, chef, { rolle: 'mitarbeiter' }, 'berta');
+    await beitreten(meister, chef, { rolle: 'meister' }, 'meister');
+    kId = (await kollege.ruf('GET', '/status')).d.nutzer.id;
+    mId = (await meister.ruf('GET', '/status')).d.nutzer.id;
+  });
+  it('ist anfangs privat', async () => {
+    expect((await kollege.ruf('GET', '/projekte')).d).toEqual([]);
+    expect((await kollege.ruf('POST', `/projekte/${id}/sperre`, { art: 'schauen', fenster: F1 })).status).toBe(404);
+  });
+  it('erlaubt mit Leserecht nur das Ansehen', async () => {
+    expect((await teilen(null, { [kId]: 'lesen' })).status).toBe(200);
+    expect((await kollege.ruf('GET', '/projekte')).d[0]).toMatchObject({ id, verwalten: false, bearbeiten: false, geteilt: true });
+    expect((await kollege.ruf('GET', '/projekte/' + id)).status).toBe(200);
+    expect(await sperre(kollege, 'holen', F1)).toMatchObject({ meine: false, bearbeiten: false });
+    expect(await sperre(kollege, 'uebernehmen', F1)).toMatchObject({ meine: false });
+    expect((await sichern(kollege, 1, F1)).status).toBe(403);
+    expect((await kollege.ruf('PUT', `/projekte/${id}/vorlagen/f1`, { layers: {} })).status).toBe(404);
+    expect((await kollege.ruf('DELETE', '/projekte/' + id)).status).toBe(404);
+    expect((await meister.ruf('GET', '/projekte')).d).toEqual([]);
+  });
+  it('lässt nur Ersteller und Admins teilen und nur innerhalb der Firma', async () => {
+    await teilen('bearbeiten');
+    expect((await kollege.ruf('GET', `/projekte/${id}/freigaben`)).status).toBe(404);
+    expect((await meister.ruf('PUT', `/projekte/${id}/freigaben`, { firma: null })).status).toBe(404);
+    expect((await chef.ruf('GET', `/projekte/${id}/freigaben`)).d.firma).toBe('bearbeiten');
+    const f = (await fremd.ruf('GET', '/status')).d.nutzer.id;
+    expect((await teilen('lesen', { [f]: 'lesen' })).status).toBe(400);
+    expect((await chef.ruf('GET', `/projekte/${id}/freigaben`)).d.firma).toBe('bearbeiten'); // nichts halb gespeichert
+    expect((await teilen('alles')).status).toBe(400);
+    expect((await fremd.ruf('GET', '/projekte')).d).toEqual([]);
+    expect((await fremd.ruf('POST', `/projekte/${id}/sperre`, { art: 'uebernehmen', fenster: F1 })).status).toBe(404);
+  });
+  it('lässt immer nur einen bearbeiten', async () => {
+    expect(await sperre(azubi, 'holen', F1)).toMatchObject({ meine: true });
+    for (const art of ['schauen', 'holen', 'halten', 'uebernehmen']) expect(await sperre(kollege, art, F2)).toMatchObject({ meine: false, frei: false, von: 'azubi', sofort: false });
+    expect((await sichern(kollege, 1, F2)).status).toBe(423);
+    expect((await sichern(azubi, 1, F1)).d.version).toBe(2);
+    expect((await kollege.ruf('GET', '/projekte')).d[0].bearbeiter).toBe('azubi');
+    expect(await sperre(kollege, 'freigeben', F2)).toMatchObject({ von: 'azubi' }); // fremde Sperre bleibt
+    await sperre(azubi, 'freigeben', F1);
+    expect(await sperre(kollege, 'schauen', F2)).toMatchObject({ frei: true, version: 2 });
+    expect(await sperre(kollege, 'holen', F2)).toMatchObject({ meine: true });
+  });
+  it('gibt nach 10 Minuten ohne Eingabe frei', async () => {
+    expect(await sperre(kollege, 'halten', F2, 590)).toMatchObject({ meine: true });
+    expect(await sperre(azubi, 'holen', F1)).toMatchObject({ meine: false, von: 'berta' });
+    expect(await sperre(kollege, 'halten', F2, 610)).toMatchObject({ meine: true });
+    expect(await sperre(azubi, 'schauen', F1)).toMatchObject({ frei: true, von: null });
+    expect(await sperre(azubi, 'holen', F1)).toMatchObject({ meine: true });
+    expect(await sperre(kollege, 'halten', F2)).toMatchObject({ meine: false, von: 'azubi' });
+  });
+  it('gibt frei, wenn sich das Fenster nicht mehr meldet', async () => {
+    await db.q("UPDATE sperre SET gesehen = now() - interval '3 minutes'");
+    expect(await sperre(kollege, 'holen', F2)).toMatchObject({ meine: true });
+  });
+  it('lässt Meister und Admins sofort übernehmen, eigene Fenster auch', async () => {
+    expect(await sperre(meister, 'holen', F1)).toMatchObject({ meine: false, sofort: true });
+    expect(await sperre(meister, 'uebernehmen', F1)).toMatchObject({ meine: true });
+    expect((await sichern(kollege, 2, F2)).status).toBe(423);
+    expect(await sperre(chef, 'uebernehmen', F1)).toMatchObject({ meine: true });
+    await sperre(chef, 'freigeben', F1);
+    await sperre(kollege, 'holen', F1);
+    expect(await sperre(kollege, 'holen', F2)).toMatchObject({ meine: false, eigen: true });
+    expect(await sperre(kollege, 'uebernehmen', F2)).toMatchObject({ meine: true });
+  });
+  it('nimmt mit dem Recht auch die Sperre', async () => {
+    await teilen('lesen');
+    expect(await sperre(azubi, 'schauen', F1)).toMatchObject({ frei: true });
+    expect(await sperre(meister, 'uebernehmen', F1)).toMatchObject({ meine: false, sofort: false });
+    await teilen('lesen', { [mId]: 'bearbeiten' });
+    expect(await sperre(meister, 'holen', F1)).toMatchObject({ meine: true });
+    await chef.ruf('PATCH', '/nutzer/' + mId, { aktiv: false });
+    expect(await sperre(azubi, 'holen', F1)).toMatchObject({ meine: true });
+    await teilen(null);
+    expect((await kollege.ruf('GET', '/projekte/' + id)).status).toBe(404);
   });
 });

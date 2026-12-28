@@ -177,7 +177,7 @@ function druecken(e: PointerEvent) {
   const vorhanden = istGeraetTyp(tool) ? geraetBei(p) : undefined;
   if (tool === 'select' || vorhanden) {
     z.sel = vorhanden ? vorhanden.id : treffer(e, p);
-    const t = finden(S, z.sel), beweglich = t && (t.k === 'opens' || t.k === 'devs' || (t.k === 'labels' && !t.o.r));
+    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || (t.k === 'labels' && !t.o.r));
     z.drag = beweglich
       ? { k: 'move', id: t.o.id, s0: JSON.stringify(S), x: e.clientX, y: e.clientY }
       : { k: 'pan', x: e.clientX, y: e.clientY, cx: z.cam.x, cy: z.cam.y };

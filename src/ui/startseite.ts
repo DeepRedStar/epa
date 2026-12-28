@@ -7,6 +7,7 @@ import { $, esc, toast, toastWeg } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { anmeldeSeite, hatServer } from './konto';
 import { einpassen } from './plan';
+import { zugangEnde, zugangHolen } from './teilen';
 import { schritte, schrittWaehlen } from './werkzeuge';
 import { aendern, berechnen, vorlagen, z, type Schritt } from './zustand';
 
@@ -27,10 +28,14 @@ function vorschau(walls: Wand[]) {
 
 async function anlegen(name: string, S: Projekt, step: Schritt = 'rooms') {
   S.name = name;
-  zeigen(await z.ablage.anlegen(S, step), S, step);
+  const id = await z.ablage.anlegen(S, step);
+  if (z.ablage.art === 'server') await zugangHolen(id);
+  zeigen(id, S, step);
 }
 
 async function oeffnen(id: string) {
+  // Erst die Sperre, dann laden: danach kann niemand sonst den geladenen Stand ändern
+  if (z.ablage.art === 'server') await zugangHolen(id);
   const { S, step } = await z.ablage.laden(id), bg = S.bg;
   if (bg && !vorlagen[bg.id]) {
     const f = await z.ablage.vorlageLaden(id, bg.id);
@@ -75,6 +80,7 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   if (z.P && !(await z.ablage.sichern())) return toast('Die letzten Änderungen sind noch nicht gespeichert. Bitte kurz warten und noch einmal versuchen.', 5000);
   if (lokal) z.ablage = browserAblage;
   else if (z.konto?.email) z.ablage = serverAblage;
+  zugangEnde();
   z.P = null;
   z.S = leeresProjekt();
   z.sel = z.from = null;
@@ -94,14 +100,14 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   }
   if (z.P) return; // inzwischen wurde ein Projekt geöffnet
   h.hidden = false; // erst jetzt, sonst wäre kurz die alte Liste zu sehen
-  const karte = (p: ProjektInfo) => `<div><button class="open" data-o="${esc(p.id)}">${vorschau(p.walls)}<b>${esc(p.name)}</b><small>${p.besitzer ? `von ${esc(p.besitzer)}, ` : ''}${p.raeume} ${p.raeume === 1 ? 'Raum' : 'Räume'}, geändert am ${new Date(p.t).toLocaleDateString('de-DE')}</small></button><button class="rm" data-x="${esc(p.id)}">${loeschen === p.id ? '<span class="warn">Wirklich endgültig löschen?</span>' : 'Löschen'}</button></div>`;
+  const karte = (p: ProjektInfo) => `<div><button class="open" data-o="${esc(p.id)}">${vorschau(p.walls)}<b>${esc(p.name)}</b><small>${p.besitzer ? `von ${esc(p.besitzer)}, ` : ''}${p.raeume} ${p.raeume === 1 ? 'Raum' : 'Räume'}, geändert am ${new Date(p.t).toLocaleDateString('de-DE')}${p.nurAnsehen ? ', nur ansehen' : p.geteilt && !p.besitzer ? ', geteilt' : ''}</small>${p.bearbeiter ? `<small class="warn">${esc(p.bearbeiter)} bearbeitet gerade</small>` : ''}</button>${server && !p.loeschbar ? '' : `<button class="rm" data-x="${esc(p.id)}">${loeschen === p.id ? '<span class="warn">Wirklich endgültig löschen?</span>' : 'Löschen'}</button>`}</div>`;
   const knoepfe = server
     ? `${z.konto!.rolle === 'admin' ? '<button data-k="firma">Nutzer verwalten</button> ' : ''}<button data-k="konto">Konto</button> <button data-k="abmelden">Abmelden</button>`
     : `<button data-h="user">Nutzer wechseln</button>${hatServer() ? ' <button data-h="anmelden">Anmelden</button>' : ''}`;
   const n = server ? nurLokal().length : 0;
   h.innerHTML = `<div class="top b"><div class="in"><h1>Hallo, ${esc(z.konto!.name)}</h1><p>${projekte.length ? 'Projekt öffnen oder ein neues beginnen.' : 'Womit möchten Sie beginnen?'}</p>${knoepfe}</div></div><div class="b"><div class="in">
   ${n ? `<p class="platz"><b>${n} ${n === 1 ? 'Projekt liegt' : 'Projekte liegen'} nur in diesem Browser.</b> <button data-h="uebernehmen">Auf den Server übernehmen</button></p>` : ''}
-  ${projekte.length ? `<h2>${server && z.konto!.rolle === 'admin' ? `Projekte von ${esc(z.konto!.firma)}` : 'Ihre Projekte'}</h2><div id="list" style="padding-bottom:0">${projekte.map(karte).join('')}</div>` : ''}
+  ${projekte.length ? `<h2>${server && z.konto!.rolle === 'admin' ? `Projekte von ${esc(z.konto!.firma)}` : server ? 'Projekte' : 'Ihre Projekte'}</h2><div id="list" style="padding-bottom:0">${projekte.map(karte).join('')}</div>` : ''}
   <h2>Neues Projekt</h2><label>Projektname<input id="np" maxlength="60" placeholder="zum Beispiel Musterstraße 5"></label><div class="new">
   <button data-h="draw"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M8 12h60v52H8zM42 12v20M42 46v18M42 38h26"/></svg><span><b>Räume selbst anlegen</b><small>Maße eingeben und Räume aneinanderbauen</small></span></button>
   <button data-h="file"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M16 6h30l14 14v50H16zM46 6v14h14M38 30v26M27 46l11 11 11-11"/></svg><span><b>Vorhandenen Plan importieren</b><small>DXF aus dem Zeichenprogramm, sonst PDF oder Bild</small></span></button></div>
@@ -109,6 +115,7 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
 }
 
 async function importieren(f: File) {
+  if (z.P && z.nurLesen) return;
   try {
     toast('Plan wird gelesen …', 60000);
     const r = await dateiLesen(f);
@@ -184,9 +191,10 @@ export function startseiteStarten() {
   umzugSetzen(async (alt, neu, name) => {
     if (z.P?.id !== alt) return;
     z.P = { id: neu };
+    await zugangHolen(neu).catch(() => {});
     z.S.name = name;
     $<HTMLInputElement>('pname').value = name;
-    toast('Das Projekt wurde an anderer Stelle geändert oder gelöscht. Ihr Stand ist als Kopie gesichert, dort arbeiten Sie jetzt weiter.', 9000);
+    toast('Das Projekt wurde inzwischen übernommen, geändert oder gelöscht. Ihr Stand ist als Kopie gesichert, dort arbeiten Sie jetzt weiter.', 9000);
     const bg = z.S.bg;
     if (bg && vorlagen[bg.id]) await z.ablage.vorlageSpeichern(neu, bg.id, vorlagen[bg.id]);
   });
