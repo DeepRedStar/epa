@@ -7,11 +7,13 @@ import { regelnPruefen } from './rechnen/regeln';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from './ui/ansicht3d';
 import { $ } from './ui/hilfen';
 import { kontoHoerer, kontoStarten } from './ui/konto';
+import { kundenansicht } from './ui/kunde';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
 import { demoOeffnen, startseite, startseiteStarten } from './ui/startseite';
 import { teilenStarten } from './ui/teilen';
 import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
+import { versionenStarten } from './ui/versionen';
 import { werkzeugWaehlen } from './ui/werkzeuge';
 import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
 import { aendern, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
@@ -74,12 +76,16 @@ seitenleisteStarten();
 verteilerplanStarten();
 startseiteStarten();
 teilenStarten();
+versionenStarten();
 try { ansichtStarten(); } catch {
   $('msg3').innerHTML = '<span>Die 3D-Ansicht ist in diesem Browser nicht verfügbar. Der Plan funktioniert trotzdem.</span>';
 }
 ansichtWaehlen(z.view);
 kontoHoerer();
-if (new URLSearchParams(location.search).has('demo')) await demoOeffnen();
+// Links im selben Tab: neu starten, damit nichts vom vorherigen Inhalt übrig bleibt
+addEventListener('hashchange', () => { if (/^#(plan|version|einladung)=/.test(location.hash)) location.reload(); });
+if (await kundenansicht()) { /* eigenständige Seite */ }
+else if (new URLSearchParams(location.search).has('demo')) await demoOeffnen();
 else if (!(await kontoStarten())) await startseite({ lokal: true });
 
 let erste = true;

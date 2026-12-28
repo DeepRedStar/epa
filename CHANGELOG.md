@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.7.0 – 2026-12-28
+
+Versionen und Kundenlink (Etappe 5, Teilschritt 3).
+
+### Neu
+
+- Meister und Admins geben den Stand eines Projekts als nummerierte, unveränderliche Version frei, mit Datum, Bearbeiter und interner Notiz
+- Bei offenen Prüfhinweisen erst nach Bestätigung; die Hinweise werden intern vermerkt
+- Frühere Versionen ansehen und als Arbeitsstand wiederherstellen
+- Kundenlink ohne Anmeldung: 3D-Ansicht, Installationsplan und Materialliste ohne Preise, auch als PDF; zeigt immer die zuletzt freigegebene Version und ist jederzeit widerrufbar
+- Telefon und E-Mail der Firma für die Kundenansicht
+
 ## 0.6.0 – 2026-12-28
 
 Teilen und Bearbeitungssperre (Etappe 5, Teilschritt 2).

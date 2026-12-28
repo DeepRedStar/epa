@@ -2,8 +2,11 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiErstellen } from '../server/api';
 import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
-import { beispielProjekt } from '../src/modell/projekt';
+import { readFileSync } from 'node:fs';
+import { beispielProjekt, offeneAnschliessen } from '../src/modell/projekt';
+import { regelnPruefen } from '../src/rechnen/regeln';
 
+let regeln = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));
 const pg = new PGlite();
 const db: Datenbank = {
   q: async (sql, w) => (await pg.query(sql, w as unknown[])).rows as Record<string, unknown>[],
@@ -14,7 +17,7 @@ let app: ReturnType<typeof apiErstellen>;
 beforeAll(async () => {
   await schemaAktualisieren(db);
   await schemaAktualisieren(db); // zweiter Start ändert nichts
-  app = apiErstellen(db, { version: 'test', einrichtungscode: 'geheim', adresse: () => '1.2.3.4' });
+  app = apiErstellen(db, { version: 'test', einrichtungscode: 'geheim', adresse: () => '1.2.3.4', regeln: () => regeln });
 });
 afterAll(() => db.ende());
 
@@ -239,5 +242,80 @@ describe('Teilen und Sperre', () => {
     expect(await sperre(azubi, 'holen', F1)).toMatchObject({ meine: true });
     await teilen(null);
     expect((await kollege.ruf('GET', '/projekte/' + id)).status).toBe(404);
+  });
+});
+
+describe('Versionen und Kundenlink', () => {
+  const meister = new Besucher(), kunde = new Besucher();
+  let id = '', token = '', version = 1;
+  const S = beispielProjekt();
+  offeneAnschliessen(S);
+  Object.assign(S, { name: 'Haus K', kunde: 'Familie Muster', preise: { steckdose: 47.11 }, bg: { id: 'f1', k: 'img', w: 1, h: 1, s: 1, on: true, off: [] } });
+  S.devs[0].name = 'Internes Gerät';
+  const freigeben = (b: Besucher, mehr: object = {}) => b.ruf('POST', `/projekte/${id}/versionen`, { version, notiz: 'Geheime Notiz', ...mehr });
+  const sichern = async () => { version = (await azubi.ruf('PUT', '/projekte/' + id, { daten: S, version, fenster: F1 })).d.version; };
+  const ansehen = () => kunde.ruf('POST', '/kunde', { token });
+  beforeAll(async () => {
+    id = (await azubi.ruf('POST', '/projekte', { daten: S })).d.id;
+    await beitreten(meister, chef, { rolle: 'meister' }, 'max');
+    await azubi.ruf('PUT', `/projekte/${id}/freigaben`, { firma: 'lesen', personen: { [(await meister.ruf('GET', '/status')).d.nutzer.id]: 'bearbeiten' } });
+  });
+  it('lässt nur Meister und Admins freigeben', async () => {
+    expect((await azubi.ruf('GET', `/projekte/${id}/versionen`)).d).toMatchObject({ freigeben: false, versionen: [] });
+    expect((await freigeben(azubi)).status).toBe(403);
+    expect((await azubi.ruf('POST', `/projekte/${id}/link`, {})).status).toBe(403);
+    expect((await freigeben(fremd)).status).toBe(404);
+    expect((await meister.ruf('POST', `/projekte/${id}/link`, {})).status).toBe(409); // noch keine Version
+    expect((await freigeben(meister, { version: 99 })).status).toBe(409);
+    expect((await freigeben(meister)).d).toEqual({ nr: 1 });
+  });
+  it('zeigt dem Kunden nur erlaubte Daten', async () => {
+    token = (await meister.ruf('POST', `/projekte/${id}/link`, {})).d.token;
+    expect((await meister.ruf('POST', `/projekte/${id}/link`, {})).d.token).toBe(token); // bleibt gleich
+    await chef.ruf('PUT', '/firma', { telefon: '0123 456', email: 'info@test.de' });
+    const { d } = await ansehen();
+    expect(d).toMatchObject({ nr: 1, firma: 'Elektro A', telefon: '0123 456', email: 'info@test.de', stand: { projekt: { name: 'Haus K', kunde: 'Familie Muster' }, platzhalter: true } });
+    expect(d.stand.positionen.length).toBeGreaterThan(5);
+    const alles = JSON.stringify(d);
+    for (const x of ['47.11', 'preis', 'Geheime Notiz', 'Internes Gerät', '"bg"', 'belegung', 'hinweise', 'ersteller', id]) expect(alles).not.toContain(x);
+  });
+  it('hält Versionen fest, auch bei neuem Arbeitsstand und neuer Regeldatei', async () => {
+    const vorher = (await ansehen()).d, alt = regeln;
+    S.name = 'Neuer Stand';
+    await sichern();
+    regeln = { ...regeln, platzhalter: false };
+    expect((await ansehen()).d).toEqual(vorher);
+    expect((await freigeben(chef)).d).toEqual({ nr: 2 });
+    expect((await ansehen()).d).toMatchObject({ nr: 2, stand: { projekt: { name: 'Neuer Stand' }, platzhalter: false } });
+    expect((await azubi.ruf('GET', `/projekte/${id}/versionen/1`)).d.daten).toMatchObject({ name: 'Haus K', preise: { steckdose: 47.11 } });
+    expect((await fremd.ruf('GET', `/projekte/${id}/versionen/1`)).status).toBe(404);
+    regeln = alt;
+  });
+  it('verlangt bei offenen Prüfhinweisen eine Bestätigung und vermerkt sie nur intern', async () => {
+    S.cables.pop();
+    await sichern();
+    const { hinweise } = (await freigeben(meister)).d;
+    expect(hinweise.join()).toContain('nicht angeschlossen');
+    expect((await freigeben(meister, { bestaetigt: ['etwas anderes'] })).d).toEqual({ hinweise });
+    expect((await freigeben(meister, { bestaetigt: hinweise })).d).toEqual({ nr: 3 });
+    expect((await azubi.ruf('GET', `/projekte/${id}/versionen`)).d.versionen[0]).toMatchObject({ nr: 3, ersteller: 'max', notiz: 'Geheime Notiz', hinweise });
+    expect(JSON.stringify((await ansehen()).d)).not.toContain('nicht angeschlossen');
+  });
+  it('zeigt den Link nur, wem er zusteht, und lässt ihn widerrufen', async () => {
+    expect((await azubi.ruf('GET', `/projekte/${id}/versionen`)).d).toMatchObject({ link: true, token: null });
+    expect((await azubi.ruf('DELETE', `/projekte/${id}/link`)).status).toBe(403);
+    expect((await meister.ruf('DELETE', `/projekte/${id}/link`)).status).toBe(200);
+    expect((await ansehen()).status).toBe(404);
+    const neu = (await meister.ruf('POST', `/projekte/${id}/link`, {})).d.token;
+    expect(neu).not.toBe(token);
+    expect((await kunde.ruf('POST', '/kunde', { token: '' })).status).toBe(404);
+    token = neu;
+    await azubi.ruf('DELETE', '/projekte/' + id);
+    expect((await ansehen()).status).toBe(404);
+  });
+  it('lässt nur Admins die Kontaktdaten ändern', async () => {
+    expect((await meister.ruf('PUT', '/firma', { telefon: '1', email: '' })).status).toBe(403);
+    expect((await chef.ruf('PUT', '/firma', { telefon: '', email: 'kaputt' })).status).toBe(400);
+    expect((await chef.ruf('PUT', '/firma', { telefon: '', email: '' })).status).toBe(200);
   });
 });

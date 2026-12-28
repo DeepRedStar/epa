@@ -1,6 +1,6 @@
 # Etappe 5: Server, Nutzer und Teilen
 
-Stand: Teilschritte 1 und 2 sind fertig, die übrigen sind offen.
+Stand: Teilschritte 1 bis 3 sind fertig, die offene Registrierung fehlt noch.
 
 ## Entschieden (2026-12-28)
 
@@ -58,9 +58,20 @@ Stand: Teilschritte 1 und 2 sind fertig, die übrigen sind offen.
 - Wer das Projekt verliert, bekommt einen Hinweis. Noch nicht gespeicherte Änderungen landen in einer eigenen Kopie.
 - Wird das Bearbeitungsrecht entzogen, endet auch die Sperre.
 
+## Versionen und Kundenlink im Einzelnen
+
+- Der Server berechnet Stromkreise und Materialliste bei der Freigabe und speichert das Ergebnis mit. Eine spätere Regeldatei ändert freigegebene Versionen nicht.
+- Der Kunde bekommt nur die in `src/rechnen/freigabe.ts` aufgezählten Felder: Grundriss, Lage der Geräte und Leitungen, Querschnitt und Sicherung je Stromkreis, Material ohne Preise, Projektname, Kunde und Adresse.
+- Nicht enthalten sind Preise, Notiz, Prüfhinweise, Namen der Bearbeiter, Gerätebezeichnungen und -leistungen, Verteilerbelegung und importierte Vorlage.
+- Der Hinweis auf Platzhalterwerte bleibt auch für Kunden sichtbar.
+- Der Schlüssel steht im Link hinter dem `#` und damit nicht in Serverprotokollen. In der Datenbank liegt er lesbar, damit er erneut angezeigt werden kann.
+- Widerrufen löscht den Schlüssel; ein neuer Link hat einen anderen. Mit dem Projekt werden auch Versionen und Link gelöscht.
+- Wiederherstellen ersetzt nur den Arbeitsstand und lässt sich rückgängig machen.
+- Versionen gibt es nur mit Server, nicht im Browser-Modus.
+
 ## Teilschritte
 
 1. **Server und Anmeldung (fertig):** Node.js und PostgreSQL im Docker Compose, Firmen, Rollen, Einladungen, Projekte zentral speichern, Browser-Projekte übernehmen.
 2. **Teilen (fertig):** Sichtbarkeit je Projekt, Lese- und Bearbeitungsrecht, Bearbeitungssperre.
-3. **Versionen und Kundenlink:** Freigabe, Verlauf, Wiederherstellen, Kundenansicht.
+3. **Versionen und Kundenlink (fertig):** Freigabe, Verlauf, Wiederherstellen, Kundenansicht.
 4. **Offene Registrierung:** Mailversand, Bestätigung, Schutz vor Missbrauch.

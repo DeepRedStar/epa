@@ -72,12 +72,13 @@ const kontoSeite = () => seite('Ihr Konto', `${z.konto!.name}, ${ROLLEN[z.konto!
 const rollenWahl = (attr: string, wert: Rolle) => `<select ${attr}>${(Object.keys(ROLLEN) as Rolle[]).map((r) => `<option value="${r}"${r === wert ? ' selected' : ''}>${ROLLEN[r]}</option>`).join('')}</select>`;
 
 async function firmaSeite(neuerLink = '') {
-  const f = await ruf<{ nutzer: Person[]; einladungen: Offen[] }>('GET', 'firma');
+  const f = await ruf<{ kontakt: { telefon: string; email: string }; nutzer: Person[]; einladungen: Offen[] }>('GET', 'firma');
   seite(z.konto!.firma!, 'Nutzer und Einladungen verwalten',
     (neuerLink ? `<div class="platz"><p><b>Diesen Link weitergeben.</b> Er gilt einmal und 7 Tage lang. Er wird nur jetzt angezeigt.</p><label>Link<input id="link" readonly value="${esc(neuerLink)}"></label><button data-k="kopieren">Link kopieren</button></div>` : '')
     + `<h2>Nutzer</h2>${f.nutzer.map((n) => `<div class="person${n.aktiv ? '' : ' aus'}"><span><b>${esc(n.name)}</b><small>${esc(n.email)}${n.aktiv ? '' : ', gesperrt'}</small></span>${rollenWahl(`data-rolle="${n.id}" aria-label="Rolle von ${esc(n.name)}"`, n.rolle)}${n.aktiv ? `<button data-k="pwlink" data-id="${n.id}">Passwort-Link</button>` : ''}<button data-k="${n.aktiv ? 'sperren' : 'entsperren'}" data-id="${n.id}">${n.aktiv ? 'Sperren' : 'Entsperren'}</button></div>`).join('')}`
-    + `<h2>Einladen</h2><p class="note">Admins verwalten Nutzer und sehen alle Projekte der Firma. Meister sollen künftig Versionen für Kunden freigeben. Mitarbeiter planen.</p><form data-form="einladen"><label>Rolle ${rollenWahl('name="rolle"', 'mitarbeiter')}</label><p class="warn" role="alert"></p><button class="go">Einladungslink erstellen</button></form>`
+    + `<h2>Einladen</h2><p class="note">Admins verwalten Nutzer und sehen alle Projekte der Firma. Meister geben Versionen für Kunden frei. Mitarbeiter planen.</p><form data-form="einladen"><label>Rolle ${rollenWahl('name="rolle"', 'mitarbeiter')}</label><p class="warn" role="alert"></p><button class="go">Einladungslink erstellen</button></form>`
     + (z.konto!.betreiber ? '<p><button data-k="firmeneinladung">Neue Firma auf diesen Server einladen</button></p>' : '')
+    + `<h2>Kontakt für Kunden</h2><p class="note">Steht auf der Seite, die Kunden über den Kundenlink sehen. Beide Angaben sind freiwillig.</p><form data-form="kontakt"><label>Telefon<input name="telefon" type="tel" maxlength="40" value="${esc(f.kontakt.telefon)}"></label><label>E-Mail-Adresse<input name="email" type="email" maxlength="200" value="${esc(f.kontakt.email)}"></label><p class="warn" role="alert"></p><button class="go">Kontakt speichern</button></form>`
     + (f.einladungen.length ? `<h2>Offene Einladungen</h2>${f.einladungen.map((e) => `<div class="person"><span><b>${e.art === 'firma' ? 'Neue Firma' : ROLLEN[e.rolle!]}</b><small>gültig bis ${new Date(e.laeuft_ab).toLocaleDateString('de-DE')}</small></span><button data-k="widerrufen" data-id="${e.id}">Widerrufen</button></div>`).join('')}` : ''),
     zurueck);
 }
@@ -91,6 +92,7 @@ const FORMULARE: Record<string, (d: Record<string, string>) => Promise<unknown>>
   anmelden: async (d) => { await ruf('POST', 'anmelden', d); await nachAnmeldung(); },
   annehmen: async (d) => { await ruf('POST', 'einladung/annehmen', { ...d, token: einladung }); await nachAnmeldung(); },
   passwort: async (d) => { await ruf('POST', 'ich/passwort', d); startseite(); toast('Passwort geändert. Andere Geräte wurden abgemeldet.'); },
+  kontakt: async (d) => { await ruf('PUT', 'firma', d); toast('Kontakt gespeichert.'); },
   einladen: async (d) => firmaSeite(link((await ruf<{ token: string }>('POST', 'einladungen', d)).token)),
 };
 const AKTIONEN: Record<string, (id: string) => unknown> = {

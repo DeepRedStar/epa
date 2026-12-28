@@ -368,7 +368,7 @@ const AKTIONEN: Record<string, () => void> = {
     toast(`${waende.length} Wände und ${S.opens.length} ${S.opens.length === 1 ? 'Öffnung' : 'Öffnungen'} übernommen. Bitte kurz prüfen.`, 6000);
   },
   automatik,
-  drucken,
+  drucken: () => drucken(),
   auto: () => aendern(() => offeneAnschliessen(z.S)),
 };
 

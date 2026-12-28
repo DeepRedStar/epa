@@ -86,14 +86,24 @@ select{font:inherit;color:inherit;height:44px;border:1px solid var(--line);borde
 .konto{padding-top:24px;padding-bottom:40px}.konto form{max-width:420px}.konto code{background:var(--panel);padding:4px 8px;border-radius:4px;overflow-wrap:anywhere}.konto .platz{padding:12px 16px}
 .konto .person{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.konto .person span{flex:1 1 220px}.konto .person small{display:block;color:var(--mute);overflow-wrap:anywhere}.konto .person select{width:auto}.konto .aus b{color:var(--mute)}
 @media(max-width:620px){#stand:not(.warn){display:none}#stand.warn{flex:1 0 100%;order:9}header{flex-wrap:wrap}header h1{flex:1 1 calc(100% - 120px);max-width:none}header .seg{margin-left:auto}
+.zoom{gap:4px}.zoom button{padding:0 9px;white-space:nowrap;min-width:40px}
 .nurlesen #tools,.nurlesen #undo,.nurlesen #redo{display:none}.nurlesen #zugang{flex-wrap:nowrap;font-size:14px;padding:5px 16px;line-height:1.25}.nurlesen #zugang .go{flex:none;padding:0 10px}}
 
 /* Teilen und Sperre */
 #zugang{grid-area:z;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--line);font-weight:500}
 .nurlesen #plan [data-add]{display:none}
-#teilenDialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:min(560px,94vw);max-height:90vh;overflow:auto;padding:20px}#teilenDialog::backdrop{background:#0008}
-#teilenDialog h2{margin:0 0 10px;font-size:22px}#teilenDialog h3{margin:20px 0 4px;font-size:16px}#teilenDialog .knoepfe{display:flex;gap:10px;justify-content:flex-end}
-#teilenDialog .person{display:flex;gap:10px;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}#teilenDialog .person span{flex:1}#teilenDialog .person small{display:block;color:var(--mute);overflow-wrap:anywhere}#teilenDialog .person select{width:auto}#teilenDialog em{font-style:normal;color:var(--mute);font-size:14px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:min(560px,94vw);max-height:90vh;overflow:auto;padding:20px}dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 10px;font-size:22px}dialog h3{margin:20px 0 4px;font-size:16px}dialog .knoepfe{display:flex;gap:10px;justify-content:flex-end}
+dialog .person{display:flex;gap:10px;align-items:center;min-height:62px;border-bottom:1px solid var(--line)}dialog .person span{flex:1}dialog .person small{display:block;color:var(--mute);overflow-wrap:anywhere}dialog .person select{width:auto}dialog em{font-style:normal;color:var(--mute);font-size:14px}
+
+/* Versionen und Kundenansicht */
+#versionenDialog{width:min(680px,94vw)}#versionenDialog .person{flex-wrap:wrap;padding:8px 0}#versionenDialog .person span{flex:1 1 240px}
+dialog label{display:block;margin:0 0 10px;font-size:14px;color:var(--mute)}dialog label input{color:var(--ink);font-size:16px;margin-top:2px}dialog .knoepfe{flex-wrap:wrap;margin-top:14px}dialog .knoepfe.links{justify-content:flex-start;margin-top:0}
+dialog .platz ul,dialog details ul{margin:6px 0;padding-left:20px}dialog details{font-size:14px}dialog summary{cursor:pointer;color:var(--acc)}
+.knopf{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;font-weight:500;color:inherit;text-decoration:none}
+.kunde #back,.kunde header button,.kunde #tools,.kunde header .seg{display:none}.kunde header h1{max-width:none}.kunde header h1 input{opacity:1;color:var(--ink);border-color:transparent}
+.kunde #app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 330px;grid-template-areas:"h h" "s s" "v p"}.kunde #panel a{color:inherit}
+@media(max-width:1020px){.kunde #app{grid-template:auto auto minmax(0,1fr) 34%/minmax(0,1fr);grid-template-areas:"h" "s" "v" "p"}}
 
 /* Verteiler */
 #views>#vt{overflow:auto;padding:16px;background:var(--bg)}

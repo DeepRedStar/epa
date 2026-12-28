@@ -3,6 +3,8 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { DatenFehler, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
+import { freigabeErstellen } from '../src/rechnen/freigabe';
+import type { Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
 import { Bremse, gleich, neuerSchluessel, passwortHash, passwortStimmt, pruefsumme } from './geheimnis';
 
@@ -24,6 +26,8 @@ export interface ApiOptionen {
   /** Schützt die Ersteinrichtung vor Fremden; steht im Protokoll des Servers */
   einrichtungscode: string;
   adresse: (c: Context) => string;
+  /** Liest die Regeldatei; sie darf im Betrieb ausgetauscht werden */
+  regeln: () => Regeln;
 }
 
 export function apiErstellen(db: Datenbank, o: ApiOptionen) {
@@ -162,6 +166,14 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json({ ok: true });
   });
 
+  /** Kundenansicht: immer die zuletzt freigegebene Version, nur der dafür gespeicherte Stand */
+  app.post('/kunde', async (c) => {
+    const token = String((await koerper(c)).token ?? '').slice(0, 100);
+    return c.json((await db.q(`SELECT v.nr, v.erstellt, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM kundenlink l
+      JOIN projekt p ON p.id = l.projekt_id JOIN firma f ON f.id = p.firma_id JOIN version v ON v.projekt_id = p.id
+      WHERE l.token = $1 ORDER BY v.nr DESC LIMIT 1`, [token]))[0] ?? nein(404, 'Dieser Link ist nicht mehr gültig. Bitte fragen Sie Ihren Elektrobetrieb.'));
+  });
+
   /* Ab hier nur mit Anmeldung */
 
   app.use(async (c, weiter) => {
@@ -189,9 +201,16 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.get('/firma', async (c) => {
     const ich = nurAdmin(c);
     return c.json({
+      kontakt: (await db.q('SELECT telefon, email FROM firma WHERE id = $1', [ich.firma_id]))[0],
       nutzer: await db.q('SELECT id, name, email, rolle, aktiv FROM nutzer WHERE firma_id = $1 ORDER BY aktiv DESC, lower(name)', [ich.firma_id]),
       einladungen: await db.q(`SELECT id, art, rolle, laeuft_ab FROM einladung WHERE laeuft_ab > now() AND ((art = 'mitarbeit' AND firma_id = $1) OR (art = 'firma' AND erstellt_von = $2)) ORDER BY laeuft_ab`, [ich.firma_id, ich.id]),
     });
+  });
+  /** Kontakt für die Kundenansicht, beides freiwillig */
+  app.put('/firma', async (c) => {
+    const ich = nurAdmin(c), b = await koerper(c), leerOder = (v: unknown, f: () => string) => (typeof v === 'string' && !v.trim() ? '' : f());
+    await db.q('UPDATE firma SET telefon = $2, email = $3 WHERE id = $1', [ich.firma_id, leerOder(b.telefon, () => text(b.telefon, 'Telefon', 40)), leerOder(b.email, () => email(b.email))]);
+    return c.json({ ok: true });
   });
   const einladen = async (von: Zeile, e: { art: string; rolle?: string; nutzer?: string }) => {
     const token = neuerSchluessel();
@@ -311,6 +330,57 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       }
       return { meine, frei: !meine && (!s || s.frei), von: meine || !s || s.frei ? null : s.name, eigen: !meine && eigen, sofort, ...p };
     }));
+  });
+
+  /* Versionen und Kundenlink. Freigeben dürfen Meister und Admins, die das Projekt bearbeiten dürfen. */
+
+  const darfFreigeben = async (a: Abfrage, c: K, id: string) => {
+    const r = await festhalten(a, c, id);
+    if (!r.p.bearbeiten || c.var.ich.rolle === 'mitarbeiter') nein(403, 'Für Kunden freigeben dürfen nur Meister und Admins.');
+    return r.p;
+  };
+  app.get('/projekte/:id/versionen', async (c) => {
+    const id = kennung(c), p = (await db.q(`SELECT ${BEARBEITEN} AS bearbeiten, (SELECT token FROM kundenlink l WHERE l.projekt_id = p.id) AS token FROM projekt p WHERE ${SEHEN} AND p.id = $4`, [...wer(c), id]))[0] ?? nein(404, FEHLT);
+    const freigeben = p.bearbeiten && c.var.ich.rolle !== 'mitarbeiter';
+    return c.json({
+      freigeben, link: !!p.token, token: freigeben ? p.token : null,
+      versionen: await db.q('SELECT nr, erstellt, ersteller, notiz, hinweise FROM version WHERE projekt_id = $1 ORDER BY nr DESC', [id]),
+    });
+  });
+  app.get('/projekte/:id/versionen/:nr', async (c) => {
+    const nr = +c.req.param('nr');
+    const v = Number.isInteger(nr) && nr < 1e9 && (await db.q(`SELECT v.nr, v.erstellt, v.daten, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM version v
+      JOIN projekt p ON p.id = v.projekt_id JOIN firma f ON f.id = p.firma_id WHERE ${SEHEN} AND p.id = $4 AND v.nr = $5`, [...wer(c), kennung(c), nr]))[0];
+    return c.json(v || nein(404, 'Diese Version gibt es nicht.'));
+  });
+  /** Mit offenen Prüfhinweisen erst nach Bestätigung genau dieser Hinweise */
+  app.post('/projekte/:id/versionen', async (c) => {
+    const b = await koerper(c), id = kennung(c), notiz = typeof b.notiz === 'string' ? b.notiz.trim().slice(0, 300) : '';
+    return c.json(await db.tx(async (a) => {
+      const p = await darfFreigeben(a, c, id);
+      if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal freigeben.');
+      const { daten, schritt: s } = (await a.q('SELECT daten, schritt FROM projekt WHERE id = $1', [id]))[0];
+      if (!daten.walls.length) nein(400, 'Das Projekt ist noch leer.');
+      const { kunde, hinweise } = freigabeErstellen(daten, o.regeln());
+      if (hinweise.length && JSON.stringify(b.bestaetigt) !== JSON.stringify(hinweise)) return { hinweise };
+      return (await a.q(`INSERT INTO version (projekt_id, nr, ersteller, notiz, hinweise, schritt, daten, kunde)
+        SELECT $1, coalesce(max(nr), 0) + 1, $2, $3, $4, $5, $6, $7 FROM version WHERE projekt_id = $1 RETURNING nr`,
+        [id, c.var.ich.name, notiz, JSON.stringify(hinweise), s, JSON.stringify(daten), JSON.stringify(kunde)]))[0];
+    }));
+  });
+  app.post('/projekte/:id/link', async (c) => {
+    const id = kennung(c);
+    return c.json(await db.tx(async (a) => {
+      await darfFreigeben(a, c, id);
+      if (!(await a.q('SELECT 1 FROM version WHERE projekt_id = $1 LIMIT 1', [id])).length) nein(409, 'Geben Sie zuerst eine Version frei.');
+      await a.q('INSERT INTO kundenlink (projekt_id, token) VALUES ($1, $2) ON CONFLICT DO NOTHING', [id, neuerSchluessel()]);
+      return (await a.q('SELECT token FROM kundenlink WHERE projekt_id = $1', [id]))[0];
+    }));
+  });
+  app.delete('/projekte/:id/link', async (c) => {
+    const id = kennung(c);
+    await db.tx(async (a) => { await darfFreigeben(a, c, id); await a.q('DELETE FROM kundenlink WHERE projekt_id = $1', [id]); });
+    return c.json({ ok: true });
   });
 
   app.get('/projekte/:id/freigaben', async (c) => {

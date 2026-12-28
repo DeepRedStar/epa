@@ -79,6 +79,26 @@ const SCHRITTE = [
      aktiv timestamptz NOT NULL,
      gesehen timestamptz NOT NULL
    );`,
+  // 3: Freigegebene Versionen und Kundenlink. Versionen werden nur angelegt, nie geändert.
+  `ALTER TABLE firma ADD COLUMN telefon text NOT NULL DEFAULT '';
+   ALTER TABLE firma ADD COLUMN email text NOT NULL DEFAULT '';
+   CREATE TABLE version (
+     projekt_id uuid NOT NULL REFERENCES projekt(id) ON DELETE CASCADE,
+     nr integer NOT NULL,
+     erstellt timestamptz NOT NULL DEFAULT now(),
+     ersteller text NOT NULL,
+     notiz text NOT NULL,
+     hinweise jsonb NOT NULL,
+     schritt text NOT NULL,
+     daten jsonb NOT NULL,
+     kunde jsonb NOT NULL,
+     PRIMARY KEY (projekt_id, nr)
+   );
+   CREATE TABLE kundenlink (
+     projekt_id uuid PRIMARY KEY REFERENCES projekt(id) ON DELETE CASCADE,
+     token text NOT NULL UNIQUE,
+     erstellt timestamptz NOT NULL DEFAULT now()
+   );`,
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {

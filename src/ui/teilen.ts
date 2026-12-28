@@ -17,6 +17,7 @@ function anwenden(s: Sperre | null) {
   z.nurLesen = !!s && !s.meine;
   $('app').classList.toggle('nurlesen', z.nurLesen);
   $('teilen').hidden = !s?.verwalten;
+  $('versionen').hidden = !s;
   const leiste = $('zugang');
   leiste.hidden = !z.nurLesen;
   if (!s || s.meine) { leiste.textContent = ''; return; }

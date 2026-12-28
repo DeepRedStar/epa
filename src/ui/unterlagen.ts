@@ -14,7 +14,7 @@ const flaeche = $('ul');
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
 export const auswahlDruck = { plan: true, verteiler: true, material: true, preise: false };
 
-interface Blatt { titel: string; quer?: boolean; inhalt: string }
+export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
 const MASSSTAEBE = [20, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
 /** Zeichenfläche in mm nach Abzug von Rand, Kopf, Legende und Fuß */
@@ -22,7 +22,7 @@ const FLAECHE = { hoch: [186, 200], quer: [273, 118] };
 /** Benannte Seitenformate kann nicht jeder Browser drucken, dann bleibt alles hochkant. */
 const QUER_MOEGLICH = CSS.supports('page', 'quer');
 
-function installationsplan(): Blatt {
+export function installationsplan(stromkreise: { nr: number; A: number; In: number }[]): Blatt {
   const { S } = z, ecken = S.walls.flatMap((w) => [w.a, w.b].map((p) => ({ p, d: dicke(w) / 2 })));
   const x0 = Math.min(...ecken.map((e) => e.p[0] - e.d)), x1 = Math.max(...ecken.map((e) => e.p[0] + e.d));
   const y0 = Math.min(...ecken.map((e) => e.p[1] - e.d)), y1 = Math.max(...ecken.map((e) => e.p[1] + e.d));
@@ -54,7 +54,7 @@ function installationsplan(): Blatt {
 
   const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
   const legende = arten.map((t) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${SYMBOLE[t]}</svg>${GERAETE[t].name}${GERAETE[t].hoehe ? `, ${meter(GERAETE[t].hoehe)}` : ''}</span>`).join('');
-  const kreise = z.pruefung!.kreise.map((k) => `<span><i style="background:${farbe(k.kreis.nr, '')}"></i>${k.kreis.nr + 1}: ${kurz(k.A)} mm², ${kurz(k.In)} A</span>`).join('');
+  const kreise = stromkreise.map((k) => `<span><i style="background:${farbe(k.nr, '')}"></i>${k.nr + 1}: ${kurz(k.A)} mm², ${kurz(k.In)} A</span>`).join('');
   return {
     titel: 'Installationsplan', quer,
     inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. Raumhöhe ${meter(S.H)}. Zahl am Gerät: Stromkreis, dazu die Einbauhöhe, wenn sie von der Legende abweicht.</p>${zeichnung}<div class="legende">${legende}</div><div class="legende">${kreise}</div>`,
@@ -91,8 +91,8 @@ function verteilerplan(): Blatt {
   };
 }
 
-function materialblatt(m: Materialliste): Blatt {
-  const preise = auswahlDruck.preise, spalten = preise ? 5 : 3, zeilen: string[] = [];
+export function materialblatt(m: Materialliste, preise: boolean): Blatt {
+  const spalten = preise ? 5 : 3, zeilen: string[] = [];
   let gruppe = '';
   for (const p of m.positionen) {
     if (p.gruppe !== gruppe) zeilen.push(`<tr class="zwischen"><th colspan="${spalten}" scope="rowgroup">${(gruppe = p.gruppe)}</th></tr>`);
@@ -105,22 +105,29 @@ function materialblatt(m: Materialliste): Blatt {
   };
 }
 
+export const warntext = (platzhalter: boolean) => platzhalter
+  ? 'Mit erfundenen Platzhalterwerten berechnet. Nicht zur Ausführung geeignet.' : 'Vor der Ausführung durch eine Elektrofachkraft zu prüfen.';
+
+/** `links` und `rechts` stehen in der Fußzeile und sind bereits HTML */
+export const blaetterHtml = (blaetter: Blatt[], warnung: string, links: string, rechts?: string) => blaetter.map((b, i) =>
+  `<article class="blatt${b.quer ? ' quer' : ''}"><header><div><h2>${b.titel}</h2><b>${esc(z.S.name)}</b></div><div>${esc(z.S.kunde ?? '')}<br>${esc(z.S.adresse ?? '')}</div></header><p class="achtung">${warnung}</p>${b.inhalt}<footer><span>${links}</span><span>${rechts ?? `Unterlage ${i + 1} von ${blaetter.length}`}</span></footer></article>`).join('');
+
 export function unterlagenZeichnen() {
   if (z.step !== 'unterlagen') return;
-  const { S, material, pruefung, verteiler, regeln } = z;
+  const { material, pruefung, verteiler, regeln } = z;
   if (!material || !pruefung || !verteiler || !regeln) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
   const blaetter = [
-    ...(auswahlDruck.plan ? [installationsplan()] : []),
+    ...(auswahlDruck.plan ? [installationsplan(pruefung.kreise.map((k) => ({ nr: k.kreis.nr, A: k.A, In: k.In })))] : []),
     ...(auswahlDruck.verteiler ? [verteilerplan()] : []),
-    ...(auswahlDruck.material ? [materialblatt(material)] : []),
+    ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
   ];
   const offen = [...pruefung.kreise, verteiler].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
   const warnung = [
-    regeln.platzhalter ? 'Mit erfundenen Platzhalterwerten berechnet. Nicht zur Ausführung geeignet.' : 'Vor der Ausführung durch eine Elektrofachkraft zu prüfen.',
+    warntext(regeln.platzhalter),
     offen ? 'Die Planung enthält offene Prüfhinweise.' : '',
   ].filter(Boolean).join(' ');
   const datum = new Date().toLocaleDateString('de-DE');
-  flaeche.innerHTML = blaetter.map((b, i) => `<article class="blatt${b.quer ? ' quer' : ''}"><header><div><h2>${b.titel}</h2><b>${esc(S.name)}</b></div><div>${esc(S.kunde ?? '')}<br>${esc(S.adresse ?? '')}</div></header><p class="achtung">${warnung}</p>${b.inhalt}<footer><span>Erstellt von ${esc(z.konto?.name ?? '')} am ${datum}</span><span>Unterlage ${i + 1} von ${blaetter.length}</span></footer></article>`).join('')
+  flaeche.innerHTML = blaetterHtml(blaetter, warnung, `Erstellt von ${esc(z.konto?.name ?? '')} am ${datum}`)
     || '<p>Wählen Sie rechts mindestens eine Unterlage aus.</p>';
   vorschauAnpassen();
 }
@@ -131,10 +138,10 @@ export function vorschauAnpassen() {
   flaeche.style.setProperty('--zoom', String(Math.min(1, Math.max(0.2, (flaeche.clientWidth - 32) / breite))));
 }
 
-export function drucken() {
+export function drucken(titelZusatz = 'Unterlagen') {
   const titel = document.title;
   // Der Seitentitel wird zum vorgeschlagenen Dateinamen
-  document.title = `${z.S.name} – Unterlagen`;
+  document.title = `${z.S.name} – ${titelZusatz}`;
   addEventListener('afterprint', () => { document.title = titel; }, { once: true });
   print();
 }
