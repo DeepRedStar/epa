@@ -2,6 +2,35 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.2.0 – 2026-12-28
+
+Rechenkern (Etappe 2) und Umstellung auf TypeScript.
+
+### Neu
+
+- Rechenkern: Betriebsstrom, Sicherung, Querschnitt und Spannungsfall je Stromkreis, mit automatischer Wahl
+- Prüfzeichen direkt an jeder Leitung im Plan: in Ordnung, prüfen oder nicht zulässig, jeweils mit Begründung
+- Vorgaben je Stromkreis: Querschnitt, Sicherung, Verlegeart, Temperatur, Häufung, Gleichzeitigkeit
+- Häufung wird aus gemeinsamen Leitungswegen im Plan ermittelt
+- Leistung, Phasen und cos φ je Gerät, Schnellauswahl für übliche Großgeräte
+- Austauschbare Regeldatei mit gekennzeichneten Platzhalterwerten
+- Automatische Tests für Rechenkern, Leitungswege, Stromkreise und DXF
+
+### Geändert
+
+- Die einzelne HTML-Datei ist jetzt ein TypeScript-Projekt mit Vite; Bedienung und Längen bleiben gleich
+- Three.js, PDF-Leser und Schrift kommen aus dem Projekt statt von fremden Servern
+
+### Behoben
+
+- Beim Ändern von Werten springt die Tabulatortaste jetzt ins nächste Feld, und ein direkt folgender Klick auf eine Schaltfläche geht nicht verloren
+- Leitungen ohne gefundenen Weg erscheinen gestrichelt im Plan statt gar nicht
+
+### Bekannte Grenzen
+
+- Abschaltbedingung und FI-Schutz werden noch nicht geprüft
+- Enden zwei Leitungen fast an derselben Stelle, können sich ihre Prüfzeichen im Plan überdecken
+
 ## 0.1.0 – 2026-12-28
 
 Ausgangsstand: Browser-Prototyp als einzelne HTML-Datei (Etappe 1 des Konzepts).

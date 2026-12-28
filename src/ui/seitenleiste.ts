@@ -1,0 +1,341 @@
+/** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import type { Geraet, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
+import { abstand, dicke, laenge, richtung, WANDDICKE } from '../modell/geometrie';
+import { finden, geraet, geraetName, GERAETE, loeschen, naechsteWand, neueId, offeneAnschliessen, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
+import type { GeraetTyp } from '../modell/typen';
+import { waendeErkennen } from '../import/waende';
+import type { Linie } from '../import/dxf';
+import { STANDARD, type KreisPruefung } from '../rechnen/pruefung';
+import { VERLEGEARTEN } from '../rechnen/regeln';
+import { schlimmste, type Meldung, type Stufe } from '../rechnen/stromkreis';
+import { $, esc, farbe, kurz, meter, toast, zahl } from './hilfen';
+import { ansichtAusrichten } from './ansicht3d';
+import { einpassen, vorlageZeichnen } from './plan';
+import { startseite } from './startseite';
+import { FERTIG, offeneGeraete, SCHRITTE, schritte, schrittWaehlen, werkzeugWaehlen } from './werkzeuge';
+import { aendern, vorlagen, z, zeichnen, type Schritt } from './zustand';
+
+/* Bausteine */
+
+const feld = (k: string, titel: string, wert: number | undefined, min = 0, max = 20, schritt = 0.01, leer = '') =>
+  `<label>${titel}<input id="f-${k}" data-f="${k}" type="number" inputmode="decimal" min="${min}" max="${max}" step="${schritt}" value="${wert == null ? '' : +wert.toFixed(3)}" placeholder="${esc(leer)}"></label>`;
+const auswahl = (k: string, titel: string, werte: [string | number, string][], wert: string | number | undefined) =>
+  `<label>${titel}<select id="f-${k}" data-f="${k}">${werte.map(([w, t]) => `<option value="${esc(w)}"${String(w) === String(wert ?? '') ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+const textfeld = (v: string) => `<label>Bezeichnung<input id="f-name" data-f="name" maxlength="40" list="names" value="${esc(v)}"></label>`;
+const zwei = (...x: string[]) => `<div class="two">${x.join('')}</div>`;
+const notiz = (t: string) => `<p class="note">${t}</p>`;
+
+const STUFEN: Record<Stufe, string> = { ok: 'In Ordnung', pruefen: 'Prüfen', unzulaessig: 'Nicht zulässig' };
+const meldungen = (ms: Meldung[]) => ms.map((m) => `<div class="stufe ${m.stufe}"><span>${esc(m.text.replace(/(\d) (?=[%A°])/g, '$1\u00a0'))}</span></div>`).join('');
+
+const platzhalter = () => z.regelFehler
+  ? `<p class="platz"><b>Keine Berechnung:</b> ${esc(z.regelFehler)}</p>`
+  : z.regeln?.platzhalter ? '<p class="platz"><b>Platzhalterwerte.</b> Die Grenzwerte sind erfunden, die Ergebnisse gelten nicht für echte Anlagen.</p>' : '';
+
+/* Auswahl */
+
+/** Übliche Großgeräte als Schnellauswahl; die Leistung steht auf dem Typenschild. */
+const VORLAGEN_GROSS: { name: string; p: number; ph: 1 | 3 }[] = [
+  { name: 'Herd', p: 11000, ph: 3 }, { name: 'Wallbox', p: 11000, ph: 3 }, { name: 'Durchlauferhitzer', p: 21000, ph: 3 },
+  { name: 'Backofen', p: 3600, ph: 1 }, { name: 'Waschmaschine', p: 2200, ph: 1 }, { name: 'Trockner', p: 2500, ph: 1 }, { name: 'Geschirrspüler', p: 2200, ph: 1 },
+];
+
+function geraetFelder(d: Geraet) {
+  let h = '';
+  if (d.t === 'big') h += auswahl('vorlage', 'Schnellauswahl', [['', 'Gerät wählen …'], ...VORLAGEN_GROSS.map((v, i): [number, string] => [i, `${v.name}, ${kurz(v.p / 1000)} kW`])], '');
+  h += textfeld(geraetName(d));
+  if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, z.S.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s));
+  if (d.t === 'socket' || d.t === 'lamp' || d.t === 'big') {
+    const annahme = z.regeln?.annahmeLeistung[d.t];
+    h += '<h3>Anschluss</h3>' + zwei(
+      feld('p', 'Leistung in W', d.p, 1, 100000, 1, annahme ? `Annahme ${annahme}` : ''),
+      auswahl('ph', 'Phasen', [[1, 'Einphasig'], [3, 'Dreiphasig']], d.ph ?? 1),
+    ) + feld('cos', 'Leistungsfaktor cos φ', d.cos ?? 1, 0.1, 1);
+  }
+  if (d.t !== 'board') {
+    const nr = z.kreise.vonGeraet.get(d.id);
+    h += notiz(nr != null ? `Angeschlossen an Stromkreis ${nr + 1}` : 'Noch nicht angeschlossen');
+  }
+  return h;
+}
+
+function kreisFelder(k: KreisPruefung) {
+  const { vorgaben: v, bedingungen: b } = k, r = z.regeln!;
+  return `<h3>Stromkreis ${k.kreis.nr + 1}: Vorgaben</h3>` + zwei(
+    auswahl('kA', 'Querschnitt', [['', `Auto (${kurz(k.A)} mm²)`], ...r.querschnitte.map((q): [number, string] => [q, kurz(q) + ' mm²'])], v.A),
+    auswahl('kIn', 'Sicherung', [['', `Auto (${kurz(k.In)} A)`], ...r.nennstroeme.map((n): [number, string] => [n, n + ' A'])], v.In),
+  ) + auswahl('kverlegeart', 'Verlegeart', VERLEGEARTEN.map((x): [string, string] => [x, `${x}: ${r.strombelastbarkeit[x].name}`]), b.verlegeart) + zwei(
+    feld('ktemp', 'Umgebung in °C', b.temp, 1, 90, 1),
+    feld('khaeufung', 'Gehäufte Kreise', v.haeufung, 1, 50, 1, `aus Plan: ${k.haeufungPlan}`),
+  ) + feld('kgleich', 'Gleichzeitigkeit (1 = alles zugleich an)', b.gleich, 0.05, 1);
+}
+
+function leitungFelder(c: Leitung) {
+  const weg = z.wege.get(c.id), t = z.pruefung?.leitungen.get(c.id), k = z.pruefung?.kreise[z.kreise.vonLeitung.get(c.id) ?? -1];
+  let h = notiz(`${esc(geraetName(geraet(z.S, c.a)!))} bis ${esc(geraetName(geraet(z.S, c.b)!))}`);
+  h += weg ? `<p class="big">${meter(weg.l)}</p>${notiz('Reine Weglänge ohne Zuschlag')}` : '<p class="warn">Kein Weg: Die Wände sind nicht verbunden.</p>';
+  h += platzhalter();
+  if (t && k) {
+    h += `<h3>${STUFEN[t.stufe]}</h3>${meldungen(t.meldungen)}<dl class="werte"><dt>Querschnitt</dt><dd>${kurz(k.A)} mm²</dd><dt>Sicherung</dt><dd>${kurz(k.In)} A</dd><dt>Strom in dieser Leitung</dt><dd>${zahl(t.strom, 1)} A</dd></dl>${kreisFelder(k)}`;
+  } else if (z.regeln) h += '<div class="stufe pruefen"><span>Noch nicht mit dem Verteiler verbunden, deshalb nicht berechnet.</span></div>';
+  return h;
+}
+
+function ausgewaehlt() {
+  const t = finden(z.S, z.sel);
+  if (!t) return '';
+  let titel = '', h = '', raum = false;
+  switch (t.k) {
+    case 'walls':
+      titel = 'Wand';
+      h = feld('len', 'Länge in m, Wandmitte zu Wandmitte', laenge(t.o), 0.3, 50) + notiz('Alles dahinter rückt mit.');
+      break;
+    case 'opens':
+      titel = t.o.t === 'door' ? 'Tür' : 'Fenster';
+      h = zwei(feld('l', 'Breite in m', t.o.l, 0.5, 5), feld('s', 'Mitte ab Wandanfang', t.o.s));
+      break;
+    case 'labels': {
+      const r = t.o.r;
+      raum = !!r;
+      titel = t.o.name;
+      h = textfeld(t.o.name);
+      if (r) h += zwei(feld('rw', 'Breite innen in m', r[2] - r[0] - WANDDICKE, 0.5, 50), feld('rh', 'Tiefe innen in m', r[3] - r[1] - WANDDICKE, 0.5, 50))
+        + (z.step === 'rooms' ? notiz('Nächsten Raum anbauen: im Plan auf ein Plus tippen.') : '');
+      break;
+    }
+    case 'devs': titel = geraetName(t.o); h = geraetFelder(t.o); break;
+    case 'cables': titel = 'Leitung'; h = leitungFelder(t.o); break;
+  }
+  return `<section><h2>${esc(titel)}</h2>${h}<button id="del">${raum ? 'Raum löschen' : 'Löschen'}</button></section>`;
+}
+
+/* Schritte */
+
+function stromkreise() {
+  const f = 1 + z.S.waste / 100, summe = (ids: number[]) => ids.reduce((a, id) => a + (z.wege.get(id)?.l ?? 0), 0) * f;
+  return `<p class="big">${meter(summe(z.S.cables.map((c) => c.id)), 1)}</p>${notiz(`Leitung gesamt inklusive ${kurz(z.S.waste)} % Zuschlag`)}` + z.kreise.liste.map((k) => {
+    const n = k.abschnitte.length, p = z.pruefung?.kreise[k.nr];
+    const technik = p ? `<small>${kurz(p.A)} mm², ${kurz(p.In)} A, Spannungsfall ${zahl(p.duMax, 1)} %</small><div class="stufe ${p.stufe}"><span>${STUFEN[p.stufe]}</span></div>` : '';
+    return `<button class="row" data-sel="${k.wurzel}"><i style="background:${farbe(k.nr, '')}"></i><span>Stromkreis ${k.nr + 1}, ${n} ${n === 1 ? 'Gerät' : 'Geräte'}${technik}</span><b>${meter(summe(k.abschnitte.map((a) => a.leitung)), 1)}</b></button>`;
+  }).join('');
+}
+function offeneListe() {
+  const o = offeneGeraete();
+  return o.length ? `<p class="warn">${o.length} ${o.length === 1 ? 'Gerät' : 'Geräte'} ohne Anschluss</p>` + o.map((d) => `<button class="row" data-sel="${d.id}">${esc(geraetName(d))}<b>zeigen</b></button>`).join('') : '';
+}
+const vorlageSchalter = () => (z.S.bg ? `<label class="chk"><input type="checkbox" id="f-bg"${z.S.bg.on ? ' checked' : ''}>Vorlage anzeigen</label>` : '');
+
+const INHALT: Record<Schritt, () => string> = {
+  import() {
+    const b = z.S.bg!, f = vorlagen[b.id];
+    if (!f) return '<p>Die Vorlage ist nicht mehr gespeichert. Bitte die Datei noch einmal wählen.</p><button data-act="datei" class="wide">Datei wählen</button>';
+    if (!('layers' in f)) {
+      return '<p>Damit die Längen stimmen, braucht der Plan einen Maßstab. Tippen Sie im Plan auf beide Enden einer Strecke, die Sie kennen, zum Beispiel einer Außenwand.</p>'
+        + (z.cal.length === 2
+          ? '<label>Echte Länge dieser Strecke in m<input id="f-cal" type="number" inputmode="decimal" min=".1" max="200" step=".01"></label><button class="go" data-act="massstab">Maßstab übernehmen</button>'
+          : `<p class="warn">${z.cal.length ? 'Jetzt das andere Ende antippen' : b.ok ? 'Maßstab ist gesetzt' : 'Erstes Ende antippen'}</p>`)
+        + notiz('Danach zeichnen Sie die Räume auf der Vorlage nach.');
+    }
+    const ebenen = Object.keys(f.layers).sort((x, y) => +b.off.includes(x) - +b.off.includes(y));
+    const einheiten: [number, string][] = [[0.001, 'Millimeter'], [0.01, 'Zentimeter'], [1, 'Meter'], [0.0254, 'Zoll']];
+    return `<p>Der Plan ist <b>${meter(b.w * b.s, 1)} breit und ${meter(b.h * b.s, 1)} tief</b>. Stimmt das nicht, ändern Sie die Einheit.</p>`
+      + `<label>Einheit der Zeichnung<select id="f-unit">${einheiten.map((u) => `<option value="${u[0]}"${u[0] === b.s ? ' selected' : ''}>${u[1]}</option>`).join('')}</select></label>`
+      + '<p><b>Auf welchen Ebenen liegen die Wände?</b></p>'
+      + ebenen.map((x, i) => `<label class="chk"><input type="checkbox" data-layer="${esc(x)}" id="ly${i}"${b.off.includes(x) ? '' : ' checked'}>${esc(x)}</label>`).join('')
+      + '<button class="go" data-act="waende">Wände übernehmen</button>' + notiz('Türen und Wände werden aus den Linien geschätzt. Bitte danach im Plan prüfen.');
+  },
+  rooms() {
+    const S = z.S, raeume = S.labels.some((l) => l.r);
+    return (S.walls.length
+      ? `<p>${raeume ? 'Raum antippen, um Name und Maße zu ändern. Mit dem Plus bauen Sie einen Nachbarraum an.' : 'Kontrollieren Sie die Wände. Mit „Raumname“ beschriften Sie die Räume.'}</p>`
+      : `<p>${S.bg ? 'Wählen Sie „Raum“ und ziehen Sie die Räume auf der Vorlage nach, oder beginnen Sie mit Maßen.' : 'Beginnen Sie mit einem Raum. Weitere bauen Sie danach mit einem Tipp an.'}</p><label>Bezeichnung<input id="n-name" list="names" maxlength="40" value="Wohnen"></label><div class="two"><label>Breite innen in m<input id="n-w" type="number" inputmode="decimal" min=".5" max="50" step=".01" value="4.5"></label><label>Tiefe innen in m<input id="n-h" type="number" inputmode="decimal" min=".5" max="50" step=".01" value="4"></label></div><button class="go" data-act="raum">Raum anlegen</button>`)
+      + vorlageSchalter() + `<div style="margin-top:12px">${feld('H', 'Raumhöhe in m', S.H, 2.4, 5)}</div>`
+      + (S.bg ? '' : '<button class="wide" data-act="datei">Plan als Vorlage importieren</button>');
+  },
+  openings: () => '<p>Tür oder Fenster wählen und auf die Wand tippen, im Plan oder in 3D. Zum Verschieben „Auswählen“ nehmen und ziehen.</p>'
+    + notiz(`${z.S.opens.filter((o) => o.t === 'door').length} Türen, ${z.S.opens.filter((o) => o.t === 'window').length} Fenster gesetzt`) + vorlageSchalter(),
+  devices: () => (verteiler(z.S)
+    ? '<p>Jetzt Steckdosen, Schalter, Leuchten und Großgeräte setzen. Tippen Sie im Raum neben die Wand, an die das Gerät soll.</p>'
+    : '<p class="warn">Zuerst den Verteiler setzen: neben die Wand tippen, an der er hängen soll.</p>')
+    + (Object.keys(GERAETE) as GeraetTyp[]).map((t) => [GERAETE[t].name, z.S.devs.filter((d) => d.t === t).length] as const)
+      .filter((x) => x[1]).map((x) => `<div class="row">${x[0]}<b>${x[1]}</b></div>`).join(''),
+  cables: () => '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
+    + (!verteiler(z.S) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
+      : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz('Jedes offene Gerät bekommt eine eigene Leitung.') : '')
+    + platzhalter() + stromkreise() + offeneListe(),
+  check() {
+    const kreise = z.pruefung?.kreise ?? [], stufe = schlimmste(kreise.map((k) => k.stufe)), n = kreise.filter((k) => k.stufe !== 'ok').length;
+    return platzhalter()
+      + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
+      + stromkreise() + (verteiler(z.S) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
+      + (offeneListe() || (z.S.cables.length ? '<p><b>Alle Geräte sind angeschlossen.</b></p>' : ''))
+      + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
+      + notiz('Geprüft werden Überlastschutz und Spannungsfall. Abschaltbedingung und FI-Schutz fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
+  },
+};
+
+const NAMEN = ['Wohnen', 'Küche', 'Bad', 'Schlafen', 'Flur', 'Kind', 'Büro', 'WC', 'Technik', 'Garage'];
+
+/* Neuzeichnen: nie zwischen Drücken und Loslassen einer Schaltfläche, sonst geht der Klick verloren */
+let gedrueckt = false, geplant = false, verzoegern = false;
+function planen() {
+  if (geplant) return;
+  geplant = true;
+  setTimeout(() => { geplant = false; seitenleiste(); });
+}
+
+export function seitenleiste() {
+  if (gedrueckt) return;
+  if (verzoegern) return planen();
+  const l = schritte(), i = l.indexOf(z.step), weiter = l[i + 1], panel = $('panel');
+  $('steps').innerHTML = l.map((k, j) => `<button data-step="${k}"${k === z.step ? ' aria-current="step"' : ''} class="${FERTIG[k]() ? 'ok' : ''}">${j + 1}. ${SCHRITTE[k].name}</button>`).join('');
+  $('steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const fokus = panel.contains(document.activeElement) ? document.activeElement!.id : '';
+  panel.innerHTML = ausgewaehlt() + `<section style="padding-bottom:16px"><h2>${SCHRITTE[z.step].name}</h2>${INHALT[z.step]()}</section>`
+    + `<datalist id="names">${NAMEN.map((x) => `<option value="${x}">`).join('')}</datalist>`
+    + `<div id="nav">${i > 0 ? `<button data-step="${l[i - 1]}">Zurück</button>` : ''}${weiter ? `<button class="go" data-step="${weiter}">Weiter: ${SCHRITTE[weiter].name}</button>` : '<button class="go" data-act="uebersicht">Fertig, zur Übersicht</button>'}</div>`;
+  if (fokus) $(fokus)?.focus({ preventScroll: true });
+}
+
+/* Eingaben */
+
+function kreisAendern(k: string, wert: string) {
+  const p = z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1], c = z.S.cables.find((x) => x.id === p?.kreis.wurzel);
+  if (!c) return;
+  const v: KreisVorgaben = { ...c.kreis }, n = wert === '' ? undefined : +wert;
+  if (k === 'verlegeart') v.verlegeart = wert as Verlegeart;
+  else if (k === 'A' || k === 'In' || k === 'temp' || k === 'gleich') v[k] = n;
+  else if (k === 'haeufung') v.haeufung = n && Math.round(n);
+  // Standardwerte nicht speichern, damit das Projekt klein und eindeutig bleibt
+  if (v.verlegeart === STANDARD.verlegeart) delete v.verlegeart;
+  if (v.temp === STANDARD.temp) delete v.temp;
+  if (v.gleich === STANDARD.gleich) delete v.gleich;
+  c.kreis = v;
+}
+
+/** Felder, die leer sein dürfen: dann gilt wieder die Automatik oder Annahme */
+const DARF_LEER = new Set(['p', 'khaeufung', 'ktemp', 'kgleich', 'cos']);
+
+function eingabe(el: HTMLInputElement | HTMLSelectElement) {
+  const S = z.S;
+  if (el.id === 'f-bg') { aendern(() => { S.bg!.on = (el as HTMLInputElement).checked; }); return; }
+  if (el.id === 'f-unit') { aendern(() => { S.bg!.s = +el.value; }); return einpassen(); }
+  if (el.dataset.layer != null) {
+    const x = el.dataset.layer;
+    aendern(() => { S.bg!.off = S.bg!.off.filter((q) => q !== x); if (!(el as HTMLInputElement).checked) S.bg!.off.push(x); });
+    return;
+  }
+  const k = el.dataset.f, t = finden(S, z.sel);
+  if (!k) return;
+  let text = el.value.trim(), v = 0;
+  if (el instanceof HTMLInputElement && el.type === 'number') {
+    v = parseFloat(text);
+    if (Number.isFinite(v)) text = String((v = Math.max(+el.min, Math.min(+el.max, v))));
+    else if (el.validity.badInput || !DARF_LEER.has(k)) return seitenleiste();
+    else text = '';
+  } else if (!text && k === 'name') return seitenleiste();
+
+  aendern(() => {
+    if (k === 'H') { S.H = v; for (const d of S.devs) if (d.t !== 'lamp' && d.h > v - 0.1) d.h = v - 0.1; return; }
+    if (k === 'waste') { S.waste = v; return; }
+    if (!t) return;
+    if (t.k === 'walls' && k === 'len') strecken(S, richtung(t.o), [...t.o.b], v - laenge(t.o));
+    else if (t.k === 'labels') {
+      const r = t.o.r;
+      if (k === 'name') t.o.name = text;
+      else if (r && k === 'rw') strecken(S, [1, 0], [r[2], r[3]], v + WANDDICKE - (r[2] - r[0]));
+      else if (r && k === 'rh') strecken(S, [0, 1], [r[2], r[3]], v + WANDDICKE - (r[3] - r[1]));
+    } else if (t.k === 'opens') { if (k === 'l' || k === 's') t.o[k] = v; }
+    else if (t.k === 'cables') kreisAendern(k.slice(1), text);
+    else if (t.k === 'devs') {
+      const d = t.o;
+      if (k === 'name') d.name = text;
+      else if (k === 'p') { if (text) d.p = v; else delete d.p; }
+      else if (k === 'cos') { if (text && v < 1) d.cos = v; else delete d.cos; }
+      else if (k === 'ph') d.ph = text === '3' ? 3 : 1;
+      else if (k === 'vorlage' && text) Object.assign(d, VORLAGEN_GROSS[+text]);
+      else if (d.t !== 'lamp' && (k === 'h' || k === 's')) d[k] = v;
+    }
+  });
+  if (k === 'rw' || k === 'rh' || k === 'len') { einpassen(); ansichtAusrichten(); }
+}
+
+const AKTIONEN: Record<string, () => void> = {
+  datei: () => $('file').click(),
+  uebersicht: () => startseite(),
+  raum() {
+    const mass = (id: string) => Math.max(0.5, Math.min(50, parseFloat($<HTMLInputElement>(id).value) || 4)) + WANDDICKE;
+    const name = $<HTMLInputElement>('n-name').value.trim(), w = mass('n-w'), h = mass('n-h');
+    aendern(() => { z.sel = raumAnlegen(z.S, [0, 0, w, h], name).id; });
+    werkzeugWaehlen('select');
+    einpassen();
+    ansichtAusrichten();
+  },
+  massstab() {
+    const v = parseFloat($<HTMLInputElement>('f-cal').value), d = abstand(z.cal[0], z.cal[1]);
+    if (!(v > 0)) return toast('Bitte die Länge in Metern eingeben.');
+    if (d < 0.01) return toast('Die beiden Punkte liegen zu nah beieinander.');
+    aendern(() => { z.S.bg!.s *= v / d; z.S.bg!.ok = true; });
+    schrittWaehlen('rooms');
+    if (!z.S.walls.length) werkzeugWaehlen('room');
+    einpassen();
+    toast('Maßstab gesetzt. Jetzt die Räume auf der Vorlage aufziehen.');
+  },
+  waende() {
+    const b = z.S.bg!, f = vorlagen[b.id];
+    if (!f || !('layers' in f)) return;
+    const linien = Object.entries(f.layers).filter((x) => !b.off.includes(x[0])).flatMap((x) => x[1]).map((l) => l.map((v) => v * b.s) as Linie);
+    const { waende, tueren } = waendeErkennen(linien), S = z.S;
+    if (!waende.length) return toast('Auf diesen Ebenen wurden keine Wände erkannt. Bitte andere Ebenen wählen oder die Einheit prüfen.', 6000);
+    aendern(() => {
+      for (const w of waende) wandAnlegen(S, w.a, w.b, w.t && +w.t.toFixed(3));
+      for (const d of tueren) {
+        const n = naechsteWand(S, d.p);
+        if (n && n.dist < Math.max(0.2, dicke(n.w)) && !S.opens.some((o) => o.w === n.w.id && Math.abs(o.s - n.s) < (o.l + d.l) / 2)) {
+          S.opens.push({ id: neueId(S), t: 'door', w: n.w.id, s: n.s, l: +d.l.toFixed(2) });
+        }
+      }
+    });
+    schrittWaehlen('rooms');
+    einpassen();
+    ansichtAusrichten();
+    toast(`${waende.length} Wände und ${S.opens.length} ${S.opens.length === 1 ? 'Öffnung' : 'Öffnungen'} übernommen. Bitte kurz prüfen.`, 6000);
+  },
+  auto: () => aendern(() => offeneAnschliessen(z.S)),
+};
+
+export function auswahlLoeschen() {
+  const id = z.sel;
+  if (id == null || !finden(z.S, id)) return;
+  aendern(() => { loeschen(z.S, id); z.sel = null; });
+}
+
+export function seitenleisteStarten() {
+  const panel = $('panel');
+  panel.addEventListener('pointerdown', (e) => { gedrueckt = !!(e.target as Element).closest('button'); }, true);
+  for (const art of ['pointerup', 'pointercancel']) addEventListener(art, () => { if (gedrueckt) { gedrueckt = false; planen(); } }, true);
+  panel.addEventListener('change', (e) => {
+    // Erst nach dem Fokuswechsel neu zeichnen, damit die Tabulatortaste weiterspringt
+    verzoegern = true;
+    try { eingabe(e.target as HTMLInputElement | HTMLSelectElement); } finally { verzoegern = false; }
+    vorlageZeichnen();
+  });
+  panel.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest('button');
+    if (!b) return;
+    if (b.id === 'del') auswahlLoeschen();
+    else if (b.dataset.act) AKTIONEN[b.dataset.act]();
+    else if (b.dataset.step) schrittWaehlen(b.dataset.step as Schritt);
+    else if (b.dataset.sel) { z.sel = +b.dataset.sel; zeichnen(); panel.scrollTop = 0; }
+  });
+  panel.addEventListener('keydown', (e) => {
+    const id = (e.target as Element).id;
+    if (e.key !== 'Enter') return;
+    if (id === 'f-cal') AKTIONEN.massstab();
+    else if (/^n-/.test(id)) AKTIONEN.raum();
+  });
+  $('steps').onclick = (e) => {
+    const k = (e.target as HTMLElement).dataset.step;
+    if (k) schrittWaehlen(k as Schritt);
+  };
+}

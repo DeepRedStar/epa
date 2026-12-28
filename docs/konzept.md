@@ -1,0 +1,51 @@
+# Konzept, technischer Teil
+
+## Arbeitsablauf
+
+1. **Projekt anlegen:** Kunde, Adresse und Netzdaten erfassen.
+2. **Gebäude erstellen:** Grundriss in 2D zeichnen, die App zieht die Wände in 3D hoch, oder einen Plan importieren.
+3. **Geräte setzen:** Steckdosen, Schalter, Leuchten und Großverbraucher.
+4. **Leitungen ziehen:** entlang der Wände in den Installationszonen nach DIN 18015-3, mit Längenmessung.
+5. **Verteiler aufbauen:** automatisch oder per Drag-and-drop.
+6. **Prüfen und ausgeben:** Hinweise abarbeiten, dann Unterlagen drucken.
+
+## Funktionen
+
+| Bereich | Umfang |
+| --- | --- |
+| Projekte und Nutzer | mehrere Projekte pro Nutzer, gemeinsamer Zugriff im Betrieb, Rollen |
+| Gebäudemodell | Wände, Türen, Fenster, Geschosse, 3D-Ansicht, Import |
+| Installation | Gerätebibliothek, Leitungsführung, Zuordnung zu Stromkreisen |
+| Dimensionierung | Querschnitt und Absicherung nach Verbraucher, Länge und Verlegeart |
+| Normprüfung | Hinweis an der Leitung: in Ordnung, prüfen oder nicht zulässig, mit Begründung |
+| Verteiler | Automatik für Sicherungen und FI-Schalter, manueller Modus mit Prüfung |
+| Kataloge | neutraler Grundkatalog, Einkaufskatalog je Firma, Preisabruf |
+| Ausgabe | Materialliste, Verteilerplan und Installationsplan als PDF |
+
+**Teilen:** Nutzer laden andere zum Lesen oder Bearbeiten ein. Kunden sehen über einen Link
+die zuletzt freigegebene, unveränderliche Version, ohne Einkaufspreise.
+
+## Technik
+
+| Baustein | Vorgesehen | Heute |
+| --- | --- | --- |
+| Oberfläche | TypeScript, React | TypeScript; React folgt schrittweise |
+| 3D | Three.js | Three.js |
+| Rechenkern | eigenes TypeScript-Modul mit Tests | vorhanden |
+| IFC-Import | web-ifc | offen |
+| Server | Node.js | offen |
+| Datenbank | PostgreSQL, Daten je Firma getrennt | offen |
+| Auslieferung | Docker Compose | offen |
+
+## Baureihenfolge
+
+Der Stand der Etappen steht im [README](../README.md#stand). Vor dem Einsatz an echten Anlagen
+müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglichen sein.
+
+## Entscheidungen
+
+| Datum | Entscheidung | Grund |
+| --- | --- | --- |
+| 2026-12-28 | DWG-Leser LibreDWG kommt nicht ins Repo | GPL-3.0 würde voraussichtlich die ganze App binden; die Lizenz ist noch offen |
+| 2026-12-28 | Umstellung auf TypeScript jetzt, React schrittweise | neue Funktionen nicht durch einen Neubau aufhalten |
+| 2026-12-28 | Grenzwerte im Repo sind erfunden | Norminhalte sind urheberrechtlich geschützt |

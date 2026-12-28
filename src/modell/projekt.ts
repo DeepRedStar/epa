@@ -1,0 +1,185 @@
+import type { Beschriftung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Wand } from './typen';
+import { anStelle, auf, laenge, richtung, WANDDICKE } from './geometrie';
+
+/** Bezeichnung und übliche Einbauhöhe je Geräteart */
+export const GERAETE: Record<GeraetTyp, { name: string; hoehe: number }> = {
+  socket: { name: 'Steckdose', hoehe: 0.3 },
+  switch: { name: 'Schalter', hoehe: 1.05 },
+  lamp: { name: 'Leuchte', hoehe: 0 },
+  big: { name: 'Großverbraucher', hoehe: 0.3 },
+  board: { name: 'Verteiler', hoehe: 1.4 },
+};
+
+export const istGeraetTyp = (t: string): t is GeraetTyp => Object.hasOwn(GERAETE, t);
+export const geraetName = (d: Geraet) => d.name || GERAETE[d.t].name;
+
+export const leeresProjekt = (name = 'Neues Projekt'): Projekt => ({
+  name, H: 2.5, waste: 10, n: 0, walls: [], opens: [], devs: [], cables: [], labels: [],
+});
+
+export function beispielProjekt(): Projekt {
+  const waende: [number, number, number, number, number][] = [
+    [1, 0, 0, 8, 0], [2, 8, 0, 8, 6], [3, 8, 6, 0, 6], [4, 0, 6, 0, 0], [5, 4.6, 0, 4.6, 6], [6, 4.6, 3, 8, 3],
+  ];
+  return {
+    name: 'Beispielwohnung', H: 2.5, waste: 10, n: 100,
+    walls: waende.map(([id, a, b, c, d]) => ({ id, a: [a, b], b: [c, d] })),
+    opens: [
+      { id: 10, t: 'door', w: 5, s: 2.2, l: 0.9 }, { id: 11, t: 'door', w: 5, s: 4.2, l: 0.9 },
+      { id: 12, t: 'window', w: 1, s: 2.2, l: 1.8 }, { id: 13, t: 'window', w: 1, s: 6.3, l: 1.2 },
+      { id: 14, t: 'window', w: 3, s: 1.7, l: 1.4 }, { id: 15, t: 'door', w: 4, s: 2, l: 1 },
+    ],
+    devs: [
+      { id: 20, t: 'board', w: 4, s: 3.4, d: 1, h: 1.4 }, { id: 21, t: 'socket', w: 1, s: 0.8, d: 1, h: 0.3 },
+      { id: 22, t: 'socket', w: 3, s: 7, d: 1, h: 0.3 }, { id: 23, t: 'socket', w: 5, s: 0.8, d: 1, h: 0.3 },
+      { id: 24, t: 'switch', w: 5, s: 3, d: 1, h: 1.05 }, { id: 25, t: 'lamp', x: 2.3, y: 3 },
+      { id: 26, t: 'big', w: 2, s: 1.5, d: 1, h: 0.3, name: 'Herd', p: 11000, ph: 3 },
+      { id: 27, t: 'socket', w: 1, s: 7.4, d: 1, h: 1.15 }, { id: 28, t: 'socket', w: 2, s: 4.6, d: 1, h: 0.3 },
+    ],
+    cables: [
+      { id: 40, a: 20, b: 21 }, { id: 41, a: 21, b: 23 }, { id: 42, a: 20, b: 24 },
+      { id: 43, a: 24, b: 25 }, { id: 44, a: 20, b: 26 },
+    ],
+    labels: [
+      { id: 50, x: 2.3, y: 4.6, name: 'Wohnen', r: [0, 0, 4.6, 6] },
+      { id: 51, x: 6.4, y: 1.6, name: 'Küche', r: [4.6, 0, 8, 3] },
+      { id: 52, x: 6.3, y: 4.4, name: 'Schlafen', r: [4.6, 3, 8, 6] },
+    ],
+  };
+}
+
+export const neueId = (S: Projekt) => ++S.n;
+export const wand = (S: Projekt, id: number) => S.walls.find((w) => w.id === id);
+export const geraet = (S: Projekt, id: number) => S.devs.find((d) => d.id === id);
+export const verteiler = (S: Projekt) => S.devs.find((d) => d.t === 'board');
+
+/** Legt eine Wand an; bereits vorhandene Abschnitte werden nicht doppelt angelegt. */
+export function wandAnlegen(S: Projekt, a: Punkt, b: Punkt, t?: number) {
+  const n = { a, b }, L = laenge(n);
+  if (L < 0.2) return;
+  const u = richtung(n);
+  let teile: Punkt[] = [[0, L]];
+  for (const w of S.walls) {
+    const lokal = (p: Punkt) => [
+      (p[0] - a[0]) * u[0] + (p[1] - a[1]) * u[1],
+      Math.abs(-(p[0] - a[0]) * u[1] + (p[1] - a[1]) * u[0]),
+    ];
+    const A = lokal(w.a), B = lokal(w.b);
+    if (A[1] > 0.03 || B[1] > 0.03) continue;
+    const lo = Math.min(A[0], B[0]), hi = Math.max(A[0], B[0]);
+    teile = teile.flatMap(([x, y]): Punkt[] =>
+      hi <= x || lo >= y ? [[x, y]] : ([[x, lo], [hi, y]] as Punkt[]).filter((q) => q[1] - q[0] > 0.05));
+  }
+  for (const [x, y] of teile) S.walls.push({ id: neueId(S), a: anStelle(n, x), b: anStelle(n, y), ...(t ? { t } : {}) });
+}
+
+export function raumAnlegen(S: Projekt, r: Rechteck, name?: string): Beschriftung {
+  const [a, b, c, d] = r;
+  wandAnlegen(S, [a, b], [c, b]);
+  wandAnlegen(S, [c, b], [c, d]);
+  wandAnlegen(S, [c, d], [a, d]);
+  wandAnlegen(S, [a, d], [a, b]);
+  const l: Beschriftung = {
+    id: neueId(S), x: (a + c) / 2, y: (b + d) / 2, name: name || 'Raum ' + (S.labels.length + 1), r: [...r],
+  };
+  S.labels.push(l);
+  return l;
+}
+
+export type Seite = 'r' | 'l' | 'd' | 'u';
+
+/** Freie Plätze für einen Nachbarraum */
+export function freieSeiten(S: Projekt, r: Rechteck): [Seite, Rechteck][] {
+  const f = 3 + WANDDICKE;
+  const plaetze: [Seite, Rechteck][] = [
+    ['r', [r[2], r[1], r[2] + f, r[3]]], ['l', [r[0] - f, r[1], r[0], r[3]]],
+    ['d', [r[0], r[3], r[2], r[3] + f]], ['u', [r[0], r[1] - f, r[2], r[1]]],
+  ];
+  return plaetze.filter(([, a]) => !S.labels.some((l) =>
+    l.r && l.r[0] < a[2] - 0.05 && l.r[2] > a[0] + 0.05 && l.r[1] < a[3] - 0.05 && l.r[3] > a[1] + 0.05));
+}
+
+/** Entfernt verwaiste Teile und hält Geräte und Öffnungen innerhalb ihrer Wand. */
+export function aufraeumen(S: Projekt) {
+  S.opens = S.opens.filter((o) => wand(S, o.w));
+  S.devs = S.devs.filter((d) => d.t === 'lamp' || wand(S, d.w));
+  const klemmen = (x: { w: number; s: number }, rand: number) => {
+    const L = laenge(wand(S, x.w)!);
+    x.s = L < 2 * rand ? L / 2 : Math.max(rand, Math.min(L - rand, x.s));
+  };
+  for (const o of S.opens) klemmen(o, o.l / 2);
+  for (const d of S.devs) if (d.t !== 'lamp') klemmen(d, 0.05);
+  S.cables = S.cables.filter((c) => geraet(S, c.a) && geraet(S, c.b));
+}
+
+const aufRand = (r: Rechteck, p: Punkt) => {
+  const e = 0.03;
+  const innen = p[0] > r[0] - e && p[0] < r[2] + e && p[1] > r[1] - e && p[1] < r[3] + e;
+  return innen && (Math.abs(p[0] - r[0]) < e || Math.abs(p[0] - r[2]) < e || Math.abs(p[1] - r[1]) < e || Math.abs(p[1] - r[3]) < e);
+};
+
+export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels';
+export type Treffer =
+  | { k: 'walls'; o: Wand } | { k: 'opens'; o: Projekt['opens'][number] } | { k: 'devs'; o: Geraet }
+  | { k: 'cables'; o: Projekt['cables'][number] } | { k: 'labels'; o: Beschriftung };
+
+export function finden(S: Projekt, id: number | null): Treffer | null {
+  if (id == null) return null;
+  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels'] as const) {
+    const o = S[k].find((x) => x.id === id);
+    if (o) return { k, o } as Treffer;
+  }
+  return null;
+}
+
+/** Löscht ein Element; bei Räumen auch die Wände, die kein Nachbarraum braucht. */
+export function loeschen(S: Projekt, id: number) {
+  const t = finden(S, id);
+  if (!t) return;
+  if (t.k === 'labels' && t.o.r) {
+    const r = t.o.r, andere = S.labels.filter((l) => l !== t.o && l.r);
+    S.walls = S.walls.filter((w) => {
+      const L = laenge(w), q = [0.02, 0.25, 0.5, 0.75, 0.98].map((f) => anStelle(w, L * f));
+      return !q.every((p) => aufRand(r, p)) || q.some((p) => andere.some((l) => aufRand(l.r!, p)));
+    });
+  }
+  (S[t.k] as { id: number }[]) = S[t.k].filter((x) => x.id !== id);
+}
+
+/** Verschiebt alles jenseits von b in Richtung u um dl. */
+export function strecken(S: Projekt, u: Punkt, b: Punkt, dl: number) {
+  const mv = (p: Punkt): Punkt => ((p[0] - b[0]) * u[0] + (p[1] - b[1]) * u[1] > -0.02 ? [p[0] + u[0] * dl, p[1] + u[1] * dl] : p);
+  for (const w of S.walls) { w.a = mv(w.a); w.b = mv(w.b); }
+  S.walls = S.walls.filter((w) => laenge(w) > 0.05);
+  for (const d of S.devs) if (d.t === 'lamp') [d.x, d.y] = mv([d.x, d.y]);
+  for (const l of S.labels) {
+    if (!l.r) { [l.x, l.y] = mv([l.x, l.y]); continue; }
+    const [x0, y0, x1, y1] = l.r, a = mv([x0, y0]), c = mv([x1, y1]);
+    const fx = (l.x - x0) / (x1 - x0), fy = (l.y - y0) / (y1 - y0);
+    l.r = [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[0], c[0]), Math.max(a[1], c[1])];
+    l.x = l.r[0] + fx * (l.r[2] - l.r[0]);
+    l.y = l.r[1] + fy * (l.r[3] - l.r[1]);
+  }
+}
+
+/** Sind zwei Geräte über Leitungen bereits verbunden? */
+export function verbunden(S: Projekt, a: number, b: number) {
+  const gesehen = new Set([a]), offen = [a];
+  while (offen.length) {
+    const x = offen.pop()!;
+    for (const c of S.cables) {
+      const y = c.a === x ? c.b : c.b === x ? c.a : null;
+      if (y != null && !gesehen.has(y)) { gesehen.add(y); offen.push(y); }
+    }
+  }
+  return gesehen.has(b);
+}
+
+/** Alle noch offenen Geräte je mit eigener Leitung an den Verteiler anschließen */
+export function offeneAnschliessen(S: Projekt) {
+  const b = verteiler(S);
+  if (!b) return;
+  for (const d of S.devs) if (d !== b && !verbunden(S, b.id, d.id)) S.cables.push({ id: neueId(S), a: b.id, b: d.id });
+}
+
+export const naechsteWand = (S: Projekt, p: Punkt) => S.walls.map((w) => auf(w, p)).sort((a, b) => a.dist - b.dist)[0];

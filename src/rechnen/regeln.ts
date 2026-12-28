@@ -1,0 +1,80 @@
+/**
+ * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
+ * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
+ */
+import type { Verlegeart } from '../modell/typen';
+
+export const VERLEGEARTEN: Verlegeart[] = ['A2', 'B2', 'C'];
+
+/** Zeilen [bis einschließlich, Faktor], aufsteigend */
+export type Faktoren = [number, number][];
+
+export interface Regeln {
+  /** true, solange keine geprüften Normwerte eingetragen sind */
+  platzhalter: boolean;
+  quelle: string;
+  /** Leitfähigkeit κ in m/(Ω·mm²) */
+  leitfaehigkeit: number;
+  spannung: { einphasig: number; dreiphasig: number };
+  querschnitte: number[];
+  nennstroeme: number[];
+  /** Belastbarkeit in A, je Querschnitt ein Wert */
+  strombelastbarkeit: Record<Verlegeart, { name: string; zweiAdern: number[]; dreiAdern: number[] }>;
+  temperatur: Faktoren;
+  haeufung: Faktoren;
+  /** Gemeinsame Strecke in m, ab der Stromkreise als gehäuft zählen */
+  haeufungAbLaenge: number;
+  spannungsfall: { grenzeProzent: number; warnungAbAnteil: number };
+  mindestNennstrom: { mitSteckdose: number; sonst: number };
+  /** Leistung in W für Geräte ohne eigene Angabe */
+  annahmeLeistung: { socket: number; lamp: number; big: number };
+}
+
+/** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
+export function regelnPruefen(x: unknown): Regeln {
+  const fehler = (text: string): never => { throw Error('Regeldatei: ' + text); };
+  const objekt = (v: unknown, name: string) => (v && typeof v === 'object' ? (v as Record<string, unknown>) : fehler(`${name} fehlt`));
+  const zahl = (v: unknown, name: string) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fehler(`${name} muss eine Zahl über 0 sein`));
+  const reihe = (v: unknown, name: string) => {
+    if (!Array.isArray(v) || !v.length) return fehler(`${name} fehlt`);
+    v.forEach((z, i) => { zahl(z, name); if (i && z <= v[i - 1]) fehler(`${name} muss aufsteigend sein`); });
+    return v as number[];
+  };
+  const faktoren = (v: unknown, name: string) => {
+    if (!Array.isArray(v) || !v.every((z) => Array.isArray(z) && z.length === 2)) return fehler(`${name} braucht Zeilen [bis, Faktor]`);
+    reihe(v.map((z) => z[0]), name);
+    v.forEach((z) => { if (zahl(z[1], name) > 1.5) fehler(`${name}: Faktor ${z[1]} ist unplausibel`); });
+  };
+  const r = objekt(x, 'Inhalt');
+  if (typeof r.platzhalter !== 'boolean') fehler('platzhalter muss true oder false sein');
+  if (typeof r.quelle !== 'string' || !r.quelle) fehler('quelle fehlt');
+  zahl(r.leitfaehigkeit, 'leitfaehigkeit');
+  const u = objekt(r.spannung, 'spannung');
+  zahl(u.einphasig, 'spannung.einphasig');
+  zahl(u.dreiphasig, 'spannung.dreiphasig');
+  const q = reihe(r.querschnitte, 'querschnitte');
+  reihe(r.nennstroeme, 'nennstroeme');
+  const sb = objekt(r.strombelastbarkeit, 'strombelastbarkeit');
+  for (const v of VERLEGEARTEN) {
+    const t = objekt(sb[v], 'strombelastbarkeit.' + v);
+    if (typeof t.name !== 'string') fehler(`strombelastbarkeit.${v}.name fehlt`);
+    for (const k of ['zweiAdern', 'dreiAdern']) {
+      if (reihe(t[k], `strombelastbarkeit.${v}.${k}`).length !== q.length) fehler(`strombelastbarkeit.${v}.${k} braucht je Querschnitt einen Wert`);
+    }
+  }
+  faktoren(r.temperatur, 'temperatur');
+  faktoren(r.haeufung, 'haeufung');
+  zahl(r.haeufungAbLaenge, 'haeufungAbLaenge');
+  const du = objekt(r.spannungsfall, 'spannungsfall');
+  zahl(du.grenzeProzent, 'spannungsfall.grenzeProzent');
+  if (zahl(du.warnungAbAnteil, 'spannungsfall.warnungAbAnteil') > 1) fehler('spannungsfall.warnungAbAnteil darf höchstens 1 sein');
+  const mn = objekt(r.mindestNennstrom, 'mindestNennstrom');
+  zahl(mn.mitSteckdose, 'mindestNennstrom.mitSteckdose');
+  zahl(mn.sonst, 'mindestNennstrom.sonst');
+  const al = objekt(r.annahmeLeistung, 'annahmeLeistung');
+  for (const k of ['socket', 'lamp', 'big']) zahl(al[k], 'annahmeLeistung.' + k);
+  return x as Regeln;
+}
+
+/** Faktor der ersten Zeile, die den Wert abdeckt; null außerhalb der Tabelle */
+export const faktor = (t: Faktoren, wert: number) => t.find((z) => wert <= z[0])?.[1] ?? null;

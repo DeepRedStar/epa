@@ -1,0 +1,19 @@
+{
+  "platzhalter": true,
+  "quelle": "Frei erfundene, runde Zahlen zum Ausprobieren. Nicht aus einer Norm übernommen und nicht für echte Anlagen geeignet.",
+  "leitfaehigkeit": 56,
+  "spannung": { "einphasig": 230, "dreiphasig": 400 },
+  "querschnitte": [1.5, 2.5, 4, 6, 10, 16],
+  "nennstroeme": [10, 16, 20, 25, 32, 40, 50, 63],
+  "strombelastbarkeit": {
+    "A2": { "name": "In gedämmter Wand", "zweiAdern": [12, 16, 22, 28, 40, 54], "dreiAdern": [11, 15, 20, 26, 36, 48] },
+    "B2": { "name": "Im Rohr oder Kanal", "zweiAdern": [14, 19, 26, 34, 46, 62], "dreiAdern": [13, 17, 23, 30, 41, 55] },
+    "C": { "name": "In oder auf der Wand", "zweiAdern": [16, 22, 30, 38, 52, 70], "dreiAdern": [14, 20, 26, 34, 46, 62] }
+  },
+  "temperatur": [[30, 1], [40, 0.8], [50, 0.6]],
+  "haeufung": [[1, 1], [2, 0.75], [3, 0.65], [4, 0.6], [6, 0.5], [9, 0.45], [20, 0.35]],
+  "haeufungAbLaenge": 1,
+  "spannungsfall": { "grenzeProzent": 2.5, "warnungAbAnteil": 0.8 },
+  "mindestNennstrom": { "mitSteckdose": 16, "sonst": 10 },
+  "annahmeLeistung": { "socket": 300, "lamp": 60, "big": 3000 }
+}

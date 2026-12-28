@@ -1,0 +1,85 @@
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow/latin-700.css';
+import './ui/stil.css';
+import { regelnPruefen } from './rechnen/regeln';
+import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from './ui/ansicht3d';
+import { $ } from './ui/hilfen';
+import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
+import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
+import { startseite, startseiteStarten } from './ui/startseite';
+import { werkzeugWaehlen } from './ui/werkzeuge';
+import { aendern, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
+
+zeichnerSetzen(() => {
+  if (z.step === 'import' && !z.S.bg) z.step = 'rooms';
+  berechnen();
+  vorlageZeichnen();
+  planZeichnen();
+  seitenleiste();
+  ansichtBauen();
+  $<HTMLInputElement>('pname').value = z.S.name;
+  $<HTMLButtonElement>('undo').disabled = !z.undo.length;
+  $<HTMLButtonElement>('redo').disabled = !z.redo.length;
+});
+
+function ansichtWaehlen(v: typeof z.view) {
+  z.view = v;
+  $('p2').hidden = v === 'd3';
+  $('d3').hidden = v === 'plan';
+  for (const b of document.querySelectorAll<HTMLElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v));
+}
+
+const rueck = () => zurueck(z.undo, z.redo), vor = () => zurueck(z.redo, z.undo);
+
+$('tools').addEventListener('click', (e) => {
+  const t = (e.target as Element).closest('button')?.dataset.t;
+  if (t) werkzeugWaehlen(t as Werkzeug);
+});
+document.querySelector('header .seg')!.addEventListener('click', (e) => {
+  const v = (e.target as HTMLElement).dataset.view;
+  if (v) ansichtWaehlen(v as typeof z.view);
+});
+$('back').onclick = () => startseite();
+$('undo').onclick = rueck;
+$('redo').onclick = vor;
+$('pname').onchange = (e) => aendern(() => { z.S.name = (e.target as HTMLInputElement).value.trim() || 'Ohne Namen'; });
+
+addEventListener('keydown', (e) => {
+  if (!z.P || /INPUT|SELECT/.test((e.target as Element).tagName)) return;
+  const k = e.key.toLowerCase(), strg = e.ctrlKey || e.metaKey;
+  if (strg && k === 'z') { e.preventDefault(); if (e.shiftKey) vor(); else rueck(); }
+  else if (strg && k === 'y') { e.preventDefault(); vor(); }
+  else if (k === 'delete' || k === 'backspace') auswahlLoeschen();
+  else if (k === 'escape') { z.sel = z.drag = null; werkzeugWaehlen('select'); }
+});
+
+planStarten();
+seitenleisteStarten();
+startseiteStarten();
+try { ansichtStarten(); } catch {
+  $('msg3').innerHTML = '<span>Die 3D-Ansicht ist in diesem Browser nicht verfügbar. Der Plan funktioniert trotzdem.</span>';
+}
+ansichtWaehlen(z.view);
+startseite();
+
+let erste = true;
+const groesse = new ResizeObserver(() => {
+  planZeichnen();
+  ansichtGroesse();
+  if (erste && $('d3').clientWidth) { erste = false; ansichtAusrichten(); }
+});
+groesse.observe($('p2'));
+groesse.observe($('d3'));
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { planZeichnen(); ansichtBauen(); });
+
+// Grenzwerte zur Laufzeit laden, damit sie sich ohne neuen Build austauschen lassen
+try {
+  const antwort = await fetch('regeln/regeln.json', { cache: 'no-cache' });
+  if (!antwort.ok) throw Error(`Regeldatei nicht gefunden (${antwort.status}).`);
+  z.regeln = regelnPruefen(await antwort.json());
+} catch (e) {
+  z.regelFehler = e instanceof SyntaxError ? 'Regeldatei: kein gültiges JSON.' : (e as Error).message;
+}
+if (z.P) zeichnen();
