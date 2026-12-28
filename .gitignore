@@ -1,0 +1,6 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+# Echte Normwerte sind urheberrechtlich geschützt und dürfen nie ins Repo
+*.lokal.json
