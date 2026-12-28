@@ -2,10 +2,25 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
-## Unveröffentlicht
+## 0.5.0 – 2026-12-28
+
+Demo und Server mit Anmeldung (Etappe 5, Teilschritt 1).
+
+### Neu
 
 - Demo auf GitHub Pages, Direkteinstieg in ein fertiges Beispiel über `?demo`
+- Server mit Node.js und PostgreSQL: Projekte liegen zentral statt im Browser
+- Mehrere Firmen je Server mit getrennten Daten; Rollen Admin, Meister, Mitarbeiter
+- Einrichtung mit Code aus dem Protokoll, Einladungslinks, Passwort-Links, Nutzer sperren
+- Speichern im Hintergrund mit Anzeige; bei gleichzeitigen Änderungen bleibt der eigene Stand als Kopie erhalten
+- Vorhandene Browser-Projekte lassen sich auf den Server übernehmen
+- Ohne Anmeldung und ohne Server läuft die App weiter wie bisher
 - Entscheidungen und Teilschritte für Etappe 5 dokumentiert
+
+### Geändert
+
+- Das Docker-Image liefert die App über Node.js statt nginx aus. **Eigene Regeldateien** gehören jetzt nach `/app/dist/regeln/regeln.json`
+- `compose.yaml` startet zusätzlich PostgreSQL
 
 ## 0.4.0 – 2026-12-28
 

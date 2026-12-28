@@ -321,7 +321,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
 
 const AKTIONEN: Record<string, () => void> = {
   datei: () => $('file').click(),
-  uebersicht: () => startseite(),
+  uebersicht: () => void startseite({ lokal: z.ablage.art === 'browser' }),
   raum() {
     const mass = (id: string) => Math.max(0.5, Math.min(50, parseFloat($<HTMLInputElement>(id).value) || 4)) + WANDDICKE;
     const name = $<HTMLInputElement>('n-name').value.trim(), w = mass('n-w'), h = mass('n-h');

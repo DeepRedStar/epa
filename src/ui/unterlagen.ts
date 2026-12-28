@@ -7,7 +7,7 @@ import { platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { geraetSvg, leitungsPunkte, raeumeSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
-import { db, z } from './zustand';
+import { z } from './zustand';
 
 const flaeche = $('ul');
 
@@ -120,7 +120,7 @@ export function unterlagenZeichnen() {
     offen ? 'Die Planung enthält offene Prüfhinweise.' : '',
   ].filter(Boolean).join(' ');
   const datum = new Date().toLocaleDateString('de-DE');
-  flaeche.innerHTML = blaetter.map((b, i) => `<article class="blatt${b.quer ? ' quer' : ''}"><header><div><h2>${b.titel}</h2><b>${esc(S.name)}</b></div><div>${esc(S.kunde ?? '')}<br>${esc(S.adresse ?? '')}</div></header><p class="achtung">${warnung}</p>${b.inhalt}<footer><span>Erstellt von ${esc(db.user)} am ${datum}</span><span>Unterlage ${i + 1} von ${blaetter.length}</span></footer></article>`).join('')
+  flaeche.innerHTML = blaetter.map((b, i) => `<article class="blatt${b.quer ? ' quer' : ''}"><header><div><h2>${b.titel}</h2><b>${esc(S.name)}</b></div><div>${esc(S.kunde ?? '')}<br>${esc(S.adresse ?? '')}</div></header><p class="achtung">${warnung}</p>${b.inhalt}<footer><span>Erstellt von ${esc(z.konto?.name ?? '')} am ${datum}</span><span>Unterlage ${i + 1} von ${blaetter.length}</span></footer></article>`).join('')
     || '<p>Wählen Sie rechts mindestens eine Unterlage aus.</p>';
   vorschauAnpassen();
 }

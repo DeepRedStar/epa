@@ -1,0 +1,39 @@
+import { expect, it } from 'vitest';
+import { projektLesen, vorlagenDateiLesen } from '../src/modell/pruefen';
+import { beispielProjekt, leeresProjekt, offeneAnschliessen } from '../src/modell/projekt';
+
+const BOESE = '"><img src=x onerror=alert(1)>';
+it('lässt gültige Projekte unverändert', () => {
+  const S = beispielProjekt();
+  offeneAnschliessen(S);
+  Object.assign(S, { kunde: 'Muster', adresse: 'Straße 1', preise: { steckdose: 4.35 }, reihen: 2, bg: { id: 'f1', k: 'img', w: 10, h: 10, s: 0.1, on: true, off: [], ok: true } });
+  S.belegung = { fis: [{ id: 101, In: 40, kreise: [40] }], leiter: { 40: 2 } };
+  S.cables[0].kreis = { A: 4, verlegeart: 'B2', gleich: 0.5 };
+  expect(projektLesen(structuredClone(S))).toEqual(S);
+  expect(projektLesen(leeresProjekt())).toEqual(leeresProjekt());
+});
+it('entfernt unbekannte Felder', () => {
+  expect(projektLesen({ ...leeresProjekt(), extra: BOESE })).not.toHaveProperty('extra');
+});
+it.each<[string, (S: any) => void]>([
+  ['Text statt Koordinate', (S) => (S.walls[0].a = [BOESE, 0])],
+  ['Text als ID', (S) => (S.labels[0].id = BOESE)],
+  ['Text als Raummaß', (S) => (S.labels[0].r[0] = BOESE)],
+  ['unbekannte Geräteart', (S) => (S.devs[0].t = BOESE)],
+  ['Text als Außenleiter', (S) => (S.belegung = { fis: [], leiter: { 40: BOESE } })],
+  ['Gerät ohne Wand', (S) => (S.devs[0].w = 999)],
+  ['Leitung ohne Gerät', (S) => (S.cables[0].b = 999)],
+  ['doppelte ID', (S) => (S.walls[1].id = 1)],
+  ['Wand ohne Länge', (S) => (S.walls[0].b = [...S.walls[0].a])],
+  ['Vorlagen-ID mit Pfad', (S) => (S.bg = { id: '../x', k: 'img', w: 1, h: 1, s: 1, on: true, off: [] })],
+  ['fehlende Liste', (S) => delete S.walls],
+])('weist ab: %s', (_, kaputt) => {
+  const S = beispielProjekt();
+  kaputt(S);
+  expect(() => projektLesen(S)).toThrow('Ungültige Projektdaten');
+});
+it('prüft Vorlagen', () => {
+  expect(vorlagenDateiLesen({ layers: { Wand: [[0, 0, 1, 1]] } })).toEqual({ layers: { Wand: [[0, 0, 1, 1]] } });
+  expect(() => vorlagenDateiLesen({ src: 'javascript:alert(1)' })).toThrow();
+  expect(() => vorlagenDateiLesen({ layers: { Wand: [[BOESE, 0, 1, 1]] } })).toThrow();
+});

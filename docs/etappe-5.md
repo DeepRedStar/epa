@@ -1,6 +1,6 @@
 # Etappe 5: Server, Nutzer und Teilen
 
-Stand: geplant, noch nicht gebaut.
+Stand: Teilschritt 1 ist fertig, die übrigen sind offen. Bis Teilschritt 2 sieht ein Projekt nur, wer es angelegt hat, dazu die Admins der Firma.
 
 ## Entschieden (2026-12-28)
 
@@ -33,9 +33,19 @@ Stand: geplant, noch nicht gebaut.
 - Freigegebene Versionen sind unveränderlich und enthalten Nummer, Datum, Bearbeiter und Notiz. Preise werden gar nicht erst an die Kundenansicht übertragen.
 - Vorhandene Browser-Projekte lassen sich einmalig auf den Server übernehmen.
 
+## Aufbau des Servers
+
+- `server/api.ts`: Schnittstelle unter `/api`; jede Projektabfrage ist auf die Firma des Nutzers eingeschränkt.
+- `server/datenbank.ts`: Schema in nummerierten Schritten, wird beim Start aktualisiert.
+- `src/modell/pruefen.ts`: Der Server nimmt nur Projektdaten mit bekannten Feldern und richtigen Typen an.
+- `src/ui/ablage.ts`: gemeinsame Schnittstelle für Browser und Server.
+- Passwörter liegen als scrypt-Hash, Sitzungs- und Einladungsschlüssel als Prüfsumme in der Datenbank.
+- Nach 10 Fehlversuchen je Konto oder 100 je Adresse ist die Anmeldung 15 Minuten gesperrt.
+- Jeder Speichervorgang nennt die Version, auf der er aufbaut. Passt sie nicht, wird nichts überschrieben.
+
 ## Teilschritte
 
-1. **Server und Anmeldung:** Node.js und PostgreSQL im Docker Compose, Firmen, Rollen, Einladungen, Projekte zentral speichern, Browser-Projekte übernehmen.
+1. **Server und Anmeldung (fertig):** Node.js und PostgreSQL im Docker Compose, Firmen, Rollen, Einladungen, Projekte zentral speichern, Browser-Projekte übernehmen.
 2. **Teilen:** Sichtbarkeit je Projekt, Lese- und Bearbeitungsrecht, Bearbeitungssperre.
 3. **Versionen und Kundenlink:** Freigabe, Verlauf, Wiederherstellen, Kundenansicht.
 4. **Offene Registrierung:** Mailversand, Bestätigung, Schutz vor Missbrauch.

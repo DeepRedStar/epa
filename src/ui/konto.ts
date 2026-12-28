@@ -1,0 +1,139 @@
+/** Seiten für Einrichtung, Anmeldung, Einladungen, Konto und Firma. */
+import { ruf } from './ablage';
+import { $, esc, toast } from './hilfen';
+import { startseite } from './startseite';
+import { z, type Konto } from './zustand';
+
+export interface Status { server: boolean; einrichten?: boolean; nutzer?: Konto | null }
+interface Person { id: string; name: string; email: string; rolle: Rolle; aktiv: boolean }
+interface Offen { id: string; art: 'mitarbeit' | 'firma'; rolle: Rolle | null; laeuft_ab: string }
+type Rolle = NonNullable<Konto['rolle']>;
+
+const ROLLEN: Record<Rolle, string> = { admin: 'Admin', meister: 'Meister', mitarbeiter: 'Mitarbeiter' };
+let status: Status = { server: false }, einladung = '';
+
+/** Schlüssel stehen hinter dem #, damit sie nicht in Protokollen landen */
+const link = (token: string) => `${location.origin}${location.pathname}#einladung=${token}`;
+
+const seite = (titel: string, text: string, inhalt: string, knoepfe = '') => {
+  const h = $('home');
+  h.hidden = false;
+  h.scrollTop = 0;
+  $('app').inert = true;
+  h.innerHTML = `<div class="top b"><div class="in"><h1>${esc(titel)}</h1><p>${esc(text)}</p>${knoepfe}</div></div><div class="b"><div class="in konto">${inhalt}</div></div>`;
+  h.querySelector<HTMLInputElement>('form input')?.focus();
+};
+const feld = (name: string, titel: string, art = 'text', auto = '', mehr = '') =>
+  `<label>${titel}<input name="${name}" type="${art}" autocomplete="${auto}" required maxlength="200" ${mehr}></label>`;
+const neuesPasswort = () => feld('passwort', 'Passwort, mindestens 10 Zeichen', 'password', 'new-password', 'minlength="10"');
+const person = () => feld('name', 'Ihr Name', 'text', 'name') + feld('email', 'E-Mail-Adresse', 'email', 'username') + neuesPasswort();
+const form = (art: string, inhalt: string, knopf: string) => `<form data-form="${art}">${inhalt}<p class="warn" role="alert"></p><button class="go">${knopf}</button></form>`;
+
+/** Fragt den Server und zeigt die passende erste Seite. false: kein Server, Projekte bleiben im Browser. */
+export async function kontoStarten(): Promise<boolean> {
+  try {
+    const r = await fetch('api/status', { cache: 'no-store' });
+    status = r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : { server: false };
+  } catch { status = { server: false }; }
+  if (!status.server) return false;
+  einladung = new URLSearchParams(location.hash.slice(1)).get('einladung') ?? '';
+  z.konto = status.nutzer ?? null;
+  if (status.einrichten) einrichtenSeite();
+  else if (einladung) await einladungSeite();
+  else if (z.konto) startseite();
+  else anmeldeSeite();
+  return true;
+}
+export const hatServer = () => status.server;
+
+const einrichtenSeite = () => seite('Elektroplaner einrichten', 'Sie legen das erste Konto an und verwalten damit den Server.',
+  '<p>Den Einrichtungscode zeigt der Server beim Start in seinem Protokoll:</p><p><code>docker compose logs elektroplaner</code></p>'
+  + form('einrichten', feld('code', 'Einrichtungscode', 'text', 'off') + feld('firma', 'Name Ihrer Firma', 'text', 'organization') + person(), 'Server einrichten'));
+
+export const anmeldeSeite = () => seite('Elektroplaner', 'Vom Grundriss zur fertigen Leitungsplanung, Schritt für Schritt.',
+  form('anmelden', feld('email', 'E-Mail-Adresse', 'email', 'username') + feld('passwort', 'Passwort', 'password', 'current-password'), 'Anmelden')
+  + '<p class="note">Noch kein Konto oder das Passwort vergessen? Der Admin Ihrer Firma schickt Ihnen einen Link.</p><p><button data-k="lokal">Ohne Anmeldung ausprobieren</button></p><p class="note">Ohne Anmeldung bleiben Projekte nur in diesem Browser.</p>');
+
+async function einladungSeite() {
+  try {
+    const e = await ruf<{ art: string; firma?: string; rolle?: Rolle; email?: string }>('POST', 'einladung/pruefen', { token: einladung });
+    if (e.art === 'passwort') seite('Neues Passwort', `Für das Konto ${e.email}`, form('annehmen', neuesPasswort(), 'Passwort speichern'));
+    else if (e.art === 'firma') seite('Willkommen', 'Sie legen eine neue Firma an und werden deren Admin.', form('annehmen', feld('firma', 'Name Ihrer Firma', 'text', 'organization') + person(), 'Konto anlegen'));
+    else seite(`Willkommen bei ${e.firma}`, `Sie wurden als ${ROLLEN[e.rolle!]} eingeladen.`, form('annehmen', person(), 'Konto anlegen'));
+  } catch (e) {
+    seite('Einladung', (e as Error).message, '<p>Bitten Sie den Absender um einen neuen Link.</p><p><button data-k="anmelden">Zur Anmeldung</button></p>');
+  }
+}
+
+const zurueck = '<button data-k="zurueck">Zurück zu den Projekten</button>';
+const kontoSeite = () => seite('Ihr Konto', `${z.konto!.name}, ${ROLLEN[z.konto!.rolle!]} bei ${z.konto!.firma}`,
+  `<h2>Passwort ändern</h2>${form('passwort', feld('alt', 'Bisheriges Passwort', 'password', 'current-password') + feld('neu', 'Neues Passwort, mindestens 10 Zeichen', 'password', 'new-password', 'minlength="10"'), 'Passwort ändern')}`, zurueck);
+
+const rollenWahl = (attr: string, wert: Rolle) => `<select ${attr}>${(Object.keys(ROLLEN) as Rolle[]).map((r) => `<option value="${r}"${r === wert ? ' selected' : ''}>${ROLLEN[r]}</option>`).join('')}</select>`;
+
+async function firmaSeite(neuerLink = '') {
+  const f = await ruf<{ nutzer: Person[]; einladungen: Offen[] }>('GET', 'firma');
+  seite(z.konto!.firma!, 'Nutzer und Einladungen verwalten',
+    (neuerLink ? `<div class="platz"><p><b>Diesen Link weitergeben.</b> Er gilt einmal und 7 Tage lang. Er wird nur jetzt angezeigt.</p><label>Link<input id="link" readonly value="${esc(neuerLink)}"></label><button data-k="kopieren">Link kopieren</button></div>` : '')
+    + `<h2>Nutzer</h2>${f.nutzer.map((n) => `<div class="person${n.aktiv ? '' : ' aus'}"><span><b>${esc(n.name)}</b><small>${esc(n.email)}${n.aktiv ? '' : ', gesperrt'}</small></span>${rollenWahl(`data-rolle="${n.id}" aria-label="Rolle von ${esc(n.name)}"`, n.rolle)}${n.aktiv ? `<button data-k="pwlink" data-id="${n.id}">Passwort-Link</button>` : ''}<button data-k="${n.aktiv ? 'sperren' : 'entsperren'}" data-id="${n.id}">${n.aktiv ? 'Sperren' : 'Entsperren'}</button></div>`).join('')}`
+    + `<h2>Einladen</h2><p class="note">Admins verwalten Nutzer und sehen alle Projekte der Firma. Meister sollen künftig Versionen für Kunden freigeben. Mitarbeiter planen.</p><form data-form="einladen"><label>Rolle ${rollenWahl('name="rolle"', 'mitarbeiter')}</label><p class="warn" role="alert"></p><button class="go">Einladungslink erstellen</button></form>`
+    + (z.konto!.betreiber ? '<p><button data-k="firmeneinladung">Neue Firma auf diesen Server einladen</button></p>' : '')
+    + (f.einladungen.length ? `<h2>Offene Einladungen</h2>${f.einladungen.map((e) => `<div class="person"><span><b>${e.art === 'firma' ? 'Neue Firma' : ROLLEN[e.rolle!]}</b><small>gültig bis ${new Date(e.laeuft_ab).toLocaleDateString('de-DE')}</small></span><button data-k="widerrufen" data-id="${e.id}">Widerrufen</button></div>`).join('')}` : ''),
+    zurueck);
+}
+
+const nachAnmeldung = async () => {
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  await kontoStarten();
+};
+const FORMULARE: Record<string, (d: Record<string, string>) => Promise<unknown>> = {
+  einrichten: async (d) => { await ruf('POST', 'einrichten', d); await nachAnmeldung(); },
+  anmelden: async (d) => { await ruf('POST', 'anmelden', d); await nachAnmeldung(); },
+  annehmen: async (d) => { await ruf('POST', 'einladung/annehmen', { ...d, token: einladung }); await nachAnmeldung(); },
+  passwort: async (d) => { await ruf('POST', 'ich/passwort', d); startseite(); toast('Passwort geändert. Andere Geräte wurden abgemeldet.'); },
+  einladen: async (d) => firmaSeite(link((await ruf<{ token: string }>('POST', 'einladungen', d)).token)),
+};
+const AKTIONEN: Record<string, (id: string) => unknown> = {
+  anmelden: () => { history.replaceState(null, '', location.pathname); if (z.konto) startseite(); else anmeldeSeite(); },
+  lokal: () => startseite({ lokal: true }),
+  zurueck: () => startseite(),
+  konto: () => kontoSeite(),
+  firma: () => firmaSeite(),
+  async abmelden() { await ruf('POST', 'abmelden', {}); await kontoStarten(); },
+  async pwlink(id) { await firmaSeite(link((await ruf<{ token: string }>('POST', `nutzer/${id}/passwortlink`, {})).token)); },
+  async sperren(id) { await ruf('PATCH', 'nutzer/' + id, { aktiv: false }); await firmaSeite(); },
+  async entsperren(id) { await ruf('PATCH', 'nutzer/' + id, { aktiv: true }); await firmaSeite(); },
+  async firmeneinladung() { await firmaSeite(link((await ruf<{ token: string }>('POST', 'einladungen', { art: 'firma' })).token)); },
+  async widerrufen(id) { await ruf('DELETE', 'einladungen/' + id); await firmaSeite(); },
+  async kopieren() {
+    const l = $<HTMLInputElement>('link');
+    l.select();
+    // Ohne HTTPS sperren Browser die Zwischenablage, dann bleibt der markierte Text
+    try { await navigator.clipboard.writeText(l.value); toast('Link kopiert.'); } catch { toast('Bitte den markierten Link von Hand kopieren.'); }
+  },
+};
+
+export function kontoHoerer() {
+  const h = $('home');
+  h.addEventListener('submit', async (e) => {
+    const f = e.target as HTMLFormElement, art = f.dataset.form;
+    if (!art) return;
+    e.preventDefault();
+    const knopf = f.querySelector('button')!, meldung = f.querySelector('.warn')!;
+    knopf.disabled = true;
+    meldung.textContent = '';
+    try { await FORMULARE[art](Object.fromEntries(new FormData(f)) as Record<string, string>); } catch (x) { meldung.textContent = (x as Error).message; } finally { knopf.disabled = false; }
+  });
+  h.addEventListener('click', async (e) => {
+    const d = (e.target as Element).closest('button')?.dataset;
+    if (!d?.k) return;
+    try { await AKTIONEN[d.k](d.id ?? ''); } catch (x) { toast((x as Error).message); }
+  });
+  h.addEventListener('change', async (e) => {
+    const s = e.target as HTMLSelectElement;
+    if (!s.dataset.rolle) return;
+    try { await ruf('PATCH', 'nutzer/' + s.dataset.rolle, { rolle: s.value }); toast('Rolle geändert.'); } catch (x) { toast((x as Error).message); }
+    await kontoStarten();
+    if (z.konto?.rolle === 'admin') await firmaSeite();
+  });
+}

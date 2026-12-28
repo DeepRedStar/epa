@@ -19,7 +19,7 @@ Mit Docker, aus dem Ordner des Repos:
 docker compose up -d
 ```
 
-Danach <http://localhost:8080> öffnen. Mehr dazu: [Selbst hosten](docs/selbst-hosten.md).
+Danach <http://localhost:8080> öffnen und mit dem Einrichtungscode aus `docker compose logs elektroplaner` das erste Konto anlegen. Mehr dazu: [Selbst hosten](docs/selbst-hosten.md).
 
 ## Entwickeln
 
@@ -34,7 +34,8 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Entwicklungsserver |
 | `npm test` | automatische Tests |
-| `npm run build` | Typprüfung und fertige App in `dist/` |
+| `npm run build` | Typprüfung, fertige App in `dist/` und Server in `dist-server/` |
+| `npm start` | gebauten Server starten, mit `DATABASE_URL` samt Anmeldung |
 | `npm run preview` | fertige App lokal ansehen |
 
 ## Stand
@@ -45,11 +46,11 @@ npm run dev
 | 2 | Rechenkern: Querschnitt, Absicherung, Spannungsfall | fertig, mit Platzhalterwerten |
 | 3 | Verteiler: Automatik, Belegung von Hand, Prüfung | fertig, mit Platzhalterwerten |
 | 4 | Unterlagen: Installationsplan, Verteilerplan, Materialliste | fertig, mit Platzhalterwerten |
-| 5 | Server, Nutzer, Teilen, Docker | Docker-Paket fertig, Rest offen |
+| 5 | Server, Nutzer, Teilen, Docker | Server, Anmeldung, Docker fertig; Teilen, Versionen, Kundenlink offen |
 | 6 | IFC-Import | offen |
 | 7 | Kataloge und Preise | offen |
 
-Projekte liegen vorerst nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
+Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 
 ## Aufbau
 
@@ -58,11 +59,12 @@ Projekte liegen vorerst nur im Browser (localStorage). DWG-Dateien bitte als DXF
 | `src/modell` | Projektdaten, Geometrie, Leitungswege, Stromkreise |
 | `src/rechnen` | Rechenkern und Aufbau der Regeldatei |
 | `src/import` | DXF, PDF, Bilder, Wanderkennung |
+| `server` | Schnittstelle, Datenbank und Auslieferung |
 | `src/ui` | Plan, 3D-Ansicht, Seitenleiste, Startseite |
 | `public/regeln` | austauschbare Regeldatei mit den Grenzwerten |
 | `tests` | automatische Tests |
 
-`modell` und `rechnen` kennen die Oberfläche nicht und laufen später auch auf dem Server.
+`modell` und `rechnen` kennen die Oberfläche nicht; der Server prüft damit eingehende Projekte.
 
 ## Dokumentation
 

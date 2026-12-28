@@ -1,0 +1,108 @@
+/** Zugriff auf PostgreSQL und Aufbau des Schemas. */
+import pg from 'pg';
+
+export type Zeile = Record<string, any>;
+export interface Abfrage { q(sql: string, werte?: unknown[]): Promise<Zeile[]> }
+export interface Datenbank extends Abfrage {
+  /** Alles oder nichts */
+  tx<T>(f: (a: Abfrage) => Promise<T>): Promise<T>;
+  ende(): Promise<void>;
+}
+
+/** Jeder Eintrag läuft genau einmal. Nie ändern, nur neue anhängen. */
+const SCHRITTE = [
+  `CREATE TABLE firma (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     name text NOT NULL,
+     erstellt timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE TABLE nutzer (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     firma_id uuid NOT NULL REFERENCES firma(id) ON DELETE CASCADE,
+     email text NOT NULL UNIQUE CHECK (email = lower(email)),
+     name text NOT NULL,
+     rolle text NOT NULL CHECK (rolle IN ('admin', 'meister', 'mitarbeiter')),
+     betreiber boolean NOT NULL DEFAULT false,
+     aktiv boolean NOT NULL DEFAULT true,
+     passwort text NOT NULL,
+     erstellt timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX nutzer_firma ON nutzer(firma_id);
+   CREATE TABLE sitzung (
+     token_hash text PRIMARY KEY,
+     nutzer_id uuid NOT NULL REFERENCES nutzer(id) ON DELETE CASCADE,
+     laeuft_ab timestamptz NOT NULL
+   );
+   CREATE INDEX sitzung_nutzer ON sitzung(nutzer_id);
+   CREATE TABLE einladung (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     token_hash text NOT NULL UNIQUE,
+     art text NOT NULL CHECK (art IN ('mitarbeit', 'firma', 'passwort')),
+     firma_id uuid REFERENCES firma(id) ON DELETE CASCADE,
+     rolle text CHECK (rolle IN ('admin', 'meister', 'mitarbeiter')),
+     nutzer_id uuid REFERENCES nutzer(id) ON DELETE CASCADE,
+     erstellt_von uuid NOT NULL REFERENCES nutzer(id) ON DELETE CASCADE,
+     laeuft_ab timestamptz NOT NULL,
+     CHECK (art <> 'mitarbeit' OR (firma_id IS NOT NULL AND rolle IS NOT NULL)),
+     CHECK (art <> 'passwort' OR nutzer_id IS NOT NULL)
+   );
+   CREATE TABLE projekt (
+     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+     firma_id uuid NOT NULL REFERENCES firma(id) ON DELETE CASCADE,
+     besitzer_id uuid NOT NULL REFERENCES nutzer(id),
+     name text NOT NULL,
+     schritt text NOT NULL,
+     daten jsonb NOT NULL,
+     version integer NOT NULL DEFAULT 1,
+     geaendert timestamptz NOT NULL DEFAULT now()
+   );
+   CREATE INDEX projekt_firma ON projekt(firma_id);
+   CREATE TABLE vorlage (
+     projekt_id uuid NOT NULL REFERENCES projekt(id) ON DELETE CASCADE,
+     id text NOT NULL,
+     daten jsonb NOT NULL,
+     PRIMARY KEY (projekt_id, id)
+   );`,
+];
+
+export async function schemaAktualisieren(db: Datenbank) {
+  await db.tx(async (a) => {
+    // Nur ein Server darf gleichzeitig umbauen
+    await a.q('SELECT pg_advisory_xact_lock(471100)');
+    await a.q('CREATE TABLE IF NOT EXISTS schema_stand (nr integer PRIMARY KEY)');
+    const stand = (await a.q('SELECT coalesce(max(nr), 0) AS nr FROM schema_stand'))[0].nr as number;
+    if (stand > SCHRITTE.length) throw Error('Die Datenbank stammt von einer neueren Version der App.');
+    for (let i = stand; i < SCHRITTE.length; i++) {
+      for (const s of SCHRITTE[i].split(';').filter((x) => x.trim())) await a.q(s);
+      await a.q('INSERT INTO schema_stand VALUES ($1)', [i + 1]);
+    }
+  });
+}
+
+export async function verbinden(url: string): Promise<Datenbank> {
+  const pool = new pg.Pool({ connectionString: url, max: 10 });
+  pool.on('error', (e) => console.error('Datenbank:', e.message));
+  // Beim gemeinsamen Start braucht die Datenbank oft etwas länger
+  for (let i = 0; ; i++) {
+    try { await pool.query('SELECT 1'); break; } catch (e) {
+      if (i >= 30) throw e;
+      await new Promise((ok) => setTimeout(ok, 1000));
+    }
+  }
+  return {
+    q: async (sql, werte) => (await pool.query(sql, werte)).rows,
+    async tx(f) {
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        const r = await f({ q: async (sql, werte) => (await c.query(sql, werte)).rows });
+        await c.query('COMMIT');
+        return r;
+      } catch (e) {
+        await c.query('ROLLBACK').catch(() => {});
+        throw e;
+      } finally { c.release(); }
+    },
+    ende: () => pool.end(),
+  };
+}

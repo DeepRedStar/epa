@@ -50,5 +50,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Umstellung auf TypeScript jetzt, React schrittweise | neue Funktionen nicht durch einen Neubau aufhalten |
 | 2026-12-28 | Lizenz AGPL-3.0 | jeder darf selbst hosten, Änderungen bleiben offen |
 | 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
+| 2026-12-28 | Server mit Hono und PostgreSQL, ein Image für Betrieb mit und ohne Datenbank | wenige Bausteine; ohne `DATABASE_URL` bleibt der Browser-Modus |
+| 2026-12-28 | Demo auf GitHub Pages | der Browser-Modus braucht keinen Server |
 | 2026-12-28 | PDF über die Druckfunktion des Browsers | scharfe Vektorgrafik, kein Server und kein weiterer Baustein nötig |
 | 2026-12-28 | Grenzwerte im Repo sind erfunden | Norminhalte sind urheberrechtlich geschützt |

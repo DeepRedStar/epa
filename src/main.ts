@@ -6,6 +6,7 @@ import './ui/stil.css';
 import { regelnPruefen } from './rechnen/regeln';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from './ui/ansicht3d';
 import { $ } from './ui/hilfen';
+import { kontoHoerer, kontoStarten } from './ui/konto';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
 import { demoOeffnen, startseite, startseiteStarten } from './ui/startseite';
@@ -51,7 +52,8 @@ document.querySelector('header .seg')!.addEventListener('click', (e) => {
   const v = (e.target as HTMLElement).dataset.view;
   if (v) ansichtWaehlen(v as typeof z.view);
 });
-$('back').onclick = () => startseite();
+$('back').onclick = () => startseite({ lokal: z.ablage.art === 'browser' });
+addEventListener('beforeunload', (e) => { if (z.ablage.offen()) e.preventDefault(); });
 $('undo').onclick = rueck;
 $('redo').onclick = vor;
 $('pname').onchange = (e) => aendern(() => { z.S.name = (e.target as HTMLInputElement).value.trim() || 'Ohne Namen'; });
@@ -73,7 +75,9 @@ try { ansichtStarten(); } catch {
   $('msg3').innerHTML = '<span>Die 3D-Ansicht ist in diesem Browser nicht verfügbar. Der Plan funktioniert trotzdem.</span>';
 }
 ansichtWaehlen(z.view);
-if (new URLSearchParams(location.search).has('demo')) demoOeffnen(); else startseite();
+kontoHoerer();
+if (new URLSearchParams(location.search).has('demo')) await demoOeffnen();
+else if (!(await kontoStarten())) await startseite({ lokal: true });
 
 let erste = true;
 const groesse = new ResizeObserver(() => {

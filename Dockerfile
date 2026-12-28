@@ -1,4 +1,4 @@
-# Bauen: läuft immer auf der Plattform des Rechners, das Ergebnis sind nur statische Dateien
+# Bauen: läuft immer auf der Plattform des Rechners, das Ergebnis ist reines JavaScript
 FROM --platform=$BUILDPLATFORM node:22-alpine AS bau
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -8,10 +8,15 @@ COPY . .
 ARG QUELLCODE_URL
 RUN npm test && npm run build
 
-# Ausliefern: nginx ohne Root-Rechte auf Port 8080
-FROM nginxinc/nginx-unprivileged:stable-alpine
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=bau /app/dist /usr/share/nginx/html
-COPY LICENSE /usr/share/nginx/html/LICENSE.txt
+# Ausliefern: ein Node.js-Prozess ohne Root-Rechte auf Port 8080
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package.json ./
+COPY --from=bau /app/dist ./dist
+COPY --from=bau /app/dist-server ./dist-server
+COPY LICENSE ./dist/LICENSE.txt
+USER node
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO /dev/null http://127.0.0.1:8080/ || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --start-period=40s CMD wget -qO /dev/null http://127.0.0.1:8080/api/status || exit 1
+CMD ["node", "dist-server/index.js"]

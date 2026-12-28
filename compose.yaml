@@ -5,7 +5,32 @@ services:
     build: .
     ports:
       - "${PORT:-8080}:8080"
+    environment:
+      DATABASE_URL: postgres://elektroplaner:${DB_PASSWORT:-elektroplaner}@datenbank:5432/elektroplaner
+      # Leer: Der Server denkt sich einen Code aus und schreibt ihn ins Protokoll
+      EINRICHTUNGSCODE: ${EINRICHTUNGSCODE:-}
+    depends_on:
+      datenbank:
+        condition: service_healthy
     restart: unless-stopped
     # Eigene Regeldatei einbinden (nicht ins Repo legen):
     # volumes:
-    #   - ./regeln.lokal.json:/usr/share/nginx/html/regeln/regeln.json:ro
+    #   - ./regeln.lokal.json:/app/dist/regeln/regeln.json:ro
+
+  # Nur für die App erreichbar, kein Port nach außen
+  datenbank:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: elektroplaner
+      POSTGRES_PASSWORD: ${DB_PASSWORT:-elektroplaner}
+      POSTGRES_DB: elektroplaner
+    volumes:
+      - daten:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U elektroplaner"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  daten:

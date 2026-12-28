@@ -1,0 +1,110 @@
+/**
+ * Strenge Prüfung fremder Projektdaten. Es entsteht ein neues Objekt, das nur
+ * bekannte Felder mit den richtigen Typen enthält; alles andere führt zum Fehler
+ * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
+ * verlässt sich darauf.
+ */
+import type { Aussenleiter, Belegung, Beschriftung, Geraet, KreisVorgaben, Leitung, Oeffnung, Projekt, Punkt, Rechteck, Verlegeart, Vorlage, Wand } from './typen';
+
+type Obj = Record<string, unknown>;
+const fehler = (was: string): never => { throw new DatenFehler(`Ungültige Projektdaten: ${was}`); };
+export class DatenFehler extends Error {}
+
+const obj = (v: unknown, was: string): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : fehler(was));
+const zahl = (v: unknown, was: string, min = -1e5, max = 1e5) => (typeof v === 'number' && v >= min && v <= max ? v : fehler(was));
+const ganz = (v: unknown, was: string, min = 0, max = 1e9) => (Number.isInteger(v) ? zahl(v, was, min, max) : fehler(was));
+const text = (v: unknown, was: string, max = 200) => (typeof v === 'string' && v.length <= max ? v : fehler(was));
+const einer = <T extends string | number>(v: unknown, werte: readonly T[], was: string): T => (werte.includes(v as T) ? (v as T) : fehler(was));
+const liste = <T>(v: unknown, was: string, f: (x: unknown) => T, max = 5000): T[] => (Array.isArray(v) && v.length <= max ? v.map(f) : fehler(was));
+const punkt = (v: unknown, was: string): Punkt => (Array.isArray(v) && v.length === 2 ? [zahl(v[0], was), zahl(v[1], was)] : fehler(was));
+/** Nimmt ein freiwilliges Feld nur auf, wenn es gesetzt ist */
+const optional = <K extends string, T>(o: Obj, k: K, f: (v: unknown) => T): { [P in K]?: T } => (o[k] == null ? {} : ({ [k]: f(o[k]) } as { [P in K]?: T }));
+
+const wandLesen = (x: unknown): Wand => {
+  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)) };
+  return Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]) > 0 ? w : fehler('Wand ohne Länge');
+};
+const oeffnungLesen = (x: unknown): Oeffnung => {
+  const o = obj(x, 'Öffnung');
+  return { id: ganz(o.id, 'Öffnung'), t: einer(o.t, ['door', 'window'] as const, 'Öffnung'), w: ganz(o.w, 'Öffnung'), s: zahl(o.s, 'Öffnung'), l: zahl(o.l, 'Öffnung', 0, 100) };
+};
+const geraetLesen = (x: unknown): Geraet => {
+  const o = obj(x, 'Gerät'), was = 'Gerät';
+  const elektrisch = {
+    ...optional(o, 'name', (v) => text(v, was)), ...optional(o, 'p', (v) => zahl(v, was, 0, 1e6)),
+    ...optional(o, 'ph', (v) => einer(v, [1, 3] as const, was)), ...optional(o, 'cos', (v) => zahl(v, was, 0.01, 1)),
+  };
+  if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
+  return {
+    id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
+    d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch,
+  };
+};
+const vorgabenLesen = (x: unknown): KreisVorgaben => {
+  const o = obj(x, 'Vorgaben'), was = 'Vorgaben', z = (v: unknown) => zahl(v, was, 0, 1000);
+  return {
+    ...optional(o, 'A', z), ...optional(o, 'In', z), ...optional(o, 'verlegeart', (v) => einer<Verlegeart>(v, ['A2', 'B2', 'C'], was)),
+    ...optional(o, 'temp', z), ...optional(o, 'haeufung', z), ...optional(o, 'gleich', (v) => zahl(v, was, 0, 1)),
+  };
+};
+const leitungLesen = (x: unknown): Leitung => {
+  const o = obj(x, 'Leitung');
+  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'kreis', vorgabenLesen) };
+};
+const rechteckLesen = (v: unknown): Rechteck => {
+  const r = liste(v, 'Raum', (z) => zahl(z, 'Raum'), 4);
+  return r.length === 4 ? (r as Rechteck) : fehler('Raum');
+};
+const beschriftungLesen = (x: unknown): Beschriftung => {
+  const o = obj(x, 'Raum');
+  return { id: ganz(o.id, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen) };
+};
+const VORLAGE_ID = /^[\w-]{1,64}$/;
+export const vorlagenId = (v: unknown) => (typeof v === 'string' && VORLAGE_ID.test(v) ? v : fehler('Vorlage'));
+const vorlageLesen = (x: unknown): Vorlage => {
+  const o = obj(x, 'Vorlage'), was = 'Vorlage';
+  return {
+    id: vorlagenId(o.id), k: einer(o.k, ['dxf', 'img'] as const, was), w: zahl(o.w, was, 0, 1e12), h: zahl(o.h, was, 0, 1e12),
+    s: zahl(o.s, was, 0, 1e6), on: o.on === true, off: liste(o.off, was, (v) => text(v, was, 300)), ...(o.ok ? { ok: true } : {}),
+  };
+};
+const belegungLesen = (x: unknown): Belegung => {
+  const o = obj(x, 'Belegung'), was = 'Belegung';
+  return {
+    fis: liste(o.fis, was, (y) => {
+      const f = obj(y, was);
+      return { id: ganz(f.id, was), In: zahl(f.In, was, 0, 1000), kreise: liste(f.kreise, was, (k) => ganz(k, was)) };
+    }, 500),
+    leiter: Object.fromEntries(Object.entries(obj(o.leiter, was)).map(([k, v]) => [ganz(+k, was), einer<Aussenleiter>(v, [1, 2, 3], was)])),
+  };
+};
+const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
+
+export function projektLesen(x: unknown): Projekt {
+  const o = obj(x, 'Projekt');
+  const S: Projekt = {
+    name: text(o.name, 'Name'), H: zahl(o.H, 'Raumhöhe', 1, 20), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
+    walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
+    cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen),
+    ...optional(o, 'bg', vorlageLesen), ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', (v) => ganz(v, 'Reihen', 1, 100)),
+    ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
+  };
+  const ids = [S.walls, S.opens, S.devs, S.cables, S.labels].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  if (new Set(ids).size !== ids.length) fehler('doppelte ID');
+  if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
+  // Verweise ins Leere würden die Darstellung abbrechen
+  if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w))) fehler('Wand fehlt');
+  if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');
+  return S;
+}
+
+/** Inhalt einer Vorlage: ein JPEG oder Linien je Ebene */
+export function vorlagenDateiLesen(x: unknown): { src: string } | { layers: Record<string, [number, number, number, number][]> } {
+  const o = obj(x, 'Vorlage');
+  if (o.src != null) return typeof o.src === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.src) ? { src: o.src } : fehler('Bild');
+  const layers = Object.entries(obj(o.layers, 'Ebenen')).map(([k, v]) => [text(k, 'Ebene', 300), liste(v, 'Ebene', (l) => {
+    const r = liste(l, 'Linie', (n) => zahl(n, 'Linie', -1e12, 1e12), 4);
+    return r.length === 4 ? (r as [number, number, number, number]) : fehler('Linie');
+  }, 500000)] as const);
+  return { layers: Object.fromEntries(layers) };
+}
