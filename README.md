@@ -67,6 +67,7 @@ Projekte liegen vorerst nur im Browser (localStorage). DWG-Dateien bitte als DXF
 - [Rechenkern und Regeldatei](docs/rechenkern.md)
 - [Verteiler](docs/verteiler.md)
 - [Unterlagen](docs/unterlagen.md)
+- [Etappe 5: Entscheidungen und Plan](docs/etappe-5.md)
 - [Selbst hosten mit Docker](docs/selbst-hosten.md)
 
 ## Lizenz

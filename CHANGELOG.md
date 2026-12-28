@@ -2,6 +2,10 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## Unveröffentlicht
+
+- Entscheidungen und Teilschritte für Etappe 5 dokumentiert
+
 ## 0.4.0 – 2026-12-28
 
 Unterlagen (Etappe 4).
