@@ -4,6 +4,7 @@ Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
 ## Unveröffentlicht
 
+- Demo auf GitHub Pages, Direkteinstieg in ein fertiges Beispiel über `?demo`
 - Entscheidungen und Teilschritte für Etappe 5 dokumentiert
 
 ## 0.4.0 – 2026-12-28

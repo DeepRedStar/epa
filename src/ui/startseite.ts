@@ -1,6 +1,6 @@
 /** Startseite: Nutzer, Projektliste, neues Projekt und Dateiimport. */
 import type { Projekt } from '../modell/typen';
-import { beispielProjekt, leeresProjekt } from '../modell/projekt';
+import { beispielProjekt, leeresProjekt, offeneAnschliessen } from '../modell/projekt';
 import { dateiLesen, ImportFehler } from '../import/datei';
 import { $, esc, toast, toastWeg } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
@@ -50,6 +50,17 @@ function oeffnen(p: Eintrag) {
   schrittWaehlen(schritte().includes(p.step) ? p.step : 'rooms');
   einpassen();
   ansichtAusrichten();
+}
+
+/** Einstieg über den Demo-Link: fertig verdrahtetes Beispiel, ohne vorher einen Namen einzugeben */
+export function demoOeffnen() {
+  if (!db.users.includes('Demo')) db.users.push('Demo');
+  db.user = 'Demo';
+  const vorhanden = eigene()[0];
+  if (vorhanden) return oeffnen(vorhanden);
+  const S = beispielProjekt();
+  offeneAnschliessen(S);
+  anlegen('Beispielwohnung', S, 'check');
 }
 
 export function startseite(nutzerWechseln = false) {

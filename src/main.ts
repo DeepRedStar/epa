@@ -8,7 +8,7 @@ import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from 
 import { $ } from './ui/hilfen';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
-import { startseite, startseiteStarten } from './ui/startseite';
+import { demoOeffnen, startseite, startseiteStarten } from './ui/startseite';
 import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
 import { werkzeugWaehlen } from './ui/werkzeuge';
 import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
@@ -73,7 +73,7 @@ try { ansichtStarten(); } catch {
   $('msg3').innerHTML = '<span>Die 3D-Ansicht ist in diesem Browser nicht verfügbar. Der Plan funktioniert trotzdem.</span>';
 }
 ansichtWaehlen(z.view);
-startseite();
+if (new URLSearchParams(location.search).has('demo')) demoOeffnen(); else startseite();
 
 let erste = true;
 const groesse = new ResizeObserver(() => {

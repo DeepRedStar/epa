@@ -1,7 +1,11 @@
 # Elektroplaner
 
+**[▶ Demo im Browser öffnen](https://deepredstar.github.io/epa/?demo)** – ohne Installation und Anmeldung, die Daten bleiben in Ihrem Browser.
+
 Web-App für die Elektroplanung von Wohnungen und Häusern: Grundriss anlegen, Geräte
 setzen, Leitungen ziehen, Dimensionierung prüfen.
+
+![Beispielwohnung mit Plan, 3D-Ansicht und Prüfung der Stromkreise](docs/bilder/planung.png)
 
 > ⚠️ **Nicht für echte Anlagen verwenden.** Alle Grenzwerte sind erfundene Platzhalter.
 > Auch mit echten Werten ersetzt die App keine Fachprüfung; die Verantwortung für die
