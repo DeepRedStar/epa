@@ -2,8 +2,34 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
-## Unveröffentlicht
+## 0.12.0 – 2026-12-28
 
+IFC-Import (Etappe 6, Teilschritte 3 und 4). Damit ist Etappe 6 fertig.
+
+### Neu
+
+- IFC-Gebäudemodelle einlesen (IFC2X3 und IFC4, IFC4X3 ungeprüft): Geschosse mit Raumhöhe und Decke, Wände mit Dicke,
+  Türen und Fenster mit Lage und Höhe, Räume mit Namen und Fläche
+- Runde Wände werden zu kurzen geraden Stücken, gedrehte Gebäude liegen im Plan gerade
+- Steckdosen, Schalter, Leuchten, Verteiler und Elektrogeräte aus dem Modell
+- Treppen, Stützen, Möbel, Sanitär und Fassaden erscheinen blass im Plan
+- Bericht nach dem Import: was übernommen wurde, was fehlt und was zu prüfen ist
+- Räume mit beliebigem Umriss, zum Beispiel L-förmig. Höchstlast je Raum funktioniert auch dort.
+
+### Geändert
+
+- Bodentiefe Fenster versperren Leitungen den unteren Weg, wie bisher schon Türen
+- Geräte an dicken Wänden werden dem richtigen Raum zugeordnet
+- Sicherheitsrichtlinie des Servers erlaubt WebAssembly, das der IFC-Import braucht. `eval` bleibt gesperrt.
+- Neue Abhängigkeit: `web-ifc` (MPL-2.0), wird erst beim ersten IFC-Import geladen
+
+Die IFC-Datei wird nur im Browser gelesen und nicht gespeichert. Projekte aus einem IFC-Modell
+lassen sich mit älteren Versionen nicht zuverlässig öffnen.
+
+### Dokumentation
+
+- Entscheidungen zum Erweiterungskonzept festgehalten: Unterschrift auf dem Bildschirm, Bestandsaufnahme ohne Netz,
+  Ein- und Mehrfamilienhäuser, Kabelmanagement mit Rohren, Kanälen und Dosen
 - Erweiterungskonzept in `docs/erweiterungskonzept.md`: Schaltungen, Großverbraucher und Motoren, Hausanschluss, Bestand,
   Prüf- und Abnahmeprotokoll, Revisionssicherheit, Nassräume und Außenanlagen, Energie, Gebäudetechnik, Kabelmanagement
 

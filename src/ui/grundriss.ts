@@ -2,7 +2,7 @@
 import type { Geraet, Leitung, Projekt, Punkt, Rechteck } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
-import { abstand, anStelle, dicke, richtung, WANDDICKE } from '../modell/geometrie';
+import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
 import { geraet, wand } from '../modell/projekt';
 import { esc, zahl } from './hilfen';
 
@@ -48,7 +48,7 @@ const innenmass = (r: Rechteck) => `${zahl(r[2] - r[0] - WANDDICKE)} × ${zahl(r
 
 export const raeumeSvg = (S: Projekt, sel: number | null = null) => S.labels.map((l) =>
   `<text data-id="${l.id}" x="${l.x}" y="${l.y}" text-anchor="middle" font-size=".3" font-weight="600" fill="${sel === l.id ? 'var(--acc)' : 'var(--mute)'}">${esc(l.name)}</text>`
-  + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l.r)}</text>` : '')).join('');
+  + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l.r)}</text>` : l.p ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${zahl(Math.abs(flaeche(l.p)), 1)} m²</text>` : '')).join('');
 
 /** Verlauf einer Leitung im Plan; Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben */
 function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[] {

@@ -25,9 +25,17 @@ const wandLesen = (x: unknown): Wand => {
   const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)) };
   return Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]) > 0 ? w : fehler('Wand ohne Länge');
 };
+const hoehenLesen = (v: unknown): [number, number] => {
+  const [a, b, ...rest] = liste(v, 'Öffnung', (x) => zahl(x, 'Öffnung', 0, 100), 2);
+  return a < b && !rest.length ? [a, b] : fehler('Öffnung ohne Höhe');
+};
+const umrissLesen = (v: unknown): Punkt[] => {
+  const p = liste(v, 'Raum', (x) => punkt(x, 'Raum'), 1000);
+  return p.length > 2 ? p : fehler('Raum');
+};
 const oeffnungLesen = (x: unknown): Oeffnung => {
   const o = obj(x, 'Öffnung');
-  return { id: ganz(o.id, 'Öffnung'), t: einer(o.t, ['door', 'window'] as const, 'Öffnung'), w: ganz(o.w, 'Öffnung'), s: zahl(o.s, 'Öffnung'), l: zahl(o.l, 'Öffnung', 0, 100) };
+  return { id: ganz(o.id, 'Öffnung'), t: einer(o.t, ['door', 'window'] as const, 'Öffnung'), w: ganz(o.w, 'Öffnung'), s: zahl(o.s, 'Öffnung'), l: zahl(o.l, 'Öffnung', 0, 100), ...optional(o, 'z', hoehenLesen) };
 };
 const reihenLesen = (v: unknown) => ganz(v, 'Reihen', 1, 100);
 const geraetLesen = (x: unknown): Geraet => {
@@ -60,14 +68,14 @@ const rechteckLesen = (v: unknown): Rechteck => {
 };
 const beschriftungLesen = (x: unknown): Beschriftung => {
   const o = obj(x, 'Raum');
-  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
+  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen), ...optional(o, 'p', umrissLesen), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
 };
 const VORLAGE_ID = /^[\w-]{1,64}$/;
 export const vorlagenId = (v: unknown) => (typeof v === 'string' && VORLAGE_ID.test(v) ? v : fehler('Vorlage'));
 const vorlageLesen = (x: unknown): Vorlage => {
   const o = obj(x, 'Vorlage'), was = 'Vorlage';
   return {
-    id: vorlagenId(o.id), k: einer(o.k, ['dxf', 'img'] as const, was), w: zahl(o.w, was, 0, 1e12), h: zahl(o.h, was, 0, 1e12),
+    id: vorlagenId(o.id), k: einer(o.k, ['dxf', 'img', 'ifc'] as const, was), w: zahl(o.w, was, 0, 1e12), h: zahl(o.h, was, 0, 1e12),
     s: zahl(o.s, was, 0, 1e6), on: o.on === true, off: liste(o.off, was, (v) => text(v, was, 300)), ...(o.ok ? { ok: true } : {}),
   };
 };

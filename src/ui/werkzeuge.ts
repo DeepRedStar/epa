@@ -36,7 +36,7 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   check: { name: 'Prüfen', werkzeuge: ['select'] },
   unterlagen: { name: 'Unterlagen', werkzeuge: [] },
 };
-export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) => k !== 'import' || aktuell().bg);
+export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) => k !== 'import' || (aktuell().bg && aktuell().bg!.k !== 'ifc'));
 
 /** Geschosse, in denen ein Element zu sehen ist */
 function geschosseVon(id: number): number[] {

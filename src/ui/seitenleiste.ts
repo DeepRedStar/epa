@@ -2,9 +2,9 @@
 import type { Aussenleiter, Geraet, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
 import { geschoss, geschossAnlegen, geschossLoeschen, geschossVon, steigAnschluss, type Uebernahme } from '../modell/geschosse';
 import { keinWegText, type Stromkreis } from '../modell/leitungswege';
-import { abstand, dicke, laenge, richtung, WANDDICKE } from '../modell/geometrie';
+import { abstand, dicke, flaeche, laenge, richtung, WANDDICKE } from '../modell/geometrie';
 import { offeneAnschliessen } from '../modell/leitungswege';
-import { finden, geraet, geraetName, GERAETE, loeschen, naechsteWand, neueId, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
+import { finden, geraet, geraetName, GERAETE, hatFlaeche, loeschen, naechsteWand, neueId, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
 import type { GeraetTyp } from '../modell/typen';
 import { waendeErkennen } from '../import/waende';
 import type { Linie } from '../import/dxf';
@@ -73,7 +73,7 @@ function raumMaxFeld(id: number, titel: string) {
   return l ? `<label>${titel}<input id="f-max${id}" data-raum="${id}" type="number" inputmode="decimal" min="1" max="100000" step="1" value="${l.raum.max ?? ''}" placeholder="${l.summe ? `Vorschlag ${kurz(Math.round(l.summe))}` : 'noch keine Geräte'}"></label>` : '';
 }
 function raumListe() {
-  const raeume = z.S.labels.filter((l) => l.r), mehrere = z.S.geschosse.length > 1;
+  const raeume = z.S.labels.filter(hatFlaeche), mehrere = z.S.geschosse.length > 1;
   if (!raeume.length || !z.regeln) return '';
   return `<details data-merk="raeume"${raumListeOffen ? ' open' : ''}><summary>Höchstlast je Raum</summary>` + notiz('So viel läuft in einem Raum im ungünstigsten Fall gleichzeitig. Ohne Eintrag zählen alle Geräte zusammen. Daraus ergeben sich Sicherungen und Zuleitungen.')
     + raeume.map((l) => raumMaxFeld(l.id, `${esc(l.name)}${mehrere ? ', ' + esc(geschoss(z.S, l.g)!.name) : ''}, in W`)).join('') + '</details>';
@@ -138,6 +138,7 @@ function ausgewaehlt() {
       raum = !!r;
       titel = t.o.name;
       h = textfeld(t.o.name);
+      if (t.o.p) h += notiz(`Fläche ${zahl(Math.abs(flaeche(t.o.p)), 1)} m², aus dem Gebäudemodell`) + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft');
       if (r) h += zwei(feld('rw', 'Breite innen in m', r[2] - r[0] - WANDDICKE, 0.5, 50), feld('rh', 'Tiefe innen in m', r[3] - r[1] - WANDDICKE, 0.5, 50))
         + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft')
         + (z.step === 'rooms' ? notiz('Nächsten Raum anbauen: im Plan auf ein Plus tippen.') : '');
@@ -210,11 +211,11 @@ const INHALT: Record<Schritt, () => string> = {
       + '<button class="go" data-act="waende">Wände übernehmen</button>' + notiz('Türen und Wände werden aus den Linien geschätzt. Bitte danach im Plan prüfen.');
   },
   rooms() {
-    const S = sicht(), { bg } = aktuell(), raeume = S.labels.some((l) => l.r);
+    const S = sicht(), { bg } = aktuell(), raeume = S.labels.some(hatFlaeche);
     return (S.walls.length
-      ? `<p>${raeume ? 'Raum antippen, um Name und Maße zu ändern. Mit dem Plus bauen Sie einen Nachbarraum an.' : 'Kontrollieren Sie die Wände. Mit „Raumname“ beschriften Sie die Räume.'}</p>`
+      ? `<p>${raeume ? 'Raum antippen, um ihn zu bearbeiten.' + (S.labels.some((l) => l.r) ? ' Mit dem Plus bauen Sie einen Nachbarraum an.' : '') : 'Kontrollieren Sie die Wände. Mit „Raumname“ beschriften Sie die Räume.'}</p>`
       : `<p>${bg ? 'Wählen Sie „Raum“ und ziehen Sie die Räume auf der Vorlage nach, oder beginnen Sie mit Maßen.' : 'Beginnen Sie mit einem Raum. Weitere bauen Sie danach mit einem Tipp an.'}</p><label>Bezeichnung<input id="n-name" list="names" maxlength="40" value="Wohnen"></label><div class="two"><label>Breite innen in m<input id="n-w" type="number" inputmode="decimal" min=".5" max="50" step=".01" value="4.5"></label><label>Tiefe innen in m<input id="n-h" type="number" inputmode="decimal" min=".5" max="50" step=".01" value="4"></label></div><button class="go" data-act="raum">Raum anlegen</button>`)
-      + vorlageSchalter() + (bg ? '' : '<button class="wide" data-act="datei">Plan als Vorlage importieren</button>')
+      + vorlageSchalter() + (bg ? '' : '<button class="wide" data-act="datei">Plan oder IFC-Modell importieren</button>')
       + geschossFelder();
   },
   openings: () => '<p>Tür oder Fenster wählen und auf die Wand tippen, im Plan oder in 3D. Zum Verschieben „Auswählen“ nehmen und ziehen.</p>'

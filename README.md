@@ -47,11 +47,12 @@ npm run dev
 | 3 | Verteiler: Automatik, Belegung von Hand, Prüfung | fertig, mit Platzhalterwerten |
 | 4 | Unterlagen: Installationsplan, Verteilerplan, Materialliste | fertig, mit Platzhalterwerten |
 | 5 | Server, Nutzer, Teilen, Docker | fertig |
-| 6 | Mehrere Geschosse, Unterverteiler, IFC-Import | Geschosse und Unterverteiler fertig |
+| 6 | Mehrere Geschosse, Unterverteiler, IFC-Import | fertig |
 | 7 | Kataloge und Preise | offen |
 | ab 8 | [Erweiterungen](docs/erweiterungskonzept.md): Schaltungen, Hausanschluss, Bestand, Protokolle, Energie, Gebäudetechnik | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
+Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).
 
 ## Aufbau
 
@@ -59,7 +60,7 @@ Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage)
 | --- | --- |
 | `src/modell` | Projektdaten, Geometrie, Leitungswege, Stromkreise |
 | `src/rechnen` | Rechenkern und Aufbau der Regeldatei |
-| `src/import` | DXF, PDF, Bilder, Wanderkennung |
+| `src/import` | IFC, DXF, PDF, Bilder, Wanderkennung |
 | `server` | Schnittstelle, Datenbank und Auslieferung |
 | `src/ui` | Plan, 3D-Ansicht, Seitenleiste, Startseite |
 | `public/regeln` | austauschbare Regeldatei mit den Grenzwerten |

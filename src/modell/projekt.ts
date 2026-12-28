@@ -1,5 +1,5 @@
 import type { Beschriftung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Wand } from './typen';
-import { anStelle, auf, laenge, richtung, WANDDICKE } from './geometrie';
+import { anStelle, auf, imVieleck, laenge, richtung, WANDDICKE } from './geometrie';
 
 /** Bezeichnung und übliche Einbauhöhe je Geräteart */
 export const GERAETE: Record<GeraetTyp, { name: string; hoehe: number }> = {
@@ -90,6 +90,10 @@ export function raumAnlegen(S: Projekt, g: number, r: Rechteck, name?: string): 
   return l;
 }
 
+/** Räume mit bekannter Fläche; andere Beschriftungen sind nur Text */
+export const hatFlaeche = (l: Beschriftung) => !!(l.r || l.p);
+export const imRaum = ({ r, p }: Beschriftung, q: Punkt) => (r ? q[0] > r[0] && q[0] < r[2] && q[1] > r[1] && q[1] < r[3] : !!p && imVieleck(q, p));
+
 export type Seite = 'r' | 'l' | 'd' | 'u';
 
 /** Freie Plätze für einen Nachbarraum */
@@ -159,6 +163,7 @@ export function strecken(S: Projekt, g: number, u: Punkt, b: Punkt, dl: number) 
   for (const d of S.devs) if (d.t === 'lamp' && d.g === g) [d.x, d.y] = mv([d.x, d.y]);
   for (const l of S.labels) {
     if (l.g !== g) continue;
+    if (l.p) l.p = l.p.map(mv);
     if (!l.r) { [l.x, l.y] = mv([l.x, l.y]); continue; }
     const [x0, y0, x1, y1] = l.r, a = mv([x0, y0]), c = mv([x1, y1]);
     const fx = (l.x - x0) / (x1 - x0), fy = (l.y - y0) / (y1 - y0);

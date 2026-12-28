@@ -1,16 +1,17 @@
 /** Startseite: Projektliste, neues Projekt und Dateiimport, für Browser und Server gleich. */
-import type { Projekt, Wand } from '../modell/typen';
+import type { Projekt, Vorlage, Wand } from '../modell/typen';
 import { offeneAnschliessen } from '../modell/leitungswege';
 import { beispielProjekt, leeresProjekt } from '../modell/projekt';
-import { dateiLesen, ImportFehler } from '../import/datei';
+import { dateiLesen, ifcDateiLesen, ImportFehler, istIfc } from '../import/datei';
 import { browserAblage, db, dbSpeichern, lokaleUebernehmen, nurLokal, serverAblage, ServerFehler, umzugSetzen, type ProjektInfo } from './ablage';
 import { $, esc, toast, toastWeg } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
+import { berichtZeigen } from './ifcbericht';
 import { anmeldeSeite, hatServer, rechtliches } from './konto';
 import { einpassen } from './plan';
 import { zugangEnde, zugangHolen } from './teilen';
 import { schritte, schrittWaehlen } from './werkzeuge';
-import { aendern, aktuell, berechnen, vorlagen, vorlagenHolen, z, type Schritt } from './zustand';
+import { aendern, aktuell, berechnen, speichern, vorlagen, vorlagenHolen, z, type Schritt } from './zustand';
 
 let projekte: ProjektInfo[] = [];
 const neuerName = () => $<HTMLInputElement>('np')?.value.trim() || 'Projekt ' + (projekte.length + 1);
@@ -114,13 +115,47 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   ${projekte.length ? `<h2>${server && z.konto!.rolle === 'admin' ? `Projekte von ${esc(z.konto!.firma)}` : server ? 'Projekte' : 'Ihre Projekte'}</h2><div id="list" style="padding-bottom:0">${projekte.map(karte).join('')}</div>` : ''}
   <h2>Neues Projekt</h2><label>Projektname<input id="np" maxlength="60" placeholder="zum Beispiel Musterstraße 5"></label><div class="new">
   <button data-h="draw"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M8 12h60v52H8zM42 12v20M42 46v18M42 38h26"/></svg><span><b>Räume selbst anlegen</b><small>Maße eingeben und Räume aneinanderbauen</small></span></button>
-  <button data-h="file"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M16 6h30l14 14v50H16zM46 6v14h14M38 30v26M27 46l11 11 11-11"/></svg><span><b>Vorhandenen Plan importieren</b><small>DXF aus dem Zeichenprogramm, sonst PDF oder Bild</small></span></button></div>
+  <button data-h="file"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M16 6h30l14 14v50H16zM46 6v14h14M38 30v26M27 46l11 11 11-11"/></svg><span><b>Vorhandenen Plan importieren</b><small>IFC-Gebäudemodell oder DXF, sonst PDF oder Bild</small></span></button></div>
   <p><button data-h="demo">Beispielwohnung öffnen</button></p>${server ? '' : '<p class="note">Projekte werden nur in diesem Browser gespeichert.</p>'}${fuss}${rechtliches()}</div></div>`;
+}
+
+/** Ein Gebäudemodell füllt ein leeres Projekt, sonst entsteht ein neues: Vorhandenes wird nie überschrieben. */
+async function ifcUebernehmen(f: File) {
+  toast('Gebäudemodell wird gelesen, das kann etwas dauern …', 600000);
+  const war = z.P, r = await ifcDateiLesen(f), { S } = r;
+  // Das Lesen dauert: Inzwischen kann das Projekt gewechselt oder von jemand anderem übernommen sein
+  if (z.P?.id !== war?.id || (war && z.nurLesen)) throw new ImportFehler('Das Projekt wurde inzwischen gewechselt oder ist nur noch zum Ansehen offen. Bitte das Modell noch einmal wählen.');
+  const leer = !z.S.walls.length && !z.S.devs.length && !z.S.labels.length && z.S.geschosse.every((g) => !g.bg);
+  const name = $<HTMLInputElement>('np')?.value.trim() || f.name.replace(/\.ifc$/i, '').slice(0, 60) || S.name;
+  if (war && !(await z.ablage.sichern())) throw new ImportFehler('Die letzten Änderungen sind noch nicht gespeichert. Bitte kurz warten und noch einmal versuchen.');
+  const neues = !!war && !leer;
+  if (!war || neues) {
+    if (neues) zugangEnde();
+    await anlegen(name, S);
+  } else aendern(() => { z.S = { ...S, name: z.S.name, waste: z.S.waste, ...(z.S.kunde ? { kunde: z.S.kunde } : {}), ...(z.S.adresse ? { adresse: z.S.adresse } : {}) }; z.g = 0; });
+  // Erst speichern, dann eintragen: Eine Vorlage ohne Datei bliebe leer
+  const id = z.P!.id, eintraege: [number, Vorlage][] = [];
+  for (const [i, v] of r.vorlagen.entries()) {
+    const datei = `f${Date.now()}-${i}`;
+    vorlagen[datei] = { layers: v.ebenen };
+    await z.ablage.vorlageSpeichern(id, datei, vorlagen[datei]);
+    eintraege.push([v.g, { ...v.vorlage, id: datei }]);
+  }
+  if (z.P?.id !== id) return toastWeg();
+  // Gehört zum Import, deshalb kein eigener Schritt beim Rückgängigmachen
+  for (const [g, bg] of eintraege) z.S.geschosse.find((x) => x.id === g)!.bg = bg;
+  speichern();
+  toastWeg();
+  schrittWaehlen('rooms');
+  einpassen();
+  ansichtAusrichten();
+  berichtZeigen(r, neues);
 }
 
 async function importieren(f: File) {
   if (z.P && z.nurLesen) return;
   try {
+    if (istIfc(f)) return await ifcUebernehmen(f);
     toast('Plan wird gelesen …', 60000);
     const r = await dateiLesen(f);
     if (!z.P) await anlegen(neuerName(), leeresProjekt());

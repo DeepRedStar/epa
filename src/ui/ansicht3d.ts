@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { Punkt, Wand } from '../modell/typen';
 import { geschossSicht, hoehenlagen, steigAnschluss, steigpunkte } from '../modell/geschosse';
 import { anStelle, auf, dicke, laenge, oeffnungHoehe, richtung } from '../modell/geometrie';
-import { geraet, istGeraetTyp, wand } from '../modell/projekt';
+import { geraet, imRaum, istGeraetTyp, wand } from '../modell/projekt';
 import { $, farbe, toast } from './hilfen';
 import { auswaehlen, leuchteSetzen, setzen, verbinden } from './werkzeuge';
 import { aktuell, sicht, z } from './zustand';
@@ -63,7 +63,7 @@ function zoomen(f: number) {
   malen();
 }
 
-const inRaum = (p: Punkt, geschoss: number) => z.S.labels.some(({ r, g }) => g === geschoss && r && p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3]);
+const inRaum = (p: Punkt, geschoss: number) => z.S.labels.some((l) => l.g === geschoss && imRaum(l, p));
 
 function antippen(hits: Intersection<Object3D>[]) {
   const id = hits.find((h) => h.object.userData.d)?.object.userData.d as number | undefined, { tool } = z;

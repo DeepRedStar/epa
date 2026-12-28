@@ -1,16 +1,41 @@
 /** Liest DXF, PDF und Bilder als Vorlage ein. */
 import type { Vorlage } from '../modell/typen';
 import type { VorlagenDatei } from '../ui/zustand';
+import type { Antwort } from './ifc.worker';
+import type { IfcErgebnis } from './ifcprojekt';
 import { dxfLesen, type Zeichnung } from './dxf';
 
 /** Fehler mit einem Text, der dem Nutzer gezeigt werden darf */
 export class ImportFehler extends Error {}
 
+export const istIfc = (f: File) => /\.ifc$/i.test(f.name);
+
+/** Liest ein Gebäudemodell. Der Baustein dafür wird erst hier geladen. */
+export async function ifcDateiLesen(f: File): Promise<IfcErgebnis> {
+  const daten = await f.arrayBuffer();
+  if (!/^\s*(\/\*[\s\S]*?\*\/\s*)?ISO-10303-21/.test(new TextDecoder('latin1').decode(daten.slice(0, 2000)))) throw new ImportFehler('Das ist keine lesbare IFC-Datei. Bitte im Programm als IFC im STEP-Format speichern, nicht als ifcXML.');
+  const w = new Worker(new URL('./ifc.worker.ts', import.meta.url), { type: 'module' });
+  try {
+    const a = await new Promise<Antwort>((gut, schlecht) => {
+      w.onmessage = (e: MessageEvent<Antwort>) => gut(e.data);
+      w.onerror = (e) => schlecht(Error(e.message));
+      w.postMessage(daten, [daten]);
+    });
+    if ('fehler' in a) throw Error(a.fehler);
+    if (!a.ergebnis) throw new ImportFehler('In diesem Modell stehen keine Wände, die die App lesen kann.');
+    return a.ergebnis;
+  } catch (e) {
+    if (e instanceof ImportFehler) throw e;
+    console.error(e);
+    throw new ImportFehler('Dieses IFC-Modell konnte nicht gelesen werden. Es ist beschädigt oder zu groß für diesen Browser.');
+  } finally { w.terminate(); }
+}
+
 const MAX_KANTE = 1800;
 
 export async function dateiLesen(f: File): Promise<{ datei: VorlagenDatei; vorlage: Omit<Vorlage, 'id'> }> {
   const art = f.name.split('.').pop()!.toLowerCase();
-  if (art === 'ifc') throw new ImportFehler('IFC-Modelle kann die App noch nicht lesen. Exportieren Sie den Grundriss vorerst als DXF oder PDF.');
+  if (art === 'ifczip') throw new ImportFehler('Bitte die ifcZIP-Datei erst entpacken und dann die IFC-Datei wählen.');
   if (art === 'dwg') throw new ImportFehler('DWG-Dateien kann die App nicht lesen. Bitte den Plan als DXF speichern und diese Datei wählen.');
   if (art === 'dxf') return dxf(await f.arrayBuffer());
 

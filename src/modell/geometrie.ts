@@ -31,4 +31,16 @@ export function auf<W extends Strecke>(w: W, p: Punkt): Projektion<W> {
 
 /** Unter- und Oberkante einer Öffnung */
 export const oeffnungHoehe = (o: Oeffnung, H: number): [number, number] =>
-  o.t === 'door' ? [0, 2.01] : [0.9, Math.min(2.1, H - 0.35)];
+  o.z ? [Math.min(o.z[0], H), Math.min(o.z[1], H)] : o.t === 'door' ? [0, 2.01] : [0.9, Math.min(2.1, H - 0.35)];
+
+/** Fläche eines Vielecks, positiv oder negativ je nach Umlaufsinn */
+export const flaeche = (p: Punkt[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+
+export function imVieleck([x, y]: Punkt, p: Punkt[]) {
+  let innen = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const a = p[i], b = p[j];
+    if (a[1] > y !== b[1] > y && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) innen = !innen;
+  }
+  return innen;
+}

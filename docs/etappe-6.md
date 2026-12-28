@@ -1,6 +1,7 @@
 # Etappe 6: Mehrere Geschosse, Unterverteiler und IFC-Import
 
-Stand: Teilschritte 1 und 2 sind fertig, der IFC-Import ist geplant.
+Stand: fertig mit Version 0.12.0. Der IFC-Import ist nur mit selbst erzeugten Modellen geprüft, noch nicht mit Dateien aus
+CAD-Programmen.
 
 ## Entschieden (2026-12-28)
 
@@ -31,8 +32,8 @@ Stand: Teilschritte 1 und 2 sind fertig, der IFC-Import ist geplant.
 
 1. **Geschosse (fertig):** Datenmodell, Umschalter im Plan, Steigpunkte, Leitungswege über Geschosse, 3D-Ansicht, Unterlagen, Kundenansicht.
 2. **Unterverteiler (fertig):** Zuleitung, Vorsicherung, Spannungsfall über beide Strecken, Verteilerpläne.
-3. **IFC-Import, Gebäude:** Geschosse, Wände, Öffnungen, Räume, Vorlage.
-4. **IFC-Import, Elektrogeräte:** Steckdosen, Schalter, Leuchten und Verteiler erkennen und zuordnen.
+3. **IFC-Import, Gebäude (fertig):** Geschosse, Wände, Öffnungen, Räume, Vorlage.
+4. **IFC-Import, Elektrogeräte (fertig):** Steckdosen, Schalter, Leuchten und Verteiler erkennen und zuordnen.
 
 ## Geschosse und Steigpunkte im Einzelnen
 
@@ -47,10 +48,32 @@ Stand: Teilschritte 1 und 2 sind fertig, der IFC-Import ist geplant.
 - Maße ändern sich nur im eigenen Geschoss. Steigpunkte bleiben dabei stehen.
 - Deckendurchbrüche und Brandschutz an Decken prüft die App nicht.
 
+## IFC-Import im Einzelnen
+
+Ein leeres Projekt wird gefüllt, sonst entsteht ein neues. Vorhandenes überschreibt der Import nie.
+
+| Aus dem Modell | Im Projekt |
+| --- | --- |
+| Geschosse | nur solche mit Wänden; Raumhöhe aus den Räumen, sonst aus Wandhöhe und Geschossabstand |
+| Wände | Achse und Dicke aus der Geometrie; Enden bis zur querenden Wand, höchstens 0,5 m; schräg stehende Wände fehlen |
+| Runde Wände | gerade Stücke mit höchstens 2 cm Abweichung |
+| Türen, Fenster | Breite, Unter- und Oberkante aus der Öffnung in der Wand |
+| Öffnungen ohne Tür | als Tür, wenn sie bis zum Boden reichen; Nischen und kleine Aussparungen nicht |
+| Räume | Langname, sonst Kurzname; Umriss der Bodenfläche |
+| Elektrogeräte | nach Klasse, sonst nach Typ, zuletzt nach Namen; an die nächste Wand, höchstens 0,3 m vor ihrer Oberfläche |
+| Verteiler | der als Haupt- oder Zählerverteiler benannte, sonst der unterste ist Hauptverteiler, die übrigen Unterverteiler |
+| Übrige Bauteile | Kanten von oben als Vorlage, sehr feine Bauteile nur als Rechteck |
+
+Nicht übernommen und im Bericht genannt: Daten-, Telefon- und Antennendosen, Geräte ohne Wand wie Bodendosen, Türen in
+Glasfassaden. Nicht im Modell gesucht: Türanschlag, Leistung der Großverbraucher, Kabel und Stromkreise.
+
+Umriss und Fläche eines Raums aus dem Modell lassen sich nicht von Hand ändern, und sie folgen verschobenen Wänden nicht.
+
 ## Baustein
 
 `web-ifc` unter MPL-2.0, mit der AGPL-3.0 verträglich. Er wird erst beim ersten IFC-Import geladen, etwa 0,6 MB
-komprimiert zuzüglich Programmcode. Die Sicherheitsrichtlinie des Servers muss dafür WebAssembly erlauben.
+komprimiert zuzüglich Programmcode, und läuft neben der Oberfläche her. Die Sicherheitsrichtlinie des Servers erlaubt dafür
+WebAssembly.
 
 ## Offene Fragen an die fachliche Abnahme
 

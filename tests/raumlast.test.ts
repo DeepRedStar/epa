@@ -34,6 +34,17 @@ describe('Höchstlast je Raum', () => {
     expect(new Set([raumA, raumC])).toEqual(new Set([links, rechts]));
     expect(raumlasten(S, R).get(raumVon(S, a)!.id)).toMatchObject({ summe: 3500, max: 3500 });
   });
+  it('ordnet Geräte an dicken Wänden und in Räumen mit eigenem Umriss zu', () => {
+    const { S, a, c, raumA, raumC } = wohnung();
+    S.walls.find((w) => w.id === a.w)!.t = 0.5;
+    for (const l of [raumA, raumC]) {
+      const [x0, y0, x1, y1] = l.r!, innen = x0 < 1 ? [x0, x1 - 0.25] : [x0 + 0.25, x1];
+      l.p = [[innen[0], y0], [innen[1], y0], [innen[1], y1], [innen[0], y1]];
+      delete l.r;
+    }
+    expect([raumVon(S, a), raumVon(S, c)]).toEqual([raumA, raumC]);
+    expect(raumlasten(S, R).get(raumA.id)!.summe).toBe(3500);
+  });
   it('trennt Räume nach Geschoss', () => {
     const { S, raumA } = wohnung();
     raumA.max = 1500;

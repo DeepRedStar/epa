@@ -1,7 +1,7 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
 import type { Geraet, Punkt, Wand } from '../modell/typen';
 import { abstand, anStelle, auf, dicke, WANDDICKE } from '../modell/geometrie';
-import { aufraeumen, finden, freieSeiten, geraet, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
+import { aufraeumen, finden, freieSeiten, geraet, imRaum, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
 import type { Stufe } from '../rechnen/stromkreis';
 import { $, esc, farbe, meter, toast } from './hilfen';
 import { geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg } from './grundriss';
@@ -73,6 +73,7 @@ export function planZeichnen() {
     if (nachbar) h += `<g opacity=".22" pointer-events="none">${z.S.walls.filter((w) => w.g === nachbar.id).map((w) => `<path d="M${w.a}L${w.b}" stroke="var(--ink)" stroke-width="${dicke(w)}" stroke-linecap="square"/>`).join('')}</g>`;
   }
   for (const l of S.labels) if (l.r && sel === l.id) h += `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="var(--acc)" opacity=".14"/>`;
+    else if (l.p && sel === l.id) h += `<path d="M${l.p.join('L')}Z" fill="var(--acc)" opacity=".14"/>`;
   h += waendeSvg(S, sel);
 
   let zeichen = '';
@@ -148,7 +149,7 @@ function treffer(e: PointerEvent, p: Punkt): number | null {
   if (id) return id;
   const S = sicht(), n = naechsteWand(S, z.g, p);
   if (n && n.dist < Math.max(0.12, 10 / z.cam.k)) return S.opens.find((o) => o.w === n.w.id && Math.abs(o.s - n.s) < o.l / 2)?.id ?? n.w.id;
-  return S.labels.find(({ r }) => r && p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3])?.id ?? null;
+  return S.labels.find((l) => imRaum(l, p))?.id ?? null;
 }
 
 function druecken(e: PointerEvent) {

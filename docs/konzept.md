@@ -36,7 +36,7 @@ die zuletzt freigegebene, unveränderliche Version, ohne Einkaufspreise.
 | Oberfläche | TypeScript, React | TypeScript; React folgt schrittweise |
 | 3D | Three.js | Three.js |
 | Rechenkern | eigenes TypeScript-Modul mit Tests | vorhanden |
-| IFC-Import | web-ifc | geplant, siehe [Etappe 6](etappe-6.md) |
+| IFC-Import | web-ifc | eingebaut, siehe [Etappe 6](etappe-6.md) |
 | Server | Node.js mit Hono | vorhanden |
 | Datenbank | PostgreSQL, Daten je Firma getrennt | vorhanden |
 | Auslieferung | Docker Compose | vorhanden |
@@ -56,6 +56,8 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
 | 2026-12-28 | Alte Projekte werden beim Lesen umgewandelt, nicht in der Datenbank | ein Weg für Browser, Server, Versionen und Kundenlinks |
 | 2026-12-28 | Projekte mit mehreren Geschossen und Unterverteilern vor dem IFC-Import | IFC-Modelle enthalten ganze Gebäude, Leitungen laufen zwischen den Geschossen |
+| 2026-12-28 | Aus IFC-Modellen werden Bauteile übernommen, die Datei selbst bleibt beim Nutzer | kleine Projekte, keine fremden Modelldaten auf dem Server |
+| 2026-12-28 | Zunächst nur Ein- und Mehrfamilienhäuser; Protokolle mit Unterschrift auf dem Bildschirm; Bestandsaufnahme auch ohne Netz | siehe [Erweiterungskonzept](erweiterungskonzept.md#entschieden-2026-12-28) |
 | 2026-12-28 | Sicherungen und Zuleitungen richten sich nach der höchsten gleichzeitigen Last je Raum | übliches Vorgehen in der Praxis; die App schlägt die Summe der Geräte vor, der Wert ist änderbar |
 | 2026-12-28 | Die App soll auch Bestand, Änderungen und Teilneubauten abdecken, mit Protokollen und revisionssicherer Ablage | im Alltag überwiegen oft Arbeiten an bestehenden Anlagen, siehe [Erweiterungskonzept](erweiterungskonzept.md) |
 | 2026-12-28 | Unterverteiler hängen immer direkt am Hauptverteiler | deckt Wohngebäude ab, Zuleitung und Spannungsfall bleiben nachvollziehbar |

@@ -38,6 +38,8 @@ export interface Oeffnung {
   s: number;
   /** Breite */
   l: number;
+  /** Unter- und Oberkante über dem Fußboden, sonst gelten übliche Höhen */
+  z?: [number, number];
 }
 
 export type WandGeraetTyp = 'socket' | 'switch' | 'big' | 'board' | 'sub';
@@ -112,13 +114,16 @@ export interface Beschriftung {
   y: number;
   name: string;
   r?: Rechteck;
+  /** Umriss auf den Innenseiten der Wände, für Räume aus einem Gebäudemodell */
+  p?: Punkt[];
   /** Höchste gleichzeitige Leistung im Raum in W; fehlt sie, gilt die Summe der Geräte */
   max?: number;
 }
 
 export interface Vorlage {
   id: string;
-  k: 'dxf' | 'img';
+  /** ifc: übrige Bauteile eines Gebäudemodells, schon im richtigen Maßstab */
+  k: 'dxf' | 'img' | 'ifc';
   w: number;
   h: number;
   /** Meter je Zeichnungseinheit */

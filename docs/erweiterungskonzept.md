@@ -198,7 +198,7 @@ Prüf-, Abnahme- und Übergabeprotokoll, Bestandsaufnahme, Befund und freigegebe
 | Prüfsummenkette | Jeder Eintrag enthält die Prüfsumme des vorigen. Eine Lücke oder Änderung fällt auf |
 | Sperre in der Datenbank | Ändern und Löschen ist für die App gesperrt, nicht nur in der Oberfläche |
 | Protokoll der Zugriffe | wer hat wann angelegt, abgeschlossen, korrigiert, ausgegeben |
-| Unterschrift | auf dem Bildschirm mit Name, Zeit und Konto; fortgeschrittene oder qualifizierte Signatur später möglich |
+| Unterschrift | auf dem Bildschirm mit Name, Zeit und Konto; entschieden, keine qualifizierte Signatur |
 | Nachweis nach außen | Prüfsumme auf dem PDF, Prüfseite in der App, optional Zeitstempel eines externen Dienstes |
 | Aufbewahrung | Frist je Dokumentart, von der Firma eingestellt; vorher kein Löschen |
 | Export | vollständiges Archiv mit PDF, Daten und Prüfsummen, lesbar ohne die App |
@@ -351,23 +351,27 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 
 **Empfehlung:** A und B zuerst, weil fast alles andere darauf aufbaut. Danach C, D und E als zusammenhängender Weg von der
 Bestandsaufnahme bis zum Protokoll. Die Grundlagen der Revisionssicherheit entstehen mit E, das Löschverbot kann früher kommen.
-F bis I folgen nach Bedarf. Der offene IFC-Import und die Kataloge lassen sich dazwischen einordnen.
+F bis I folgen nach Bedarf. Die Kataloge lassen sich dazwischen einordnen.
 
 **Voraussetzung für den echten Einsatz** ab Paket C: Eine Elektrofachkraft trägt die Werte der Regeldatei aus eigenen,
 lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 
+## Entschieden (2026-12-28)
+
+| Thema | Entscheidung |
+| --- | --- |
+| Reihenfolge | erst IFC-Import, dann Schaltungen und Großverbraucher |
+| Unterschrift | auf dem Bildschirm reicht, keine qualifizierte Signatur |
+| Baustelle ohne Netz | Bestandsaufnahme läuft ohne Verbindung weiter, auch bei kurzen Unterbrechungen |
+| Gebäudearten | zunächst nur Ein- und Mehrfamilienhäuser |
+| Kabelmanagement | auch Rohre, Kanäle und Dosen, nicht nur Kabelliste und Beschriftung |
+
 ## Offene Entscheidungen
 
-1. **Reihenfolge:** Zuerst Paket A und B, oder vorher den IFC-Import abschließen?
-2. **Unterschrift:** Reicht die Unterschrift auf dem Bildschirm, oder ist eine qualifizierte Signatur gewünscht? Letztere braucht einen
-   kostenpflichtigen Dienst.
-3. **Externer Zeitstempel:** Soll der Server Prüfsummen an einen Zeitstempeldienst senden dürfen?
-4. **Aufbewahrung:** Welche Fristen gelten im Betrieb je Dokumentart? Bitte mit Steuer- oder Rechtsberatung klären.
-5. **Baustelle ohne Netz:** Muss die Bestandsaufnahme ganz ohne Verbindung funktionieren?
-6. **Gebäudearten:** Nur Wohngebäude, oder auch Mehrfamilienhäuser und kleines Gewerbe?
-7. **Kabelmanagement:** Ist der Umfang in Abschnitt 10 gemeint, oder vor allem Kabelliste und Beschriftung?
-8. **Smart-Home:** Welche Systeme setzen Sie ein?
-9. **Prüfer:** Wer darf Prüfprotokolle abschließen: jeder Meister oder nur benannte Personen?
+1. **Externer Zeitstempel:** Soll der Server Prüfsummen an einen Zeitstempeldienst senden dürfen?
+2. **Aufbewahrung:** Welche Fristen gelten im Betrieb je Dokumentart? Bitte mit Steuer- oder Rechtsberatung klären.
+3. **Smart-Home:** Welche Systeme setzen Sie ein?
+4. **Prüfer:** Wer darf Prüfprotokolle abschließen: jeder Meister oder nur benannte Personen?
 
 ## Quellen
 

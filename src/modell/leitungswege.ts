@@ -101,8 +101,8 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
       if (vor && vor.k !== k) {
         const von = vor.s;
         kante('U' + vor.k, 'U' + k);
-        // Unten versperren Türen den Weg
-        if (!oeffnungen.some((o) => o.t === 'door' && o.s - o.l / 2 < s - 0.001 && o.s + o.l / 2 > von + 0.001)) kante('L' + vor.k, 'L' + k);
+        // Unten versperren Türen und bodentiefe Fenster den Weg
+        if (!oeffnungen.some((o) => oeffnungHoehe(o, f.H)[0] < ZONE && o.s - o.l / 2 < s - 0.001 && o.s + o.l / 2 > von + 0.001)) kante('L' + vor.k, 'L' + k);
       }
       vor = { s, k };
     }
