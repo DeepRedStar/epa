@@ -1,6 +1,7 @@
 /** Gemeinsamer Zustand der Oberfläche, Speicherung und Rückgängig. */
-import type { Punkt } from '../modell/typen';
+import type { Projekt, Punkt } from '../modell/typen';
 import type { Ebenen } from '../import/dxf';
+import { geschoss, geschossSicht, startGeschoss } from '../modell/geschosse';
 import { stromkreiseBilden, wegeBerechnen, type Stromkreise, type Weg } from '../modell/leitungswege';
 import { aufraeumen, leeresProjekt } from '../modell/projekt';
 import { projektPruefen, type Pruefung } from '../rechnen/pruefung';
@@ -11,7 +12,7 @@ import { browserAblage, type Ablage } from './ablage';
 
 export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check' | 'unterlagen';
 export type Werkzeug =
-  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'cable';
+  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'cable' | 'steig';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
 export interface Konto { name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string }
@@ -34,6 +35,10 @@ export const z = {
   konto: null as Konto | null,
   /** Projekt nur ansehen: kein Recht oder jemand anderes bearbeitet gerade */
   nurLesen: false,
+  /** Geschoss, das der Plan zeigt */
+  g: 0,
+  /** 3D zeigt alle Geschosse */
+  ganz: false,
   step: 'rooms' as Schritt,
   tool: 'select' as Werkzeug,
   /** Ausgewähltes Element */
@@ -60,7 +65,21 @@ export const z = {
   material: null as Materialliste | null,
 };
 
+/** Geschoss, an dem gearbeitet wird, und das Projekt mit nur diesem Geschoss */
+export const aktuell = () => geschoss(z.S, z.g) ?? z.S.geschosse[0];
+export const sicht = () => geschossSicht(z.S, aktuell().id);
+
+/** Lädt fehlende Vorlagen aller Geschosse */
+export async function vorlagenHolen(id: string, S: Projekt) {
+  await Promise.all(S.geschosse.map(async ({ bg }) => {
+    if (!bg || vorlagen[bg.id]) return;
+    const f = await z.ablage.vorlageLaden(id, bg.id);
+    if (f) vorlagen[bg.id] = f;
+  }));
+}
+
 export function berechnen() {
+  if (!geschoss(z.S, z.g)) z.g = startGeschoss(z.S);
   z.wege = wegeBerechnen(z.S);
   z.kreise = stromkreiseBilden(z.S);
   z.pruefung = z.regeln && projektPruefen(z.S, z.wege, z.kreise, z.regeln);

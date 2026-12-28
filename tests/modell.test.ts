@@ -23,8 +23,8 @@ describe('Leitungswege', () => {
   });
   it('findet keinen Weg zwischen getrennten Räumen', () => {
     const S = leeresProjekt();
-    raumAnlegen(S, [0, 0, 3, 3]);
-    raumAnlegen(S, [10, 0, 13, 3]);
+    raumAnlegen(S, 1, [0, 0, 3, 3]);
+    raumAnlegen(S, 1, [10, 0, 13, 3]);
     S.devs.push({ id: 90, t: 'board', w: S.walls[0].id, s: 1, d: 1, h: 1.4 }, { id: 91, t: 'socket', w: S.walls[4].id, s: 1, d: 1, h: 0.3 });
     offeneAnschliessen(S);
     const { p, wege } = rechnen(S);
@@ -58,8 +58,8 @@ describe('Stromkreise', () => {
 
 describe('Projekt bearbeiten', () => {
   it('teilt gemeinsame Wände und löscht nur die eigenen', () => {
-    const S = leeresProjekt(), a = raumAnlegen(S, [0, 0, 4, 3]);
-    raumAnlegen(S, [4, 0, 7, 3]);
+    const S = leeresProjekt(), a = raumAnlegen(S, 1, [0, 0, 4, 3]);
+    raumAnlegen(S, 1, [4, 0, 7, 3]);
     expect(S.walls).toHaveLength(7);
     loeschen(S, a.id);
     expect(S.walls).toHaveLength(4);
@@ -73,7 +73,7 @@ describe('Projekt bearbeiten', () => {
   });
   it('verbreitert einen Raum und schiebt den Rest mit', () => {
     const S = beispielProjekt();
-    strecken(S, [1, 0], [4.6, 6], 1);
+    strecken(S, 60, [1, 0], [4.6, 6], 1);
     expect(S.labels[0].r).toEqual([0, 0, 5.6, 6]);
     expect(S.labels[1].r).toEqual([5.6, 0, 9, 3]);
   });

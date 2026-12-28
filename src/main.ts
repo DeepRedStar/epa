@@ -16,10 +16,10 @@ import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
 import { versionenStarten } from './ui/versionen';
 import { werkzeugWaehlen } from './ui/werkzeuge';
 import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
-import { aendern, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
+import { aendern, aktuell, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
 
 zeichnerSetzen(() => {
-  if (z.step === 'import' && !z.S.bg) z.step = 'rooms';
+  if (z.step === 'import' && !aktuell().bg) z.step = 'rooms';
   berechnen();
   ansichtWaehlen(z.view);
   vorlageZeichnen();

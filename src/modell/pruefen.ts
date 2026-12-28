@@ -4,7 +4,8 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Aussenleiter, Belegung, Beschriftung, Geraet, KreisVorgaben, Leitung, Oeffnung, Projekt, Punkt, Rechteck, Verlegeart, Vorlage, Wand } from './typen';
+import type { Aussenleiter, Belegung, Beschriftung, Geraet, Geschoss, KreisVorgaben, Leitung, Oeffnung, Projekt, Punkt, Rechteck, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
+import { aufNeuenStand } from './geschosse';
 
 type Obj = Record<string, unknown>;
 const fehler = (was: string): never => { throw new DatenFehler(`Ungültige Projektdaten: ${was}`); };
@@ -21,7 +22,7 @@ const punkt = (v: unknown, was: string): Punkt => (Array.isArray(v) && v.length 
 const optional = <K extends string, T>(o: Obj, k: K, f: (v: unknown) => T): { [P in K]?: T } => (o[k] == null ? {} : ({ [k]: f(o[k]) } as { [P in K]?: T }));
 
 const wandLesen = (x: unknown): Wand => {
-  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)) };
+  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)) };
   return Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]) > 0 ? w : fehler('Wand ohne Länge');
 };
 const oeffnungLesen = (x: unknown): Oeffnung => {
@@ -34,7 +35,7 @@ const geraetLesen = (x: unknown): Geraet => {
     ...optional(o, 'name', (v) => text(v, was)), ...optional(o, 'p', (v) => zahl(v, was, 0, 1e6)),
     ...optional(o, 'ph', (v) => einer(v, [1, 3] as const, was)), ...optional(o, 'cos', (v) => zahl(v, was, 0.01, 1)),
   };
-  if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
+  if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
   return {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch,
@@ -57,7 +58,7 @@ const rechteckLesen = (v: unknown): Rechteck => {
 };
 const beschriftungLesen = (x: unknown): Beschriftung => {
   const o = obj(x, 'Raum');
-  return { id: ganz(o.id, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen) };
+  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen) };
 };
 const VORLAGE_ID = /^[\w-]{1,64}$/;
 export const vorlagenId = (v: unknown) => (typeof v === 'string' && VORLAGE_ID.test(v) ? v : fehler('Vorlage'));
@@ -67,6 +68,14 @@ const vorlageLesen = (x: unknown): Vorlage => {
     id: vorlagenId(o.id), k: einer(o.k, ['dxf', 'img'] as const, was), w: zahl(o.w, was, 0, 1e12), h: zahl(o.h, was, 0, 1e12),
     s: zahl(o.s, was, 0, 1e6), on: o.on === true, off: liste(o.off, was, (v) => text(v, was, 300)), ...(o.ok ? { ok: true } : {}),
   };
+};
+const geschossLesen = (x: unknown): Geschoss => {
+  const o = obj(x, 'Geschoss');
+  return { id: ganz(o.id, 'Geschoss'), name: text(o.name, 'Geschoss'), H: zahl(o.H, 'Raumhöhe', 1, 20), decke: zahl(o.decke, 'Decke', 0, 5), ...optional(o, 'bg', vorlageLesen) };
+};
+const steigLesen = (x: unknown): Steigpunkt => {
+  const o = obj(x, 'Steigpunkt');
+  return { id: ganz(o.id, 'Steigpunkt'), x: zahl(o.x, 'Steigpunkt'), y: zahl(o.y, 'Steigpunkt') };
 };
 const belegungLesen = (x: unknown): Belegung => {
   const o = obj(x, 'Belegung'), was = 'Belegung';
@@ -81,17 +90,19 @@ const belegungLesen = (x: unknown): Belegung => {
 const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
 
 export function projektLesen(x: unknown): Projekt {
-  const o = obj(x, 'Projekt');
+  const o = obj(aufNeuenStand(x), 'Projekt');
   const S: Projekt = {
-    name: text(o.name, 'Name'), H: zahl(o.H, 'Raumhöhe', 1, 20), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
+    name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen),
-    ...optional(o, 'bg', vorlageLesen), ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', (v) => ganz(v, 'Reihen', 1, 100)),
+    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', (v) => ganz(v, 'Reihen', 1, 100)),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
-  const ids = [S.walls, S.opens, S.devs, S.cables, S.labels].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
+  const geschosse = new Set(S.geschosse.map((g) => g.id));
+  if (!geschosse.size || [...S.walls, ...S.labels, ...S.devs.filter((d) => d.t === 'lamp')].some((e) => !geschosse.has(e.g))) fehler('Geschoss fehlt');
   // Verweise ins Leere würden die Darstellung abbrechen
   if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w))) fehler('Wand fehlt');
   if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');

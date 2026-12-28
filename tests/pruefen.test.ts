@@ -6,7 +6,9 @@ const BOESE = '"><img src=x onerror=alert(1)>';
 it('lässt gültige Projekte unverändert', () => {
   const S = beispielProjekt();
   offeneAnschliessen(S);
-  Object.assign(S, { kunde: 'Muster', adresse: 'Straße 1', preise: { steckdose: 4.35 }, reihen: 2, bg: { id: 'f1', k: 'img', w: 10, h: 10, s: 0.1, on: true, off: [], ok: true } });
+  Object.assign(S, { kunde: 'Muster', adresse: 'Straße 1', preise: { steckdose: 4.35 }, reihen: 2 });
+  S.steig.push({ id: 99, x: 1, y: 2 });
+  Object.assign(S.geschosse[0], { bg: { id: 'f1', k: 'img', w: 10, h: 10, s: 0.1, on: true, off: [], ok: true } });
   S.belegung = { fis: [{ id: 101, In: 40, kreise: [40] }], leiter: { 40: 2 } };
   S.cables[0].kreis = { A: 4, verlegeart: 'B2', gleich: 0.5 };
   expect(projektLesen(structuredClone(S))).toEqual(S);
@@ -25,7 +27,11 @@ it.each<[string, (S: any) => void]>([
   ['Leitung ohne Gerät', (S) => (S.cables[0].b = 999)],
   ['doppelte ID', (S) => (S.walls[1].id = 1)],
   ['Wand ohne Länge', (S) => (S.walls[0].b = [...S.walls[0].a])],
-  ['Vorlagen-ID mit Pfad', (S) => (S.bg = { id: '../x', k: 'img', w: 1, h: 1, s: 1, on: true, off: [] })],
+  ['Vorlagen-ID mit Pfad', (S) => (S.geschosse[0].bg = { id: '../x', k: 'img', w: 1, h: 1, s: 1, on: true, off: [] })],
+  ['Wand in unbekanntem Geschoss', (S) => (S.walls[0].g = 7)],
+  ['Leuchte in unbekanntem Geschoss', (S) => (S.devs[5].g = 7)],
+  ['kein Geschoss', (S) => (S.geschosse = [])],
+  ['Text als Steigpunkt', (S) => (S.steig = [{ id: 99, x: BOESE, y: 0 }])],
   ['fehlende Liste', (S) => delete S.walls],
 ])('weist ab: %s', (_, kaputt) => {
   const S = beispielProjekt();

@@ -9,7 +9,7 @@ import { anmeldeSeite, hatServer, rechtliches } from './konto';
 import { einpassen } from './plan';
 import { zugangEnde, zugangHolen } from './teilen';
 import { schritte, schrittWaehlen } from './werkzeuge';
-import { aendern, berechnen, vorlagen, z, type Schritt } from './zustand';
+import { aendern, aktuell, berechnen, vorlagen, vorlagenHolen, z, type Schritt } from './zustand';
 
 let projekte: ProjektInfo[] = [];
 const neuerName = () => $<HTMLInputElement>('np')?.value.trim() || 'Projekt ' + (projekte.length + 1);
@@ -19,7 +19,11 @@ let loeschen: string | null = null;
 /** Die AGPL verlangt, dass Nutzer einer gehosteten Version an deren Quellcode kommen. */
 const fuss = `<p class="note">Elektroplaner ${esc(__VERSION__)}, freie Software unter AGPL-3.0, ohne Gewähr. <a href="${esc(__QUELLCODE__)}">Quellcode</a> · <a href="lizenzen.txt">Fremde Lizenzen</a></p>`;
 
-function vorschau(walls: Wand[]) {
+function vorschau(alle: Wand[]) {
+  // Bei mehreren Geschossen das mit den meisten Wänden; ältere Projekte haben noch keine Angabe
+  const je = new Map<number | undefined, Wand[]>();
+  for (const w of alle) je.set(w.g, [...(je.get(w.g) ?? []), w]);
+  const walls = [...je.values()].sort((a, b) => b.length - a.length)[0] ?? [];
   const p = walls.flatMap((w) => [w.a, w.b]);
   if (!p.length) return '<svg viewBox="0 0 10 5"></svg>';
   const x = p.map((q) => +q[0]), y = p.map((q) => +q[1]), a = Math.min(...x) - 0.3, b = Math.min(...y) - 0.3;
@@ -36,17 +40,16 @@ async function anlegen(name: string, S: Projekt, step: Schritt = 'rooms') {
 async function oeffnen(id: string) {
   // Erst die Sperre, dann laden: danach kann niemand sonst den geladenen Stand ändern
   if (z.ablage.art === 'server') await zugangHolen(id);
-  const { S, step } = await z.ablage.laden(id), bg = S.bg;
-  if (bg && !vorlagen[bg.id]) {
-    const f = await z.ablage.vorlageLaden(id, bg.id);
-    if (f) vorlagen[bg.id] = f;
-  }
+  const { S, step } = await z.ablage.laden(id);
+  await vorlagenHolen(id, S);
   zeigen(id, S, step);
 }
 
 function zeigen(id: string, S: Projekt, step: Schritt) {
   z.P = { id };
   z.S = S;
+  z.g = 0;
+  z.ganz = false;
   z.step = step;
   z.undo = [];
   z.redo = [];
@@ -124,7 +127,7 @@ async function importieren(f: File) {
     vorlagen[id] = r.datei;
     toastWeg();
     await z.ablage.vorlageSpeichern(z.P!.id, id, r.datei);
-    aendern(() => { z.S.bg = { ...r.vorlage, id }; });
+    aendern(() => { aktuell().bg = { ...r.vorlage, id }; });
     schrittWaehlen('import');
     einpassen();
   } catch (e) {
@@ -195,7 +198,6 @@ export function startseiteStarten() {
     z.S.name = name;
     $<HTMLInputElement>('pname').value = name;
     toast('Das Projekt wurde inzwischen übernommen, geändert oder gelöscht. Ihr Stand ist als Kopie gesichert, dort arbeiten Sie jetzt weiter.', 9000);
-    const bg = z.S.bg;
-    if (bg && vorlagen[bg.id]) await z.ablage.vorlageSpeichern(neu, bg.id, vorlagen[bg.id]);
+    for (const { bg } of z.S.geschosse) if (bg && vorlagen[bg.id]) await z.ablage.vorlageSpeichern(neu, bg.id, vorlagen[bg.id]);
   });
 }

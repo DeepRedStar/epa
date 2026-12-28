@@ -1,5 +1,6 @@
 /** Wo Projekte liegen: im Browser oder auf dem Server. Beide Wege haben dieselbe Schnittstelle. */
 import type { Projekt, Wand } from '../modell/typen';
+import { aufNeuenStand } from '../modell/geschosse';
 import { $, toast } from './hilfen';
 import type { Schritt, VorlagenDatei } from './zustand';
 
@@ -29,7 +30,10 @@ const KEY = 'elektroplaner-2', dateiKey = (id: string) => 'elektroplaner-datei-'
 function lokalLaden(): Datenbank {
   try {
     const db = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (db?.projects) return db;
+    if (db?.projects) {
+      for (const p of db.projects) p.S = aufNeuenStand(p.S);
+      return db;
+    }
   } catch { /* nicht lesbar: leer beginnen */ }
   return { user: '', users: [], projects: [] };
 }
@@ -70,7 +74,7 @@ export const browserAblage: Ablage = {
   offen: () => false,
   async loeschen(id) {
     const p = finden(id);
-    if (p?.S.bg) localStorage.removeItem(dateiKey(p.S.bg.id));
+    for (const { bg } of p?.S.geschosse ?? []) if (bg) localStorage.removeItem(dateiKey(bg.id));
     db.projects = db.projects.filter((q) => q !== p);
     dbSpeichern();
   },
@@ -171,11 +175,11 @@ export const serverAblage: Ablage = {
   liste: async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean; verwalten: boolean; bearbeiten: boolean; geteilt: boolean; bearbeiter: string | null }[]>('GET', 'projekte'))
     .map((p) => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer, geteilt: p.geteilt, bearbeiter: p.bearbeiter, nurAnsehen: !p.bearbeiten, loeschbar: p.verwalten })),
   async laden(id) {
-    const p = await ruf<{ daten: Projekt; schritt: Schritt; version: number }>('GET', 'projekte/' + id);
-    stand = { id, version: p.version, text: packen(p.daten, p.schritt) };
+    const p = await ruf<{ daten: Projekt; schritt: Schritt; version: number }>('GET', 'projekte/' + id), S = aufNeuenStand(p.daten);
+    stand = { id, version: p.version, text: packen(S, p.schritt) };
     ausstehend = null;
     anzeigen('');
-    return { S: p.daten, step: p.schritt };
+    return { S, step: p.schritt };
   },
   async anlegen(S, step) {
     const p = await ruf<{ id: string; version: number }>('POST', 'projekte', { daten: S, schritt: step });
@@ -217,8 +221,10 @@ export async function lokaleUebernehmen() {
   for (const p of nurLokal()) {
     try {
       const { id } = await ruf<{ id: string }>('POST', 'projekte', { daten: p.S, schritt: p.step });
-      const v = p.S.bg && (await browserAblage.vorlageLaden(p.id, p.S.bg.id));
-      if (v) await ruf('PUT', `projekte/${id}/vorlagen/${p.S.bg!.id}`, v);
+      for (const { bg } of p.S.geschosse) {
+        const v = bg && (await browserAblage.vorlageLaden(p.id, bg.id));
+        if (v) await ruf('PUT', `projekte/${id}/vorlagen/${bg.id}`, v);
+      }
       p.uebernommen = true;
       n++;
     } catch (e) { fehler.push(`${p.S.name}: ${(e as Error).message}`); }

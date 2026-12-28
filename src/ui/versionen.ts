@@ -1,11 +1,12 @@
 /** Dialog „Versionen“: für Kunden freigeben, Kundenlink, frühere Stände. Nur mit Server. */
+import { aufNeuenStand } from '../modell/geschosse';
 import type { Projekt } from '../modell/typen';
 import { geladeneVersion, ruf } from './ablage';
 import { ansichtAusrichten } from './ansicht3d';
 import { $, esc, toast } from './hilfen';
 import { einpassen } from './plan';
 import { schrittWaehlen } from './werkzeuge';
-import { aendern, vorlagen, z } from './zustand';
+import { aendern, vorlagenHolen, z } from './zustand';
 
 interface Version { nr: number; erstellt: string; ersteller: string; notiz: string; hinweise: string[] }
 interface Daten { freigeben: boolean; link: boolean; token: string | null; versionen: Version[] }
@@ -39,12 +40,11 @@ async function laden() {
 }
 
 async function wiederherstellen(nr: number) {
-  const v = await ruf<{ daten: Projekt }>('GET', `projekte/${id}/versionen/${nr}`), bg = v.daten.bg;
-  const f = bg && !vorlagen[bg.id] ? await z.ablage.vorlageLaden(id, bg.id) : null;
+  const v = await ruf<{ daten: Projekt }>('GET', `projekte/${id}/versionen/${nr}`), S = aufNeuenStand(v.daten);
+  await vorlagenHolen(id, S);
   if (z.P?.id !== id || z.nurLesen) throw Error('Sie bearbeiten das Projekt gerade nicht.');
-  if (bg && f) vorlagen[bg.id] = f;
   $<HTMLDialogElement>('versionenDialog').close();
-  aendern(() => { z.S = v.daten; z.sel = z.from = null; });
+  aendern(() => { z.S = S; z.sel = z.from = null; });
   schrittWaehlen(z.step);
   einpassen();
   ansichtAusrichten();

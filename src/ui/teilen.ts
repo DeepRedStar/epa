@@ -4,7 +4,7 @@ import { $, esc, toast } from './hilfen';
 import { finden } from '../modell/projekt';
 import { startseite } from './startseite';
 import { schrittWaehlen } from './werkzeuge';
-import { vorlagen, z } from './zustand';
+import { vorlagenHolen, z } from './zustand';
 
 type Recht = 'lesen' | 'bearbeiten';
 interface Person { id: string; name: string; email: string; rolle: string; recht: Recht | null; besitzer: boolean }
@@ -47,10 +47,9 @@ export function zugangEnde() {
 
 /** Holt den Stand vom Server und behält dabei Schritt, Ausschnitt und Auswahl */
 async function neuLaden(id: string) {
-  const { S } = await z.ablage.laden(id), bg = S.bg;
-  const f = bg && !vorlagen[bg.id] ? await z.ablage.vorlageLaden(id, bg.id) : null;
+  const { S } = await z.ablage.laden(id);
+  await vorlagenHolen(id, S);
   if (z.P?.id !== id) return;
-  if (bg && f) vorlagen[bg.id] = f;
   const sel = z.sel;
   z.S = S;
   z.undo = [];

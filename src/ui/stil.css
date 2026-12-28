@@ -26,7 +26,8 @@ header h1 input:hover{border-color:var(--line)}
 .hint{position:absolute;left:12px;top:12px;right:12px;margin:0;pointer-events:none;font-weight:500}
 .hint span{background:var(--panel);padding:5px 10px;border-radius:6px;display:inline-block;border:1px solid var(--line)}
 .zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
-.zoom button{min-width:44px}
+.zoom button{min-width:44px}#d3 .zoom{left:12px;flex-wrap:wrap;justify-content:flex-end;pointer-events:none}#d3 .zoom button{pointer-events:auto}
+.row[aria-current=true]{color:var(--acc)}#panel summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--acc);font-weight:600}
 #panel{grid-area:p;overflow:auto;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);padding:16px 16px 0}
 #panel h2{font-size:18px;margin:0 0 10px}#panel section+section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
 #panel label{display:block;margin-bottom:10px;font-size:14px;color:var(--mute)}#panel label input{color:var(--ink);font-size:16px;margin-top:2px}
@@ -44,7 +45,8 @@ header{gap:5px;padding:6px 16px}header h1 input{font-size:16px;padding:0 4px}.sp
 input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--acc)}
 select{font:inherit;color:inherit;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--paper);padding:0 8px;width:100%}
 .go{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
-#steps{grid-area:s;display:flex;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);padding:0 12px}
+#leiste{grid-area:s;display:flex;align-items:center;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);padding-right:12px}#gs{flex:none;width:auto;max-width:42%;height:38px;font-weight:600}
+#steps{flex:1;display:flex;overflow-x:auto;padding:0 12px}
 #steps button{flex:none;border:0;border-radius:0;background:none;border-bottom:4px solid transparent;min-height:46px;color:var(--mute)}
 #steps button[aria-current=step]{border-bottom-color:var(--acc);color:var(--ink);font-weight:700}
 #steps .ok::after{content:" ✓";color:var(--acc);font-weight:700}
@@ -101,7 +103,7 @@ dialog .person{display:flex;gap:10px;align-items:center;min-height:62px;border-b
 dialog label{display:block;margin:0 0 10px;font-size:14px;color:var(--mute)}dialog label input{color:var(--ink);font-size:16px;margin-top:2px}dialog .knoepfe{flex-wrap:wrap;margin-top:14px}dialog .knoepfe.links{justify-content:flex-start;margin-top:0}
 dialog .platz ul,dialog details ul{margin:6px 0;padding-left:20px}dialog details{font-size:14px}dialog summary{cursor:pointer;color:var(--acc)}
 .knopf{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 14px;font-weight:500;color:inherit;text-decoration:none}
-.kunde #back,.kunde header button,.kunde #tools,.kunde header .seg{display:none}.kunde header h1{max-width:none}.kunde header h1 input{opacity:1;color:var(--ink);border-color:transparent}
+.kunde #back,.kunde #haus,.kunde header button,.kunde #tools,.kunde header .seg{display:none}.kunde header h1{max-width:none}.kunde header h1 input{opacity:1;color:var(--ink);border-color:transparent}
 .kunde #app{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 330px;grid-template-areas:"h h" "s s" "v p"}.kunde #panel a{color:inherit}
 @media(max-width:1020px){.kunde #app{grid-template:auto auto minmax(0,1fr) 34%/minmax(0,1fr);grid-template-areas:"h" "s" "v" "p"}}
 

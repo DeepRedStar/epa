@@ -4,6 +4,7 @@ import { finden, geraet, geraetName, neueId } from '../modell/projekt';
 import { kreisVerschieben, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
 import { $, esc, farbe, kurz, toast, zahl } from './hilfen';
 import { aendern, z, zeichnen } from './zustand';
+import { auswaehlen } from './werkzeuge';
 
 const flaeche = $('vt');
 
@@ -119,7 +120,7 @@ export function verteilerplanStarten() {
     if (gezogen) { gezogen = false; return; }
     const d = (e.target as Element).closest('button')?.dataset;
     if (!d) return;
-    if (d.ls) { z.sel = +d.ls; zeichnen(); }
+    if (d.ls) auswaehlen(+d.ls);
     else if (d.fiWeg != null) belegungAendern((b) => { b.fis.splice(+d.fiWeg!, 1); });
     else if (d.fiNeu != null) fiHinzufuegen();
   });

@@ -5,8 +5,24 @@ export type Punkt3 = [number, number, number];
 /** x0, y0, x1, y1 auf den Wandmitten */
 export type Rechteck = [number, number, number, number];
 
+/** Ein Geschoss. Lage und Reihenfolge ergeben sich aus der Liste im Projekt, von unten nach oben. */
+export interface Geschoss {
+  id: number;
+  name: string;
+  /** Raumhöhe */
+  H: number;
+  /** Stärke der Decke darüber */
+  decke: number;
+  bg?: Vorlage;
+}
+
+/** Hier laufen Leitungen senkrecht durch alle Geschosse, in denen eine Wand in der Nähe steht. */
+export interface Steigpunkt { id: number; x: number; y: number }
+
 export interface Wand {
   id: number;
+  /** Geschoss-ID */
+  g: number;
   a: Punkt;
   b: Punkt;
   /** Wanddicke, sonst gilt WANDDICKE */
@@ -52,6 +68,8 @@ export interface WandGeraet extends Elektrisch {
 export interface Leuchte extends Elektrisch {
   id: number;
   t: 'lamp';
+  /** Geschoss-ID */
+  g: number;
   x: number;
   y: number;
 }
@@ -85,6 +103,8 @@ export interface Leitung {
 
 export interface Beschriftung {
   id: number;
+  /** Geschoss-ID */
+  g: number;
   x: number;
   y: number;
   name: string;
@@ -124,8 +144,10 @@ export interface Belegung {
 
 export interface Projekt {
   name: string;
-  /** Raumhöhe */
-  H: number;
+  /** Von unten nach oben, mindestens eines */
+  geschosse: Geschoss[];
+  /** Eigene Steigpunkte; ohne schlägt die App einen vor */
+  steig: Steigpunkt[];
   /** Zuschlag auf Leitungen in % */
   waste: number;
   /** zuletzt vergebene ID */
@@ -135,7 +157,6 @@ export interface Projekt {
   devs: Geraet[];
   cables: Leitung[];
   labels: Beschriftung[];
-  bg?: Vorlage;
   /** Fehlt sie, verteilt die App automatisch */
   belegung?: Belegung;
   /** Reihen im Verteiler, sonst so viele wie nötig */

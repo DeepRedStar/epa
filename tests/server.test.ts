@@ -253,7 +253,8 @@ describe('Versionen und Kundenlink', () => {
   let id = '', token = '', version = 1;
   const S = beispielProjekt();
   offeneAnschliessen(S);
-  Object.assign(S, { name: 'Haus K', kunde: 'Familie Muster', preise: { steckdose: 47.11 }, bg: { id: 'f1', k: 'img', w: 1, h: 1, s: 1, on: true, off: [] } });
+  Object.assign(S, { name: 'Haus K', kunde: 'Familie Muster', preise: { steckdose: 47.11 } });
+  Object.assign(S.geschosse[0], { bg: { id: 'f1', k: 'img', w: 1, h: 1, s: 1, on: true, off: [] } });
   S.devs[0].name = 'Internes Gerät';
   const freigeben = (b: Besucher, mehr: object = {}) => b.ruf('POST', `/projekte/${id}/versionen`, { version, notiz: 'Geheime Notiz', ...mehr });
   const sichern = async () => { version = (await azubi.ruf('PUT', '/projekte/' + id, { daten: S, version, fenster: F1 })).d.version; };

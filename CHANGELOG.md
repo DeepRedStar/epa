@@ -2,8 +2,25 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
-## Unveröffentlicht
+## 0.9.0 – 2026-12-28
 
+Mehrere Geschosse (Etappe 6, Teilschritt 1).
+
+### Neu
+
+- Projekte mit mehreren Geschossen: anlegen, benennen, umschalten, löschen; Raumhöhe und Deckenstärke je Geschoss
+- Neues Geschoss leer, mit den Außenwänden oder mit allen Wänden und Räumen des gewählten Geschosses
+- Beim Anlegen der Räume scheint das Nachbargeschoss blass durch, neue Wände rasten an seinen Ecken ein
+- Leitungen laufen über Steigpunkte in andere Geschosse; ohne eigenen schlägt die App einen am Verteiler vor
+- 3D-Ansicht für ein Geschoss oder das ganze Haus, auch in der Kundenansicht
+- Installationsplan mit einem Blatt je Geschoss
+- Eine Vorlage je Geschoss
+
+### Geändert
+
+- Datenmodell: Wände, Räume und Leuchten gehören zu einem Geschoss, Raumhöhe und Vorlage liegen am Geschoss.
+  Vorhandene Projekte, Versionen und Kundenlinks werden beim Lesen umgewandelt. Ein Projekt, das mit 0.9.0
+  gespeichert wurde, lässt sich mit älteren Versionen nicht mehr öffnen.
 - Entscheidungen und Teilschritte für Etappe 6 dokumentiert
 
 ## 0.8.0 – 2026-12-28

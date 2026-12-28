@@ -1,6 +1,6 @@
 # Etappe 6: Mehrere Geschosse, Unterverteiler und IFC-Import
 
-Stand: geplant, noch nicht gebaut.
+Stand: Teilschritt 1 ist fertig, die übrigen sind geplant.
 
 ## Entschieden (2026-12-28)
 
@@ -29,10 +29,23 @@ Stand: geplant, noch nicht gebaut.
 
 ## Teilschritte
 
-1. **Geschosse:** Datenmodell, Umschalter im Plan, Steigpunkte, Leitungswege über Geschosse, 3D-Ansicht, Unterlagen, Kundenansicht.
+1. **Geschosse (fertig):** Datenmodell, Umschalter im Plan, Steigpunkte, Leitungswege über Geschosse, 3D-Ansicht, Unterlagen, Kundenansicht.
 2. **Unterverteiler:** Zuleitung, Vorsicherung, Spannungsfall über beide Strecken, Verteilerpläne.
 3. **IFC-Import, Gebäude:** Geschosse, Wände, Öffnungen, Räume, Vorlage.
 4. **IFC-Import, Elektrogeräte:** Steckdosen, Schalter, Leuchten und Verteiler erkennen und zuordnen.
+
+## Geschosse und Steigpunkte im Einzelnen
+
+- Die Liste der Geschosse geht von unten nach oben. Der Fußboden des untersten liegt auf 0, jedes weitere um
+  Raumhöhe und Deckenstärke höher.
+- Ein Steigpunkt gilt für das ganze Haus. Er erreicht ein Geschoss, wenn dort höchstens 0,5 m entfernt eine Wand
+  steht, die an dieser Stelle weder Tür noch Fenster hat.
+- Leitungen dürfen kein Geschoss überspringen, das der Steigpunkt nicht erreicht.
+- Außenwände erkennt die App daran, dass man von außerhalb des Grundrisses an sie herankommt. Hat der Grundriss
+  Lücken, gelten auch Innenwände als außen.
+- Türen, Fenster und Geräte werden nie in ein neues Geschoss kopiert.
+- Maße ändern sich nur im eigenen Geschoss. Steigpunkte bleiben dabei stehen.
+- Deckendurchbrüche und Brandschutz an Decken prüft die App nicht.
 
 ## Baustein
 

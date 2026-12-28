@@ -1,9 +1,11 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
-import type { Geraet, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
-import { laenge, oeffnungHoehe, type Projektion } from '../modell/geometrie';
-import { geraet, geraetName, GERAETE, istGeraetTyp, neueId, verbunden, verteiler } from '../modell/projekt';
+import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
+import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
+import { anStelle, laenge, oeffnungHoehe, type Projektion } from '../modell/geometrie';
+import { keinWegText } from '../modell/leitungswege';
+import { finden, geraet, geraetName, GERAETE, istGeraetTyp, neueId, verbunden, verteiler } from '../modell/projekt';
 import { $, toast } from './hilfen';
-import { aendern, speichern, z, zeichnen, type Schritt, type Werkzeug } from './zustand';
+import { aendern, aktuell, sicht, speichern, z, zeichnen, type Schritt, type Werkzeug } from './zustand';
 
 interface WerkzeugInfo { name: string; bild: string; hinweis: string }
 export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
@@ -20,6 +22,7 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
   big: { name: 'Großgerät', bild: '<path d="M4 5h16v14H4zM13 7l-4 6h6l-4 5"/>', hinweis: 'Herd, Wallbox oder Ähnliches: auf die Wand tippen' },
   board: { name: 'Verteiler', bild: '<path d="M4 4h16v16H4zM4 12h16M9 4v8M14 4v8"/>', hinweis: 'Auf die Wand tippen; es gibt einen Verteiler pro Projekt' },
   cable: { name: 'Leitung', bild: '<path d="M4 19c0-9 16-5 16-14"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>', hinweis: 'Erst das eine Gerät antippen, dann das andere oder den Verteiler' },
+  steig: { name: 'Steigpunkt', bild: '<circle cx="12" cy="12" r="9"/><path d="M12 17V7M8 11l4-4 4 4"/>', hinweis: 'An die Wand tippen, an der Leitungen in andere Geschosse laufen' },
 };
 
 export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> = {
@@ -27,17 +30,43 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name'] },
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
   devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'socket', 'switch', 'lamp', 'big'] },
-  cables: { name: 'Leitungen', werkzeuge: ['select', 'cable'] },
+  cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'steig'] },
   verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
   unterlagen: { name: 'Unterlagen', werkzeuge: [] },
 };
-export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) => k !== 'import' || z.S.bg);
+export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) => k !== 'import' || aktuell().bg);
+
+/** Geschosse, in denen ein Element zu sehen ist */
+function geschosseVon(id: number): number[] {
+  const S = z.S, t = finden(S, id);
+  if (!t) return [];
+  if (t.k === 'walls' || t.k === 'labels') return [t.o.g];
+  if (t.k === 'opens') return [S.walls.find((w) => w.id === t.o.w)!.g];
+  if (t.k === 'devs') return [geschossVon(S, t.o)];
+  if (t.k === 'cables') return z.wege.get(id)?.g ?? [t.o.a, t.o.b].map((d) => geschossVon(S, geraet(S, d)!));
+  return S.geschosse.map((g) => g.id);
+}
+/** Wählt aus und wechselt dafür nötigenfalls das Geschoss */
+export function auswaehlen(id: number | null) {
+  z.sel = id;
+  const g = id == null ? [] : geschosseVon(id);
+  if (g.length && !g.includes(z.g)) z.g = g[0];
+  zeichnen();
+}
+
+export function geschossWaehlen(g: number) {
+  z.g = g;
+  // Eine angefangene Leitung bleibt: Sie darf in ein anderes Geschoss führen
+  z.sel = z.drag = z.ptr = null;
+  z.cal = [];
+  zeichnen();
+}
 
 export const offeneGeraete = () => z.S.devs.filter((d) => d.t !== 'board' && !z.kreise.vonGeraet.has(d.id));
 
 export const FERTIG: Record<Schritt, () => boolean> = {
-  import: () => z.S.walls.length > 0,
+  import: () => sicht().walls.length > 0,
   rooms: () => z.S.walls.length > 0,
   openings: () => z.S.opens.length > 0,
   devices: () => !!verteiler(z.S) && z.S.devs.length > 1,
@@ -63,12 +92,12 @@ export function werkzeugWaehlen(t: Werkzeug) {
 export function schrittWaehlen(k: Schritt) {
   if (!z.S.walls.length && k !== 'import' && k !== 'rooms') return toast('Legen Sie zuerst einen Raum an.');
   z.step = k;
-  z.sel = k === 'rooms' ? z.S.labels.filter((l) => l.r).pop()?.id ?? null : null;
-  $('tools').innerHTML = SCHRITTE[k].werkzeuge.filter((t) => !z.nurLesen || t === 'select').map((t) =>
+  z.sel = k === 'rooms' ? sicht().labels.filter((l) => l.r).pop()?.id ?? null : null;
+  $('tools').innerHTML = SCHRITTE[k].werkzeuge.filter((t) => (!z.nurLesen || t === 'select') && (t !== 'steig' || z.S.geschosse.length > 1)).map((t) =>
     `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${WERKZEUGE[t].bild}</svg>${WERKZEUGE[t].name}</button>`).join('');
   const start: Partial<Record<Schritt, Werkzeug>> = { openings: 'door', devices: verteiler(z.S) ? 'socket' : 'board', cables: 'cable' };
   speichern();
-  werkzeugWaehlen(z.nurLesen ? 'select' : k === 'import' && z.S.bg?.k === 'img' ? 'scale' : start[k] ?? 'select');
+  werkzeugWaehlen(z.nurLesen ? 'select' : k === 'import' && aktuell().bg?.k === 'img' ? 'scale' : start[k] ?? 'select');
   $('panel').scrollTop = 0;
 }
 
@@ -86,7 +115,7 @@ export function verbinden(d?: Geraet) {
         z.S.cables.push({ id, a, b: d.id });
         z.sel = id;
       });
-      if (!z.wege.get(z.sel!)) toast('Kein Weg gefunden: Die Wände sind nicht verbunden.');
+      if (!z.wege.get(z.sel!)) toast(keinWegText(z.S, finden(z.S, z.sel)!.o as Leitung), 6000);
       return hinweisZeigen();
     }
   }
@@ -94,10 +123,10 @@ export function verbinden(d?: Geraet) {
   hinweisZeigen();
 }
 
-export function leuchteSetzen(p: Punkt) {
+export function leuchteSetzen(p: Punkt, g = z.g) {
   aendern(() => {
     z.sel = neueId(z.S);
-    z.S.devs.push({ id: z.sel, t: 'lamp', x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10 });
+    z.S.devs.push({ id: z.sel, t: 'lamp', g, x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10 });
   });
 }
 
@@ -115,10 +144,17 @@ export function setzen(n: Projektion) {
       z.sel = o.id;
     });
   }
+  if (t === 'steig') {
+    const [x, y] = anStelle(n.w, s), da = steigVorhanden(z.S, [x, y]);
+    if (da) { z.sel = da.id; return zeichnen(); }
+    if (!steigAnschluss(z.S, { id: 0, x, y }, n.w.g)) return toast('Hier ist eine Tür oder ein Fenster.');
+    aendern(() => { z.sel = neueId(z.S); z.S.steig.push({ id: z.sel, x, y }); });
+    return werkzeugWaehlen('cable');
+  }
   if (!istGeraetTyp(t) || t === 'lamp') return;
   const typ: WandGeraetTyp = t, h = GERAETE[typ].hoehe;
   const imWeg = z.S.opens.some((o) => {
-    const [u, ob] = oeffnungHoehe(o, z.S.H);
+    const [u, ob] = oeffnungHoehe(o, geschoss(z.S, n.w.g)!.H);
     return o.w === n.w.id && Math.abs(o.s - s) < o.l / 2 && h > u && h < ob;
   });
   if (imWeg) return toast('Hier ist eine Tür oder ein Fenster.');

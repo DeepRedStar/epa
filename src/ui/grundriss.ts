@@ -1,14 +1,15 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
 import type { Geraet, Leitung, Projekt, Punkt, Rechteck } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
-import { anStelle, dicke, richtung, WANDDICKE } from '../modell/geometrie';
+import { geschossVon, steigpunkte } from '../modell/geschosse';
+import { abstand, anStelle, dicke, richtung, WANDDICKE } from '../modell/geometrie';
 import { geraet, wand } from '../modell/projekt';
 import { esc, zahl } from './hilfen';
 
 /** Symbolmitte eines Geräts, vor die Wand gerückt */
-export function symbolOrt(S: Projekt, d: Geraet, abstand = 0.14): Punkt {
+export function symbolOrt(S: Projekt, d: Geraet, vor = 0.14): Punkt {
   if (d.t === 'lamp') return [d.x, d.y];
-  const w = wand(S, d.w)!, u = richtung(w), p = anStelle(w, d.s), f = dicke(w) / 2 + abstand;
+  const w = wand(S, d.w)!, u = richtung(w), p = anStelle(w, d.s), f = dicke(w) / 2 + vor;
   return [p[0] - u[1] * d.d * f, p[1] + u[0] * d.d * f];
 }
 
@@ -49,7 +50,24 @@ export const raeumeSvg = (S: Projekt, sel: number | null = null) => S.labels.map
   + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l.r)}</text>` : '')).join('');
 
 /** Verlauf einer Leitung im Plan; Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben */
-export function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[] {
+function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[] {
   const A = symbolOrt(S, geraet(S, c.a)!), B = symbolOrt(S, geraet(S, c.b)!), v = (((kreis ?? 0) % 4) - 1.5) * 0.045;
   return weg ? [A, ...weg.pts.slice(1, -1).map((q): Punkt => [q[0] + v, q[1] + v]), B] : [A, B];
 }
+
+/** Die Stücke einer Leitung, die im Geschoss g liegen. Ohne Weg bleibt über Geschosse hinweg nur der Punkt am Gerät. */
+export function leitungsZuege(S: Projekt, g: number, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[][] {
+  const p = leitungsPunkte(S, c, weg, kreis), orte = weg?.g ?? [c.a, c.b].map((id) => geschossVon(S, geraet(S, id)!));
+  const zuege: Punkt[][] = [];
+  p.forEach((q, i) => {
+    if (orte[i] !== g) return;
+    if (i && orte[i - 1] === g) zuege.at(-1)!.push(q); else zuege.push([q]);
+  });
+  // Senkrecht durchlaufende Leitungen sind im Plan nur der Steigpunkt
+  return weg ? zuege.filter((z) => z.some((q) => abstand(q, z[0]) > 0.01)) : zuege;
+}
+
+/** Steigpunkte; der Vorschlag der App ist gestrichelt */
+export const steigSvg = (S: Projekt, sel: number | null = null) => steigpunkte(S).map((s) =>
+  `<g${s.id ? ` data-id="${s.id}"` : ''} transform="translate(${s.x} ${s.y})" fill="var(--paper)" stroke="${sel === s.id && s.id ? 'var(--acc)' : 'var(--ink)'}" stroke-width=".035" stroke-linecap="round" stroke-linejoin="round"><circle r=".17"${s.id ? '' : ' stroke-dasharray=".07 .06"'}/>${STEIG}</g>`).join('');
+export const STEIG = '<path d="M0 .1V-.1M-.06 -.04L0 -.1L.06 -.04" fill="none"/>';

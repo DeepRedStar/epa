@@ -1,9 +1,11 @@
 /** Kundenansicht einer freigegebenen Version: 3D-Ansicht, Installationsplan, Materialliste ohne Preise. */
+import { aufNeuenStand } from '../modell/geschosse';
 import type { Kundenstand } from '../rechnen/freigabe';
 import { ruf } from './ablage';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse } from './ansicht3d';
+import { geschossListe } from './geschossliste';
 import { $, esc } from './hilfen';
-import { blaetterHtml, drucken, installationsplan, materialblatt, vorschauAnpassen, warntext } from './unterlagen';
+import { blaetterHtml, drucken, installationsplaene, materialblatt, vorschauAnpassen, warntext } from './unterlagen';
 import { berechnen, z, zeichnerSetzen } from './zustand';
 
 interface Antwort { nr: number; erstellt: string; stand: Kundenstand; firma: string; telefon: string; email: string; rechtliches?: { impressum?: string; datenschutz?: string } }
@@ -15,9 +17,10 @@ function zeichnen() {
   $('steps').innerHTML = (Object.keys(REITER) as (keyof typeof REITER)[]).map((k) => `<button data-reiter="${k}"${k === reiter ? ' aria-current="step"' : ''}>${REITER[k]}</button>`).join('');
   $('d3').hidden = reiter !== 'd3';
   $('ul').hidden = reiter === 'd3';
+  geschossListe(reiter === 'd3', true);
   if (reiter === 'd3') { ansichtGroesse(); ansichtBauen(); } else {
-    const blatt = reiter === 'plan' ? installationsplan(a.stand.kreise) : materialblatt({ positionen: a.stand.positionen, hinweise: [], summe: 0, ohnePreis: 0 }, false);
-    $('ul').innerHTML = blaetterHtml([blatt], warnung, `${esc([a.firma, a.telefon, a.email].filter(Boolean).join(', '))}`, `Version ${a.nr} vom ${datum}`);
+    const blaetter = reiter === 'plan' ? installationsplaene(a.stand.kreise) : [materialblatt({ positionen: a.stand.positionen, hinweise: [], summe: 0, ohnePreis: 0 }, false)];
+    $('ul').innerHTML = blaetterHtml(blaetter, warnung, `${esc([a.firma, a.telefon, a.email].filter(Boolean).join(', '))}`, `Version ${a.nr} vom ${datum}`);
     vorschauAnpassen();
   }
   $('panel').innerHTML = `<section><h2>${esc(z.S.name)}</h2>${z.S.adresse ? `<p>${esc(z.S.adresse)}</p>` : ''}<p>Version ${a.nr} vom ${datum}</p>${reiter === 'd3' ? '' : '<button class="go" id="kundePdf">Drucken oder als PDF speichern</button>'}<p class="note">${warnung}</p></section>`
@@ -38,7 +41,8 @@ export async function kundenansicht(): Promise<boolean> {
     $('home').innerHTML = `<div class="top b"><div class="in"><h1>Plan nicht verfügbar</h1><p>${esc((e as Error).message)}</p></div></div>`;
     return true;
   }
-  z.S = a.stand.projekt;
+  z.S = aufNeuenStand(a.stand.projekt);
+  z.ganz = z.S.geschosse.length > 1;
   z.nurLesen = true;
   $('home').hidden = $('p2').hidden = true;
   document.title = z.S.name;
@@ -49,6 +53,13 @@ export async function kundenansicht(): Promise<boolean> {
   zeichnerSetzen(zeichnen);
   zeichnen();
   ansichtAusrichten();
+  $('gs').onchange = (e) => {
+    const g = +(e.target as HTMLSelectElement).value;
+    z.ganz = !g;
+    if (g) z.g = g;
+    zeichnen();
+    ansichtAusrichten();
+  };
   $('steps').onclick = (e) => {
     const k = (e.target as HTMLElement).dataset.reiter as keyof typeof REITER | undefined;
     if (k) { reiter = k; zeichnen(); $('ul').scrollTop = 0; }
