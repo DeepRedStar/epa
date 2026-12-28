@@ -105,6 +105,23 @@ export interface Vorlage {
   ok?: boolean;
 }
 
+export type Aussenleiter = 1 | 2 | 3;
+
+export interface FiGruppe {
+  id: number;
+  /** Nennstrom in A */
+  In: number;
+  /** Stromkreise in Einbaureihenfolge, benannt nach ihrer ersten Leitung */
+  kreise: number[];
+}
+
+/** Von Hand gewählte Belegung des Verteilers */
+export interface Belegung {
+  fis: FiGruppe[];
+  /** Außenleiter einphasiger Stromkreise */
+  leiter: Record<number, Aussenleiter>;
+}
+
 export interface Projekt {
   name: string;
   /** Raumhöhe */
@@ -119,4 +136,8 @@ export interface Projekt {
   cables: Leitung[];
   labels: Beschriftung[];
   bg?: Vorlage;
+  /** Fehlt sie, verteilt die App automatisch */
+  belegung?: Belegung;
+  /** Reihen im Verteiler, sonst so viele wie nötig */
+  reihen?: number;
 }

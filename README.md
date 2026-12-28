@@ -7,7 +7,17 @@ setzen, Leitungen ziehen, Dimensionierung prüfen.
 > Auch mit echten Werten ersetzt die App keine Fachprüfung; die Verantwortung für die
 > Anlage bleibt bei der Elektrofachkraft.
 
-## Starten
+## Selbst hosten
+
+Mit Docker, aus dem Ordner des Repos:
+
+```bash
+docker compose up -d
+```
+
+Danach <http://localhost:8080> öffnen. Mehr dazu: [Selbst hosten](docs/selbst-hosten.md).
+
+## Entwickeln
 
 Benötigt Node.js 22 oder neuer.
 
@@ -29,9 +39,9 @@ npm run dev
 | --- | --- | --- |
 | 1 | Prototyp: Räume, 3D, Geräte, Leitungen, Längen | fertig |
 | 2 | Rechenkern: Querschnitt, Absicherung, Spannungsfall | fertig, mit Platzhalterwerten |
-| 3 | Verteiler | offen |
+| 3 | Verteiler: Automatik, Belegung von Hand, Prüfung | fertig, mit Platzhalterwerten |
 | 4 | Unterlagen als PDF | offen |
-| 5 | Server, Nutzer, Teilen, Docker | offen |
+| 5 | Server, Nutzer, Teilen, Docker | Docker-Paket fertig, Rest offen |
 | 6 | IFC-Import | offen |
 | 7 | Kataloge und Preise | offen |
 
@@ -55,7 +65,11 @@ Projekte liegen vorerst nur im Browser (localStorage). DWG-Dateien bitte als DXF
 - [Änderungsprotokoll](CHANGELOG.md)
 - [Konzept, technischer Teil](docs/konzept.md)
 - [Rechenkern und Regeldatei](docs/rechenkern.md)
+- [Verteiler](docs/verteiler.md)
+- [Selbst hosten mit Docker](docs/selbst-hosten.md)
 
 ## Lizenz
 
-Noch nicht festgelegt. Bis dahin sind alle Rechte vorbehalten.
+[AGPL-3.0](LICENSE): Jeder darf die App nutzen, selbst hosten, ändern und weitergeben. Wer eine geänderte
+Version weitergibt oder als Webdienst anbietet, muss deren Quellcode offenlegen. Ohne Gewähr.
+Fremde Bausteine stehen in [public/lizenzen.txt](public/lizenzen.txt).

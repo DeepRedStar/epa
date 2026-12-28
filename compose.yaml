@@ -1,0 +1,11 @@
+services:
+  elektroplaner:
+    image: ghcr.io/deepredstar/epa:latest
+    # Ohne fertiges Image wird aus dem Quellcode gebaut
+    build: .
+    ports:
+      - "${PORT:-8080}:8080"
+    restart: unless-stopped
+    # Eigene Regeldatei einbinden (nicht ins Repo legen):
+    # volumes:
+    #   - ./regeln.lokal.json:/usr/share/nginx/html/regeln/regeln.json:ro

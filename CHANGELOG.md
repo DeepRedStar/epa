@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.3.0 – 2026-12-28
+
+Selbst hosten mit Docker und Verteiler (Etappe 3).
+
+### Neu
+
+- Docker-Image und `compose.yaml`: Start mit einem Befehl, für amd64 und ARM
+- GitHub baut und veröffentlicht das Image bei jeder markierten Version
+- Lizenz AGPL-3.0, Link zum Quellcode und fremde Lizenzen auf der Startseite
+- Schritt „Verteiler“: Stromkreise werden automatisch auf FI-Schutzschalter und Außenleiter verteilt
+- Belegung von Hand: Stromkreise ziehen oder über die Seitenleiste zuordnen, FI hinzufügen, entfernen und einstellen
+- Prüfung des Verteilers: FI-Pflicht, Strom und Anzahl je FI, Außenleiter, Platz und Reserve
+
+### Geändert
+
+- Die Regeldatei braucht den neuen Abschnitt `verteiler`; eigene Dateien bitte ergänzen
+
 ## 0.2.0 – 2026-12-28
 
 Rechenkern (Etappe 2) und Umstellung auf TypeScript.

@@ -28,6 +28,7 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
   devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'socket', 'switch', 'lamp', 'big'] },
   cables: { name: 'Leitungen', werkzeuge: ['select', 'cable'] },
+  verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
 };
 export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) => k !== 'import' || z.S.bg);
@@ -40,7 +41,8 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   openings: () => z.S.opens.length > 0,
   devices: () => !!verteiler(z.S) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
-  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok'),
+  verteiler: () => !!z.verteiler?.gruppen.length && z.verteiler.stufe === 'ok',
+  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.verteiler?.stufe === 'ok',
 };
 
 export function hinweisZeigen() {

@@ -10,13 +10,16 @@ import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
 import { startseite, startseiteStarten } from './ui/startseite';
 import { werkzeugWaehlen } from './ui/werkzeuge';
+import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
 import { aendern, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
 
 zeichnerSetzen(() => {
   if (z.step === 'import' && !z.S.bg) z.step = 'rooms';
   berechnen();
+  ansichtWaehlen(z.view);
   vorlageZeichnen();
   planZeichnen();
+  verteilerZeichnen();
   seitenleiste();
   ansichtBauen();
   $<HTMLInputElement>('pname').value = z.S.name;
@@ -26,8 +29,12 @@ zeichnerSetzen(() => {
 
 function ansichtWaehlen(v: typeof z.view) {
   z.view = v;
-  $('p2').hidden = v === 'd3';
-  $('d3').hidden = v === 'plan';
+  // Im Schritt „Verteiler“ tritt der Verteilerplan an die Stelle von Plan und 3D
+  const vt = !!z.P && z.step === 'verteiler';
+  $('vt').hidden = !vt;
+  document.querySelector<HTMLElement>('header .seg')!.style.visibility = vt ? 'hidden' : '';
+  $('p2').hidden = vt || v === 'd3';
+  $('d3').hidden = vt || v === 'plan';
   for (const b of document.querySelectorAll<HTMLElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v));
 }
 
@@ -57,6 +64,7 @@ addEventListener('keydown', (e) => {
 
 planStarten();
 seitenleisteStarten();
+verteilerplanStarten();
 startseiteStarten();
 try { ansichtStarten(); } catch {
   $('msg3').innerHTML = '<span>Die 3D-Ansicht ist in diesem Browser nicht verfügbar. Der Plan funktioniert trotzdem.</span>';

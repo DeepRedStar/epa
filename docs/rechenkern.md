@@ -47,7 +47,7 @@ kleinsten Querschnitt, der Belastbarkeit und Spannungsfall einhält. Beides läs
 ## Noch nicht geprüft
 
 - Abschaltbedingung (Schleifenimpedanz)
-- FI-Schutz und besondere Regeln für Bäder
+- besondere Regeln für Bäder
 - Kurzschlussschutz
 - Aufteilung einphasiger Verbraucher auf die Außenleiter
 
@@ -77,5 +77,6 @@ rechnet die App nicht und nennt den Fehler.
 | `spannungsfall` | Grenze in % und Anteil, ab dem gewarnt wird |
 | `mindestNennstrom` | kleinste automatisch gewählte Sicherung in A |
 | `annahmeLeistung` | Leistung in W für Geräte ohne Angabe |
+| `verteiler` | FI-Pflicht je Geräteart, FI-Nennströme, Höchst- und Mindestzahlen, Reihengröße, Reserve |
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

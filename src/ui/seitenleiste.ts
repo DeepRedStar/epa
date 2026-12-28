@@ -1,5 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
-import type { Geraet, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
+import type { Aussenleiter, Geraet, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
 import { abstand, dicke, laenge, richtung, WANDDICKE } from '../modell/geometrie';
 import { finden, geraet, geraetName, GERAETE, loeschen, naechsteWand, neueId, offeneAnschliessen, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
 import type { GeraetTyp } from '../modell/typen';
@@ -12,6 +12,7 @@ import { $, esc, farbe, kurz, meter, toast, zahl } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { einpassen, vorlageZeichnen } from './plan';
 import { startseite } from './startseite';
+import { automatik, gewaehlterKreis, kreisName, leiterSetzen, verschieben } from './verteilerplan';
 import { FERTIG, offeneGeraete, SCHRITTE, schritte, schrittWaehlen, werkzeugWaehlen } from './werkzeuge';
 import { aendern, vorlagen, z, zeichnen, type Schritt } from './zustand';
 
@@ -70,6 +71,17 @@ function kreisFelder(k: KreisPruefung) {
   ) + feld('kgleich', 'Gleichzeitigkeit (1 = alles zugleich an)', b.gleich, 0.05, 1);
 }
 
+/** Einbauort des gewählten Stromkreises im Verteiler */
+function einbauFelder() {
+  const k = gewaehlterKreis(), e = z.verteiler;
+  if (!k || !e) return '';
+  const i = e.gruppen.findIndex((g) => g.kreise.includes(k));
+  return notiz(esc(kreisName(k))) + zwei(
+    auswahl('vfi', 'Schutz durch', [...e.gruppen.flatMap((g, j): [string, string][] => (g.fi ? [[String(j), `FI ${j + 1}`]] : [])), ['ohne', 'Ohne FI']], e.gruppen[i].fi ? String(i) : 'ohne'),
+    k.dreiphasig ? auswahl('', 'Außenleiter', [['', 'L1, L2, L3']], '') : auswahl('vleiter', 'Außenleiter', [[1, 'L1'], [2, 'L2'], [3, 'L3']], e.leiter[k.id]),
+  );
+}
+
 function leitungFelder(c: Leitung) {
   const weg = z.wege.get(c.id), t = z.pruefung?.leitungen.get(c.id), k = z.pruefung?.kreise[z.kreise.vonLeitung.get(c.id) ?? -1];
   let h = notiz(`${esc(geraetName(geraet(z.S, c.a)!))} bis ${esc(geraetName(geraet(z.S, c.b)!))}`);
@@ -84,6 +96,11 @@ function leitungFelder(c: Leitung) {
 function ausgewaehlt() {
   const t = finden(z.S, z.sel);
   if (!t) return '';
+  if (z.step === 'verteiler') {
+    // Hier wird nur eingebaut; die Leitung selbst löscht man im Schritt „Leitungen“
+    const k = gewaehlterKreis();
+    return k ? `<section><h2>Stromkreis ${k.nr + 1}</h2>${einbauFelder()}${meldungen(z.pruefung!.kreise[k.nr].meldungen)}${kreisFelder(z.pruefung!.kreise[k.nr])}</section>` : '';
+  }
   let titel = '', h = '', raum = false;
   switch (t.k) {
     case 'walls':
@@ -163,14 +180,26 @@ const INHALT: Record<Schritt, () => string> = {
     + (!verteiler(z.S) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
       : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz('Jedes offene Gerät bekommt eine eigene Leitung.') : '')
     + platzhalter() + stromkreise() + offeneListe(),
+  verteiler() {
+    const e = z.verteiler;
+    if (!e) return platzhalter();
+    const reihen = Array.from({ length: Math.max(6, e.reihen) }, (_, i): [number, string] => [i + 1, `${i + 1} ${i ? 'Reihen' : 'Reihe'}`]);
+    return '<p>Stromkreise auf einen anderen FI ziehen, oder antippen und hier zuordnen.</p>' + platzhalter()
+      + `<div class="stufe ${e.stufe}"><span><b>${STUFEN[e.stufe]}</b></span></div>${meldungen(e.meldungen)}`
+      + (e.automatisch ? notiz('Die App verteilt automatisch. Sobald Sie etwas verschieben, bleibt die Belegung so, wie Sie sie festlegen.')
+        : '<button class="wide" data-act="automatik">Wieder automatisch verteilen</button>')
+      + `<div style="margin-top:14px">${auswahl('reihen', `Größe, ${z.regeln!.verteiler.teJeReihe} Teilungseinheiten je Reihe`, [['', `Auto (${e.reihenNoetig})`], ...reihen], z.S.reihen)}</div>`
+      + notiz(`${e.te} Teilungseinheiten belegt`);
+  },
   check() {
     const kreise = z.pruefung?.kreise ?? [], stufe = schlimmste(kreise.map((k) => k.stufe)), n = kreise.filter((k) => k.stufe !== 'ok').length;
     return platzhalter()
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
+      + (z.verteiler?.gruppen.length ? `<div class="stufe ${z.verteiler.stufe}"><span><b>Verteiler: ${STUFEN[z.verteiler.stufe]}</b></span></div>` : '')
       + stromkreise() + (verteiler(z.S) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
       + (offeneListe() || (z.S.cables.length ? '<p><b>Alle Geräte sind angeschlossen.</b></p>' : ''))
       + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
-      + notiz('Geprüft werden Überlastschutz und Spannungsfall. Abschaltbedingung und FI-Schutz fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
+      + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung des Verteilers. Abschaltbedingung, Kurzschlussschutz und besondere Regeln für Bäder fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
   },
 };
 
@@ -218,6 +247,9 @@ const DARF_LEER = new Set(['p', 'khaeufung', 'ktemp', 'kgleich', 'cos']);
 
 function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   const S = z.S;
+  if (el.id === 'f-vfi') return verschieben(z.sel!, el.value === 'ohne' ? null : +el.value);
+  if (el.id === 'f-vleiter') return leiterSetzen(z.sel!, +el.value as Aussenleiter);
+  if (el.id === 'f-reihen') { aendern(() => { if (el.value) S.reihen = +el.value; else delete S.reihen; }); return; }
   if (el.id === 'f-bg') { aendern(() => { S.bg!.on = (el as HTMLInputElement).checked; }); return; }
   if (el.id === 'f-unit') { aendern(() => { S.bg!.s = +el.value; }); return einpassen(); }
   if (el.dataset.layer != null) {
@@ -301,12 +333,14 @@ const AKTIONEN: Record<string, () => void> = {
     ansichtAusrichten();
     toast(`${waende.length} Wände und ${S.opens.length} ${S.opens.length === 1 ? 'Öffnung' : 'Öffnungen'} übernommen. Bitte kurz prüfen.`, 6000);
   },
+  automatik,
   auto: () => aendern(() => offeneAnschliessen(z.S)),
 };
 
 export function auswahlLoeschen() {
   const id = z.sel;
-  if (id == null || !finden(z.S, id)) return;
+  // Im Verteiler wird nur eingebaut: Entf darf dort keine Leitung löschen
+  if (id == null || z.step === 'verteiler' || !finden(z.S, id)) return;
   aendern(() => { loeschen(z.S, id); z.sel = null; });
 }
 

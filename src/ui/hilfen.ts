@@ -1,3 +1,8 @@
+declare global {
+  const __VERSION__: string;
+  const __QUELLCODE__: string;
+}
+
 export const $ = <T extends Element = HTMLElement>(id: string) => document.getElementById(id) as unknown as T;
 export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 export const zahl = (v: number, n = 2) => v.toFixed(n).replace('.', ',');

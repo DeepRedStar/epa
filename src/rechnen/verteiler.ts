@@ -1,0 +1,170 @@
+/**
+ * Verteiler: Stromkreise auf FI-Schutzschalter und Außenleiter verteilen
+ * (Automatik) und eine Belegung prüfen. Reine Funktionen ohne Oberfläche.
+ */
+import type { Aussenleiter, Belegung, FiGruppe } from '../modell/typen';
+import type { Pruefung } from './pruefung';
+import type { Regeln } from './regeln';
+import { schlimmste, type Meldung, type Stufe } from './stromkreis';
+
+/** Platzbedarf in Teilungseinheiten */
+export const TE_FI = 4;
+export const teKreis = (k: { dreiphasig: boolean }) => (k.dreiphasig ? 3 : 1);
+
+export interface VKreis {
+  /** ID der ersten Leitung */
+  id: number;
+  nr: number;
+  Ib: number;
+  /** Nennstrom des Leitungsschutzschalters */
+  In: number;
+  dreiphasig: boolean;
+  arten: ('socket' | 'lamp' | 'big')[];
+}
+
+type Leiterstroeme = [number, number, number];
+
+export interface GruppenErgebnis {
+  /** null: Stromkreise ohne FI */
+  fi: FiGruppe | null;
+  kreise: VKreis[];
+  strom: Leiterstroeme;
+  stufe: Stufe;
+  meldungen: Meldung[];
+}
+
+export interface VerteilerErgebnis {
+  automatisch: boolean;
+  gruppen: GruppenErgebnis[];
+  leiter: Belegung['leiter'];
+  strom: Leiterstroeme;
+  te: number;
+  reihen: number;
+  reihenNoetig: number;
+  /** Meldungen zum ganzen Verteiler, ohne die der Gruppen */
+  meldungen: Meldung[];
+  stufe: Stufe;
+}
+
+const z = (v: number) => v.toFixed(1).replace('.', ',');
+
+export const vKreise = (p: Pruefung): VKreis[] => p.kreise.map((k) => ({
+  id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, arten: k.arten,
+}));
+
+function stroeme(kreise: VKreis[], leiter: Belegung['leiter']): Leiterstroeme {
+  const s: Leiterstroeme = [0, 0, 0];
+  for (const k of kreise) {
+    if (k.dreiphasig) s.forEach((_, i) => { s[i] += k.Ib; });
+    else s[(leiter[k.id] ?? 1) - 1] += k.Ib;
+  }
+  return s;
+}
+
+/** Verteilt einphasige Stromkreise, die größten zuerst, jeweils auf den schwächsten Außenleiter. */
+function leiterVerteilen(kreise: VKreis[], fest: Belegung['leiter'] = {}): Belegung['leiter'] {
+  const leiter: Belegung['leiter'] = {};
+  for (const k of kreise) if (!k.dreiphasig && fest[k.id]) leiter[k.id] = fest[k.id];
+  const s = stroeme(kreise.filter((k) => k.dreiphasig || leiter[k.id]), leiter);
+  for (const k of kreise.filter((x) => !x.dreiphasig && !leiter[x.id]).sort((a, b) => b.Ib - a.Ib || a.nr - b.nr)) {
+    const i = s.indexOf(Math.min(...s));
+    leiter[k.id] = (i + 1) as Aussenleiter;
+    s[i] += k.Ib;
+  }
+  return leiter;
+}
+
+/**
+ * Automatik: so wenige FI wie die Regeln erlauben. Beleuchtung wird reihum
+ * verteilt, damit beim Auslösen eines FI nicht überall das Licht ausgeht.
+ */
+export function automatischVerteilen(kreise: VKreis[], r: Regeln): Belegung {
+  const v = r.verteiler, leiter = leiterVerteilen(kreise);
+  if (!kreise.length) return { fis: [], leiter };
+  const groesster = v.fiNennstroeme[v.fiNennstroeme.length - 1];
+  const start = Math.max(kreise.length > 1 ? v.mindestAnzahlFi : 1, Math.ceil(kreise.length / v.maxKreiseJeFi));
+  for (let n = Math.min(start, kreise.length); ; n++) {
+    const gruppen: VKreis[][] = Array.from({ length: n }, () => []);
+    const licht = kreise.filter((k) => k.arten.includes('lamp')), rest = kreise.filter((k) => !k.arten.includes('lamp'));
+    licht.forEach((k, i) => gruppen[i % n].push(k));
+    const last = (g: VKreis[]) => Math.max(...stroeme(g, leiter));
+    for (const k of rest.sort((a, b) => b.Ib - a.Ib || a.nr - b.nr)) {
+      gruppen.slice().sort((a, b) => a.length - b.length || last(a) - last(b))[0].push(k);
+    }
+    if (n < kreise.length && gruppen.some((g) => last(g) > groesster)) continue;
+    return {
+      // Negative IDs: nur berechnet, noch nicht im Projekt gespeichert
+      fis: gruppen.map((g, i) => ({
+        id: -1 - i,
+        In: v.fiNennstroeme.find((x) => x >= Math.max(v.fiMindestNennstrom, last(g))) ?? groesster,
+        kreise: g.sort((a, b) => a.nr - b.nr).map((k) => k.id),
+      })),
+      leiter,
+    };
+  }
+}
+
+/** Reihen, die nötig sind, wenn kein Gerät über das Reihenende ragt */
+export function reihenZaehlen(breiten: number[], teJeReihe: number) {
+  let reihen = breiten.length ? 1 : 0, frei = teJeReihe;
+  for (const b of breiten) {
+    if (b > frei) { reihen++; frei = teJeReihe; }
+    frei -= b;
+  }
+  return reihen;
+}
+
+export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefined, reihen: number | undefined, r: Regeln): VerteilerErgebnis {
+  const v = r.verteiler, b = belegung ?? automatischVerteilen(kreise, r);
+  const leiter = leiterVerteilen(kreise, b.leiter), offen = new Map(kreise.map((k) => [k.id, k]));
+  const gruppe = (fi: FiGruppe | null, ks: VKreis[]): GruppenErgebnis => {
+    const meldungen: Meldung[] = [], strom = stroeme(ks, leiter), max = Math.max(...strom);
+    if (fi) {
+      if (!ks.length) meldungen.push({ stufe: 'pruefen', text: 'An diesem FI hängt kein Stromkreis.' });
+      else if (max > fi.In + 1e-9) meldungen.push({ stufe: 'unzulaessig', text: `Bis zu ${z(max)} A auf einem Außenleiter, der FI verträgt ${fi.In} A.` });
+      else meldungen.push({ stufe: 'ok', text: `Höchstens ${z(max)} A von ${fi.In} A` });
+      if (ks.length > v.maxKreiseJeFi) meldungen.push({ stufe: 'unzulaessig', text: `${ks.length} Stromkreise, erlaubt sind ${v.maxKreiseJeFi}.` });
+    } else {
+      for (const k of ks) {
+        meldungen.push(k.arten.some((a) => v.fiPflicht[a])
+          ? { stufe: 'unzulaessig', text: `Stromkreis ${k.nr + 1} braucht einen FI.` }
+          : { stufe: 'ok', text: `Stromkreis ${k.nr + 1} darf ohne FI bleiben.` });
+      }
+    }
+    return { fi, kreise: ks, strom, meldungen, stufe: schlimmste(meldungen.map((m) => m.stufe)) };
+  };
+  const gruppen = b.fis.map((fi) => gruppe(fi, fi.kreise.flatMap((id) => {
+    const k = offen.get(id);
+    offen.delete(id);
+    return k ? [k] : [];
+  })));
+  if (offen.size) gruppen.push(gruppe(null, [...offen.values()]));
+
+  const meldungen: Meldung[] = [], strom = stroeme(kreise, leiter), unterschied = Math.max(...strom) - Math.min(...strom);
+  const mitKreis = gruppen.filter((g) => g.fi && g.kreise.length).length;
+  if (kreise.length > 1 && mitKreis < v.mindestAnzahlFi) {
+    meldungen.push({ stufe: 'pruefen', text: `Nur ${mitKreis} FI in Benutzung, vorgesehen sind mindestens ${v.mindestAnzahlFi}. Löst er aus, fällt zu viel auf einmal aus.` });
+  }
+  if (unterschied > v.maxUnterschiedAussenleiter) {
+    meldungen.push({ stufe: 'pruefen', text: `Außenleiter ungleich belastet: ${z(unterschied)} A Unterschied.` });
+  }
+  const breiten = gruppen.flatMap((g) => [...(g.fi ? [TE_FI] : []), ...g.kreise.map(teKreis)]), te = breiten.reduce((a, x) => a + x, 0);
+  const belegt = reihenZaehlen(breiten, v.teJeReihe), mitReserve = Math.ceil((te * (1 + v.reserveProzent / 100)) / v.teJeReihe - 1e-9);
+  const reihenNoetig = Math.max(belegt, mitReserve), n = reihen ?? reihenNoetig;
+  if (n < belegt) meldungen.push({ stufe: 'unzulaessig', text: `Der Verteiler ist zu klein: ${belegt} Reihen nötig, ${n} vorhanden.` });
+  else if (n < reihenNoetig) meldungen.push({ stufe: 'pruefen', text: `Weniger als ${v.reserveProzent} % Platzreserve.` });
+  return {
+    automatisch: !belegung, gruppen, leiter, strom, te, reihen: n, reihenNoetig, meldungen,
+    stufe: schlimmste([...meldungen, ...gruppen].map((m) => m.stufe)),
+  };
+}
+
+/** Verschiebt einen Stromkreis; ziel null nimmt ihn vom FI, vor bestimmt die Stelle. */
+export function kreisVerschieben(b: Belegung, id: number, ziel: number | null, vor: number | null = null) {
+  if (id === vor) return;
+  for (const f of b.fis) f.kreise = f.kreise.filter((k) => k !== id);
+  const fi = b.fis.find((f) => f.id === ziel);
+  if (!fi) return;
+  const i = vor == null ? -1 : fi.kreise.indexOf(vor);
+  fi.kreise.splice(i < 0 ? fi.kreise.length : i, 0, id);
+}

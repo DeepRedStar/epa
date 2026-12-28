@@ -15,5 +15,15 @@
   "haeufungAbLaenge": 1,
   "spannungsfall": { "grenzeProzent": 2.5, "warnungAbAnteil": 0.8 },
   "mindestNennstrom": { "mitSteckdose": 16, "sonst": 10 },
-  "annahmeLeistung": { "socket": 300, "lamp": 60, "big": 3000 }
+  "annahmeLeistung": { "socket": 300, "lamp": 60, "big": 3000 },
+  "verteiler": {
+    "fiPflicht": { "socket": true, "lamp": true, "big": true },
+    "fiNennstroeme": [25, 40, 63],
+    "fiMindestNennstrom": 40,
+    "maxKreiseJeFi": 6,
+    "mindestAnzahlFi": 2,
+    "maxUnterschiedAussenleiter": 20,
+    "teJeReihe": 12,
+    "reserveProzent": 20
+  }
 }

@@ -28,6 +28,19 @@ export interface Regeln {
   mindestNennstrom: { mitSteckdose: number; sonst: number };
   /** Leistung in W für Geräte ohne eigene Angabe */
   annahmeLeistung: { socket: number; lamp: number; big: number };
+  verteiler: {
+    /** Braucht ein Stromkreis mit dieser Geräteart einen FI-Schutzschalter? */
+    fiPflicht: { socket: boolean; lamp: boolean; big: boolean };
+    fiNennstroeme: number[];
+    fiMindestNennstrom: number;
+    maxKreiseJeFi: number;
+    /** Gilt ab zwei Stromkreisen */
+    mindestAnzahlFi: number;
+    /** Größter Unterschied zwischen den Außenleitern in A, ab dem gewarnt wird */
+    maxUnterschiedAussenleiter: number;
+    teJeReihe: number;
+    reserveProzent: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -73,6 +86,12 @@ export function regelnPruefen(x: unknown): Regeln {
   zahl(mn.sonst, 'mindestNennstrom.sonst');
   const al = objekt(r.annahmeLeistung, 'annahmeLeistung');
   for (const k of ['socket', 'lamp', 'big']) zahl(al[k], 'annahmeLeistung.' + k);
+  const vt = objekt(r.verteiler, 'verteiler'), pflicht = objekt(vt.fiPflicht, 'verteiler.fiPflicht');
+  for (const k of ['socket', 'lamp', 'big']) if (typeof pflicht[k] !== 'boolean') fehler(`verteiler.fiPflicht.${k} muss true oder false sein`);
+  reihe(vt.fiNennstroeme, 'verteiler.fiNennstroeme');
+  for (const k of ['fiMindestNennstrom', 'maxUnterschiedAussenleiter', 'reserveProzent']) zahl(vt[k], 'verteiler.' + k);
+  for (const k of ['maxKreiseJeFi', 'mindestAnzahlFi', 'teJeReihe']) if (!Number.isInteger(zahl(vt[k], 'verteiler.' + k))) fehler(`verteiler.${k} muss eine ganze Zahl sein`);
+  if ((vt.teJeReihe as number) < 4) fehler('verteiler.teJeReihe muss mindestens 4 sein');
   return x as Regeln;
 }
 

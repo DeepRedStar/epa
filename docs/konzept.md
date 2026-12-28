@@ -35,7 +35,7 @@ die zuletzt freigegebene, unveränderliche Version, ohne Einkaufspreise.
 | IFC-Import | web-ifc | offen |
 | Server | Node.js | offen |
 | Datenbank | PostgreSQL, Daten je Firma getrennt | offen |
-| Auslieferung | Docker Compose | offen |
+| Auslieferung | Docker Compose | vorhanden, bisher ohne Server und Datenbank |
 
 ## Baureihenfolge
 
@@ -46,6 +46,8 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 
 | Datum | Entscheidung | Grund |
 | --- | --- | --- |
-| 2026-12-28 | DWG-Leser LibreDWG kommt nicht ins Repo | GPL-3.0 würde voraussichtlich die ganze App binden; die Lizenz ist noch offen |
+| 2026-12-28 | DWG-Leser LibreDWG kommt nicht ins Repo | GPL-3.0 war mit der damals offenen Lizenz nicht vereinbar; nach der Entscheidung für AGPL-3.0 neu zu prüfen |
 | 2026-12-28 | Umstellung auf TypeScript jetzt, React schrittweise | neue Funktionen nicht durch einen Neubau aufhalten |
+| 2026-12-28 | Lizenz AGPL-3.0 | jeder darf selbst hosten, Änderungen bleiben offen |
+| 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
 | 2026-12-28 | Grenzwerte im Repo sind erfunden | Norminhalte sind urheberrechtlich geschützt |

@@ -14,6 +14,9 @@ const neuerName = () => $<HTMLInputElement>('np')?.value.trim() || 'Projekt ' + 
 /** Projekt, dessen Löschen bestätigt werden muss */
 let loeschen: string | null = null;
 
+/** Die AGPL verlangt, dass Nutzer einer gehosteten Version an deren Quellcode kommen. */
+const fuss = `<p class="note">Elektroplaner ${esc(__VERSION__)}, freie Software unter AGPL-3.0, ohne Gewähr. <a href="${esc(__QUELLCODE__)}">Quellcode</a> · <a href="lizenzen.txt">Fremde Lizenzen</a></p>`;
+
 function vorschau(S: Projekt) {
   const p = S.walls.flatMap((w) => [w.a, w.b]);
   if (!p.length) return '<svg viewBox="0 0 10 5"></svg>';
@@ -58,7 +61,7 @@ export function startseite(nutzerWechseln = false) {
   h.hidden = false;
   h.scrollTop = 0;
   if (!db.user || nutzerWechseln) {
-    h.innerHTML = `<div class="top b"><div class="in"><h1>Elektroplaner</h1><p>Vom Grundriss zur fertigen Leitungsplanung, Schritt für Schritt.</p><form id="who"><input id="un" maxlength="40" placeholder="Ihr Name" aria-label="Ihr Name" autocomplete="name"><button class="go">Los geht’s</button></form>${db.users.map((u, i) => `<button data-u="${i}">${esc(u)}</button> `).join('')}</div></div><div class="b"><div class="in"><p class="note">Prototyp: Der Name ordnet nur Ihre Projekte in diesem Browser. Eine echte Anmeldung kommt mit dem Server.</p></div></div>`;
+    h.innerHTML = `<div class="top b"><div class="in"><h1>Elektroplaner</h1><p>Vom Grundriss zur fertigen Leitungsplanung, Schritt für Schritt.</p><form id="who"><input id="un" maxlength="40" placeholder="Ihr Name" aria-label="Ihr Name" autocomplete="name"><button class="go">Los geht’s</button></form>${db.users.map((u, i) => `<button data-u="${i}">${esc(u)}</button> `).join('')}</div></div><div class="b"><div class="in"><p class="note">Prototyp: Der Name ordnet nur Ihre Projekte in diesem Browser. Eine echte Anmeldung kommt mit dem Server.</p>${fuss}</div></div>`;
     return;
   }
   const ps = eigene();
@@ -68,7 +71,7 @@ export function startseite(nutzerWechseln = false) {
   <h2>Neues Projekt</h2><label>Projektname<input id="np" maxlength="60" placeholder="zum Beispiel Musterstraße 5"></label><div class="new">
   <button data-h="draw"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M8 12h60v52H8zM42 12v20M42 46v18M42 38h26"/></svg><span><b>Räume selbst anlegen</b><small>Maße eingeben und Räume aneinanderbauen</small></span></button>
   <button data-h="file"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M16 6h30l14 14v50H16zM46 6v14h14M38 30v26M27 46l11 11 11-11"/></svg><span><b>Vorhandenen Plan importieren</b><small>DXF aus dem Zeichenprogramm, sonst PDF oder Bild</small></span></button></div>
-  <p><button data-h="demo">Beispielwohnung öffnen</button></p><p class="note" style="padding-bottom:32px">Projekte werden vorerst nur in diesem Browser gespeichert.</p></div></div>`;
+  <p><button data-h="demo">Beispielwohnung öffnen</button></p><p class="note" style="padding-bottom:32px">Projekte werden vorerst nur in diesem Browser gespeichert.</p>${fuss}</div></div>`;
 }
 
 function nutzerSetzen(name: string) {

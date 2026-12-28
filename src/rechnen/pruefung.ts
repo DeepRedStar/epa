@@ -13,6 +13,8 @@ export interface KreisPruefung extends KreisErgebnis {
   bedingungen: Bedingungen;
   /** Aus dem Plan ermittelte Häufung, unabhängig von der Vorgabe */
   haeufungPlan: number;
+  /** Gerätearten mit eigener Leistung */
+  arten: ('socket' | 'lamp' | 'big')[];
 }
 
 export interface Pruefung {
@@ -56,7 +58,8 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     };
     const e = kreisBerechnen(teile, bedingungen, r);
     for (const t of e.teile) leitungen.set(t.id, t);
-    return { ...e, kreis, vorgaben, bedingungen, haeufungPlan: haeufung[i] };
+    const arten = [...new Set(teile.map((t) => t.last.art))].filter((a) => a !== 'switch');
+    return { ...e, arten, kreis, vorgaben, bedingungen, haeufungPlan: haeufung[i] };
   });
   return { kreise: ergebnis, leitungen };
 }

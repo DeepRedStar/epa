@@ -80,3 +80,18 @@ select{font:inherit;color:inherit;height:44px;border:1px solid var(--line);borde
 .werte{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin:10px 0;font-size:15px}.werte dt{color:var(--mute)}.werte dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 #panel h3{font-size:16px;margin:16px 0 8px}#panel label select{color:var(--ink);font-size:16px;margin-top:2px}
 #panel .row span small{display:block;color:var(--mute);font-size:14px}
+
+/* Verteiler */
+#views>#vt{overflow:auto;padding:16px;background:var(--bg)}
+#vt .leiter{display:grid;grid-template-columns:auto minmax(60px,320px) auto;gap:6px 12px;align-items:center;justify-content:start;margin-bottom:16px;font-variant-numeric:tabular-nums}
+#vt .leiter>i{height:10px;border-radius:5px;background:var(--line);overflow:hidden}#vt .leiter i i{display:block;height:100%;background:var(--ink)}
+#vt .gruppe{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px}#vt .gruppe.ziel{border-color:var(--acc);outline:2px solid var(--acc)}
+#vt .gruppe>header{all:unset;display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap}#vt h3{margin:0 auto 0 0;font-size:18px}
+#vt .gruppe label{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}#vt .gruppe select{width:auto;color:var(--ink)}
+#vt .schiene{display:flex;flex-wrap:wrap;gap:3px;padding:14px 8px;background:var(--wall);border-radius:4px;min-height:148px}
+#vt .fi,#vt .ls{--b:46px;width:calc(var(--te)*var(--b) + (var(--te) - 1)*3px);height:120px;padding:8px 2px;border:1px solid var(--line);border-radius:4px;background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:space-between;line-height:1.1;position:relative}
+#vt .ls{border-top:6px solid var(--kreis);touch-action:none;cursor:grab;color:var(--ink)}#vt .ls[aria-pressed=true]{outline:3px solid var(--acc);background:var(--paper);color:var(--ink);border-color:var(--kreis) var(--line) var(--line)}
+#vt .ls.zieht{z-index:3;cursor:grabbing;opacity:.9;box-shadow:0 6px 18px #0005}#vt small{font-size:12px;color:var(--mute)}
+#vt .hebel{width:16px;height:26px;border-radius:3px;background:var(--ink)}#vt .fi .hebel{width:34px}
+#vt .ls .stufe{position:absolute;top:-14px;right:-6px;margin:0}
+#home a{color:inherit}

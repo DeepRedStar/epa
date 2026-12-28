@@ -17,6 +17,10 @@ const R: Regeln = {
   temperatur: [[30, 1], [40, 0.5]], haeufung: [[1, 1], [3, 0.5]], haeufungAbLaenge: 1,
   spannungsfall: { grenzeProzent: 4, warnungAbAnteil: 0.75 },
   mindestNennstrom: { mitSteckdose: 20, sonst: 10 }, annahmeLeistung: { socket: 200, lamp: 100, big: 1000 },
+  verteiler: {
+    fiPflicht: { socket: true, lamp: false, big: true }, fiNennstroeme: [25, 40], fiMindestNennstrom: 25, maxKreiseJeFi: 3,
+    mindestAnzahlFi: 2, maxUnterschiedAussenleiter: 10, teJeReihe: 12, reserveProzent: 20,
+  },
 };
 const B: Bedingungen = { verlegeart: 'C', temp: 30, haeufung: 1, gleich: 1 };
 const big = (p?: number, mehr: Partial<Verbraucher> = {}): Verbraucher => ({ name: 'Ofen', art: 'big', p, ...mehr });
