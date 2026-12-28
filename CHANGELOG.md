@@ -2,6 +2,11 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## Unveröffentlicht
+
+- Erweiterungskonzept in `docs/erweiterungskonzept.md`: Schaltungen, Großverbraucher und Motoren, Hausanschluss, Bestand,
+  Prüf- und Abnahmeprotokoll, Revisionssicherheit, Nassräume und Außenanlagen, Energie, Gebäudetechnik, Kabelmanagement
+
 ## 0.11.0 – 2026-12-28
 
 Höchstlast je Raum als Grundlage für Sicherungen und Zuleitungen.

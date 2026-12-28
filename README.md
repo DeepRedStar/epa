@@ -49,6 +49,7 @@ npm run dev
 | 5 | Server, Nutzer, Teilen, Docker | fertig |
 | 6 | Mehrere Geschosse, Unterverteiler, IFC-Import | Geschosse und Unterverteiler fertig |
 | 7 | Kataloge und Preise | offen |
+| ab 8 | [Erweiterungen](docs/erweiterungskonzept.md): Schaltungen, Hausanschluss, Bestand, Protokolle, Energie, Gebäudetechnik | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 
@@ -70,6 +71,7 @@ Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage)
 
 - [Änderungsprotokoll](CHANGELOG.md)
 - [Konzept, technischer Teil](docs/konzept.md)
+- [Erweiterungskonzept](docs/erweiterungskonzept.md)
 - [Rechenkern und Regeldatei](docs/rechenkern.md)
 - [Verteiler](docs/verteiler.md)
 - [Unterlagen](docs/unterlagen.md)
