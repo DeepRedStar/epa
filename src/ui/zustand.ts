@@ -4,11 +4,12 @@ import type { Ebenen } from '../import/dxf';
 import { stromkreiseBilden, wegeBerechnen, type Stromkreise, type Weg } from '../modell/leitungswege';
 import { aufraeumen, leeresProjekt } from '../modell/projekt';
 import { projektPruefen, type Pruefung } from '../rechnen/pruefung';
+import { materialErmitteln, type Materialliste } from '../rechnen/material';
 import type { Regeln } from '../rechnen/regeln';
 import { verteilerPruefen, vKreise, type VerteilerErgebnis } from '../rechnen/verteiler';
 import { toast } from './hilfen';
 
-export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check';
+export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check' | 'unterlagen';
 export type Werkzeug =
   | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'cable';
 
@@ -63,6 +64,7 @@ export const z = {
   regelFehler: '',
   pruefung: null as Pruefung | null,
   verteiler: null as VerteilerErgebnis | null,
+  material: null as Materialliste | null,
 };
 
 export function berechnen() {
@@ -70,6 +72,7 @@ export function berechnen() {
   z.kreise = stromkreiseBilden(z.S);
   z.pruefung = z.regeln && projektPruefen(z.S, z.wege, z.kreise, z.regeln);
   z.verteiler = z.pruefung && z.regeln && verteilerPruefen(vKreise(z.pruefung), z.S.belegung, z.S.reihen, z.regeln);
+  z.material = z.pruefung && z.verteiler && z.regeln && materialErmitteln(z.S, z.wege, z.pruefung, z.verteiler, z.regeln);
 }
 
 let voll = false;

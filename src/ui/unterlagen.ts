@@ -1,0 +1,143 @@
+/** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import type { Punkt } from '../modell/typen';
+import { dicke } from '../modell/geometrie';
+import { GERAETE } from '../modell/projekt';
+import { betrag, type Materialliste, type Position } from '../rechnen/material';
+import { platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
+import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
+import { geraetSvg, leitungsPunkte, raeumeSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
+import { kreisName } from './verteilerplan';
+import { db, z } from './zustand';
+
+const flaeche = $('ul');
+
+/** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
+export const auswahlDruck = { plan: true, verteiler: true, material: true, preise: false };
+
+interface Blatt { titel: string; quer?: boolean; inhalt: string }
+
+const MASSSTAEBE = [20, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
+/** Zeichenfläche in mm nach Abzug von Rand, Kopf, Legende und Fuß */
+const FLAECHE = { hoch: [186, 200], quer: [273, 118] };
+/** Benannte Seitenformate kann nicht jeder Browser drucken, dann bleibt alles hochkant. */
+const QUER_MOEGLICH = CSS.supports('page', 'quer');
+
+function installationsplan(): Blatt {
+  const { S } = z, ecken = S.walls.flatMap((w) => [w.a, w.b].map((p) => ({ p, d: dicke(w) / 2 })));
+  const x0 = Math.min(...ecken.map((e) => e.p[0] - e.d)), x1 = Math.max(...ecken.map((e) => e.p[0] + e.d));
+  const y0 = Math.min(...ecken.map((e) => e.p[1] - e.d)), y1 = Math.max(...ecken.map((e) => e.p[1] + e.d));
+  const rand = 0.9, b = x1 - x0 + 2 * rand, h = y1 - y0 + 2 * rand;
+  const passend = ([fb, fh]: number[]) => MASSSTAEBE.find((m) => (b * 1000) / m <= fb && (h * 1000) / m <= fh);
+  const hoch = passend(FLAECHE.hoch), breit = QUER_MOEGLICH ? passend(FLAECHE.quer) : undefined, quer = (breit ?? Infinity) < (hoch ?? Infinity);
+  const m = quer ? breit : hoch, [fb, fh] = quer ? FLAECHE.quer : FLAECHE.hoch;
+  const mm = m ? 1000 / m : Math.min(fb / b, fh / h);
+  /** Schriftgröße in Metern für eine feste Größe auf dem Papier */
+  const pt = (n: number) => (n * 0.3528) / mm;
+
+  const mass = (a: Punkt, c: Punkt, senkrecht: boolean) => {
+    const t = pt(3), l = senkrecht ? c[1] - a[1] : c[0] - a[0], mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
+    const enden = [a, c].map(([x, y]) => `M${x - t} ${y + t}L${x + t} ${y - t}`).join('');
+    return `<path d="M${a}L${c}${enden}" stroke="var(--ink)" stroke-width="${pt(0.6)}" fill="none"/><text ${senkrecht ? `transform="translate(${mx - pt(3)} ${my}) rotate(-90)"` : `x="${mx}" y="${my - pt(3)}"`} text-anchor="middle" font-size="${pt(8)}" fill="var(--ink)">${meter(l)}</text>`;
+  };
+  const leitungen = S.cables.map((c) => {
+    const nr = z.kreise.vonLeitung.get(c.id), weg = z.wege.get(c.id);
+    return `<path d="M${leitungsPunkte(S, c, weg, nr).join('L')}" fill="none" stroke="${farbe(nr, '#7b878b')}" stroke-width="${pt(1.1)}" stroke-linejoin="round"${weg ? '' : ` stroke-dasharray="${pt(4)}"`}/>`;
+  }).join('');
+  const nummern = S.devs.map((d) => {
+    const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && Math.abs(d.h - GERAETE[d.t].hoehe) > 0.005 ? meter(d.h) : '';
+    const text = [nr == null ? '' : String(nr + 1), hoehe].filter(Boolean).join(' · ');
+    if (!text) return '';
+    const [x, y] = d.t === 'lamp' ? [d.x, d.y + 0.2 + pt(8)] : symbolOrt(S, d, 0.36 + pt(3));
+    return `<text x="${x}" y="${y + pt(2.6)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="${farbe(nr, 'var(--ink)')}" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${text}</text>`;
+  }).join('');
+  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${waendeSvg(S)}${leitungen}${raeumeSvg(S)}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'))).join('')}${nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
+
+  const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
+  const legende = arten.map((t) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${SYMBOLE[t]}</svg>${GERAETE[t].name}${GERAETE[t].hoehe ? `, ${meter(GERAETE[t].hoehe)}` : ''}</span>`).join('');
+  const kreise = z.pruefung!.kreise.map((k) => `<span><i style="background:${farbe(k.kreis.nr, '')}"></i>${k.kreis.nr + 1}: ${kurz(k.A)} mm², ${kurz(k.In)} A</span>`).join('');
+  return {
+    titel: 'Installationsplan', quer,
+    inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. Raumhöhe ${meter(S.H)}. Zahl am Gerät: Stromkreis, dazu die Einbauhöhe, wenn sie von der Legende abweicht.</p>${zeichnung}<div class="legende">${legende}</div><div class="legende">${kreise}</div>`,
+  };
+}
+
+function verteilerplan(): Blatt {
+  const e = z.verteiler!, proReihe = z.regeln!.verteiler.teJeReihe;
+  let fiNr = 0;
+  const teile = e.gruppen.flatMap((g) => {
+    const nr = g.fi ? ++fiNr : 0;
+    return [
+      ...(g.fi ? [{ te: TE_FI, oben: `FI ${nr}`, unten: `${kurz(g.fi.In)} A`, farbe: 'var(--ink)' }] : []),
+      ...g.kreise.map((k) => ({ te: teKreis(k), oben: String(k.nr + 1), unten: `${kurz(k.In)} A`, farbe: farbe(k.nr, '') })),
+    ];
+  });
+  const plaetze = platzieren(teile.map((t) => t.te), proReihe), reihen = Math.max(e.reihen, ...plaetze.map((p) => p.reihe + 1));
+  const ansicht = `<svg class="schrank" viewBox="0 0 ${proReihe * 10 + 2} ${reihen * 27 + 1}" role="img" aria-label="Ansicht des Verteilers">${Array.from({ length: reihen }, (_, i) =>
+    `<rect x="1" y="${i * 27 + 1}" width="${proReihe * 10}" height="24" fill="none" stroke="var(--line)" stroke-width=".4"/>`).join('')}${teile.map((t, i) => {
+    const { reihe, te } = plaetze[i], x = te * 10 + 1, y = reihe * 27 + 1, b = t.te * 10, mitte = x + b / 2;
+    return `<rect x="${x}" y="${y}" width="${b}" height="24" fill="var(--paper)" stroke="var(--ink)" stroke-width=".4"/><rect x="${x}" y="${y}" width="${b}" height="2" fill="${t.farbe}"/><text x="${mitte}" y="${y + 9}" text-anchor="middle" font-size="4.6" font-weight="700">${t.oben}</text><text x="${mitte}" y="${y + 20}" text-anchor="middle" font-size="3.4">${t.unten}</text>`;
+  }).join('')}</svg>`;
+  fiNr = 0;
+  const zeilen = e.gruppen.map((g) => {
+    const kopf = g.fi ? `FI ${++fiNr}, ${kurz(g.fi.In)} A, 4-polig` : 'Ohne FI';
+    return `<tr class="zwischen"><th colspan="7" scope="rowgroup">${kopf}</th></tr>` + g.kreise.map((k) => {
+      const p = z.pruefung!.kreise[k.nr];
+      return `<tr><td>${k.nr + 1}</td><td>${esc(kreisName(k))}</td><td class="r">${kurz(k.In)} A</td><td>${k.dreiphasig ? 'L1, L2, L3' : 'L' + e.leiter[k.id]}</td><td class="r">${k.dreiphasig ? 5 : 3} × ${kurz(p.A)} mm²</td><td class="r">${zahl(p.Ib, 1)} A</td><td class="r">${zahl(p.duMax, 1)} %</td></tr>`;
+    }).join('');
+  }).join('');
+  return {
+    titel: 'Verteilerplan',
+    inhalt: `${ansicht}<table><thead><tr><th>Kreis</th><th>Verbraucher</th><th class="r">Sicherung</th><th>Außenleiter</th><th class="r">Leitung</th><th class="r">Betriebsstrom</th><th class="r">Spannungsfall</th></tr></thead><tbody>${zeilen}</tbody></table><p>Belastung: ${e.strom.map((s, i) => `L${i + 1} ${zahl(s, 1)} A`).join(', ')}. ${e.te} von ${e.reihen * proReihe} Teilungseinheiten belegt.</p>`,
+  };
+}
+
+function materialblatt(m: Materialliste): Blatt {
+  const preise = auswahlDruck.preise, spalten = preise ? 5 : 3, zeilen: string[] = [];
+  let gruppe = '';
+  for (const p of m.positionen) {
+    if (p.gruppe !== gruppe) zeilen.push(`<tr class="zwischen"><th colspan="${spalten}" scope="rowgroup">${(gruppe = p.gruppe)}</th></tr>`);
+    zeilen.push(`<tr><td>${esc(p.name)}</td><td class="r">${p.menge}</td><td>${p.einheit}</td>${preise ? `<td class="r">${p.preis == null ? 'offen' : euro(p.preis)}</td><td class="r">${p.preis == null ? '' : euro(betrag(p))}</td>` : ''}</tr>`);
+  }
+  const summe = preise ? `<tfoot><tr><th colspan="4" scope="row">Summe netto, ohne Umsatzsteuer${m.ohnePreis ? `, ${m.ohnePreis} ${m.ohnePreis === 1 ? 'Position' : 'Positionen'} ohne Preis` : ''}</th><td class="r"><b>${euro(m.summe)}</b></td></tr></tfoot>` : '';
+  return {
+    titel: 'Materialliste',
+    inhalt: `<table><thead><tr><th>Material</th><th class="r">Menge</th><th>Einheit</th>${preise ? '<th class="r">Einzelpreis</th><th class="r">Betrag</th>' : ''}</tr></thead><tbody>${zeilen.join('')}</tbody>${summe}</table>${m.hinweise.map((h) => `<p><b>${esc(h)}</b></p>`).join('')}<p>Leitungen mit ${kurz(z.S.waste)} % Zuschlag, auf ganze Meter gerundet. Nicht enthalten: Verbindungsdosen, Klemmen, Rohre, Befestigung, Rahmen und die Großgeräte selbst. Auslösecharakteristik und Fehlerstrom der Schutzgeräte legt die Elektrofachkraft fest.</p>`,
+  };
+}
+
+export function unterlagenZeichnen() {
+  if (z.step !== 'unterlagen') return;
+  const { S, material, pruefung, verteiler, regeln } = z;
+  if (!material || !pruefung || !verteiler || !regeln) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
+  const blaetter = [
+    ...(auswahlDruck.plan ? [installationsplan()] : []),
+    ...(auswahlDruck.verteiler ? [verteilerplan()] : []),
+    ...(auswahlDruck.material ? [materialblatt(material)] : []),
+  ];
+  const offen = [...pruefung.kreise, verteiler].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
+  const warnung = [
+    regeln.platzhalter ? 'Mit erfundenen Platzhalterwerten berechnet. Nicht zur Ausführung geeignet.' : 'Vor der Ausführung durch eine Elektrofachkraft zu prüfen.',
+    offen ? 'Die Planung enthält offene Prüfhinweise.' : '',
+  ].filter(Boolean).join(' ');
+  const datum = new Date().toLocaleDateString('de-DE');
+  flaeche.innerHTML = blaetter.map((b, i) => `<article class="blatt${b.quer ? ' quer' : ''}"><header><div><h2>${b.titel}</h2><b>${esc(S.name)}</b></div><div>${esc(S.kunde ?? '')}<br>${esc(S.adresse ?? '')}</div></header><p class="achtung">${warnung}</p>${b.inhalt}<footer><span>Erstellt von ${esc(db.user)} am ${datum}</span><span>Unterlage ${i + 1} von ${blaetter.length}</span></footer></article>`).join('')
+    || '<p>Wählen Sie rechts mindestens eine Unterlage aus.</p>';
+  vorschauAnpassen();
+}
+
+/** Verkleinert die Vorschau auf schmalen Bildschirmen; gedruckt wird immer in echter Größe. */
+export function vorschauAnpassen() {
+  const breite = Math.max(...[...flaeche.querySelectorAll<HTMLElement>('.blatt')].map((b) => (b.classList.contains('quer') ? 297 : 210)), 210) * (96 / 25.4);
+  flaeche.style.setProperty('--zoom', String(Math.min(1, Math.max(0.2, (flaeche.clientWidth - 32) / breite))));
+}
+
+export function drucken() {
+  const titel = document.title;
+  // Der Seitentitel wird zum vorgeschlagenen Dateinamen
+  document.title = `${z.S.name} – Unterlagen`;
+  addEventListener('afterprint', () => { document.title = titel; }, { once: true });
+  print();
+}
+
+export const preisFelder = (ps: Position[]) => ps.map((p) =>
+  `<label>${esc(p.name)}, ${p.menge} ${p.einheit}<input id="pr-${esc(p.key)}" data-preis="${esc(p.key)}" type="number" inputmode="decimal" min="0" max="100000" step=".01" value="${p.preis ?? ''}" placeholder="€ je ${p.einheit === 'm' ? 'Meter' : 'Stück'}"></label>`).join('');

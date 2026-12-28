@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.4.0 – 2026-12-28
+
+Unterlagen (Etappe 4).
+
+### Neu
+
+- Schritt „Unterlagen“ mit Vorschau und Ausgabe als Druck oder PDF
+- Installationsplan im festen Maßstab mit Außenmaßen, Stromkreisnummern und Legende, hoch oder quer
+- Verteilerplan mit Ansicht der Reihen und Stromkreisliste
+- Materialliste mit Mengen; Einzelpreise lassen sich eintragen und werden nur auf Wunsch gedruckt
+- Kunde und Adresse je Projekt
+- Jedes Blatt weist auf Platzhalterwerte und offene Prüfhinweise hin
+
 ## 0.3.0 – 2026-12-28
 
 Selbst hosten mit Docker und Verteiler (Etappe 3).

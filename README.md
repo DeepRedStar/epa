@@ -40,7 +40,7 @@ npm run dev
 | 1 | Prototyp: Räume, 3D, Geräte, Leitungen, Längen | fertig |
 | 2 | Rechenkern: Querschnitt, Absicherung, Spannungsfall | fertig, mit Platzhalterwerten |
 | 3 | Verteiler: Automatik, Belegung von Hand, Prüfung | fertig, mit Platzhalterwerten |
-| 4 | Unterlagen als PDF | offen |
+| 4 | Unterlagen: Installationsplan, Verteilerplan, Materialliste | fertig, mit Platzhalterwerten |
 | 5 | Server, Nutzer, Teilen, Docker | Docker-Paket fertig, Rest offen |
 | 6 | IFC-Import | offen |
 | 7 | Kataloge und Preise | offen |
@@ -66,6 +66,7 @@ Projekte liegen vorerst nur im Browser (localStorage). DWG-Dateien bitte als DXF
 - [Konzept, technischer Teil](docs/konzept.md)
 - [Rechenkern und Regeldatei](docs/rechenkern.md)
 - [Verteiler](docs/verteiler.md)
+- [Unterlagen](docs/unterlagen.md)
 - [Selbst hosten mit Docker](docs/selbst-hosten.md)
 
 ## Lizenz

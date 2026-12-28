@@ -9,6 +9,7 @@ import { $ } from './ui/hilfen';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
 import { startseite, startseiteStarten } from './ui/startseite';
+import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
 import { werkzeugWaehlen } from './ui/werkzeuge';
 import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
 import { aendern, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
@@ -20,6 +21,7 @@ zeichnerSetzen(() => {
   vorlageZeichnen();
   planZeichnen();
   verteilerZeichnen();
+  unterlagenZeichnen();
   seitenleiste();
   ansichtBauen();
   $<HTMLInputElement>('pname').value = z.S.name;
@@ -29,12 +31,13 @@ zeichnerSetzen(() => {
 
 function ansichtWaehlen(v: typeof z.view) {
   z.view = v;
-  // Im Schritt „Verteiler“ tritt der Verteilerplan an die Stelle von Plan und 3D
-  const vt = !!z.P && z.step === 'verteiler';
+  // Verteiler und Unterlagen treten an die Stelle von Plan und 3D
+  const vt = !!z.P && z.step === 'verteiler', ul = !!z.P && z.step === 'unterlagen', eigene = vt || ul;
   $('vt').hidden = !vt;
-  document.querySelector<HTMLElement>('header .seg')!.style.visibility = vt ? 'hidden' : '';
-  $('p2').hidden = vt || v === 'd3';
-  $('d3').hidden = vt || v === 'plan';
+  $('ul').hidden = !ul;
+  document.querySelector<HTMLElement>('header .seg')!.style.visibility = eigene ? 'hidden' : '';
+  $('p2').hidden = eigene || v === 'd3';
+  $('d3').hidden = eigene || v === 'plan';
   for (const b of document.querySelectorAll<HTMLElement>('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === v));
 }
 
@@ -80,6 +83,7 @@ const groesse = new ResizeObserver(() => {
 });
 groesse.observe($('p2'));
 groesse.observe($('d3'));
+new ResizeObserver(vorschauAnpassen).observe($('ul'));
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { planZeichnen(); ansichtBauen(); });
 
 // Grenzwerte zur Laufzeit laden, damit sie sich ohne neuen Build austauschen lassen

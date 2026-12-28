@@ -140,4 +140,8 @@ export interface Projekt {
   belegung?: Belegung;
   /** Reihen im Verteiler, sonst so viele wie nötig */
   reihen?: number;
+  kunde?: string;
+  adresse?: string;
+  /** Einzelpreise netto in € je Materialposition */
+  preise?: Record<string, number>;
 }

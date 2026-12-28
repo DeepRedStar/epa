@@ -1,9 +1,10 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
-import type { Geraet, Punkt, Rechteck, Wand } from '../modell/typen';
-import { abstand, anStelle, auf, dicke, richtung, WANDDICKE } from '../modell/geometrie';
+import type { Geraet, Punkt, Wand } from '../modell/typen';
+import { abstand, anStelle, auf, WANDDICKE } from '../modell/geometrie';
 import { aufraeumen, finden, freieSeiten, geraet, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
 import type { Stufe } from '../rechnen/stromkreis';
-import { $, esc, farbe, meter, toast, zahl } from './hilfen';
+import { $, esc, farbe, meter, toast } from './hilfen';
+import { geraetSvg, leitungsPunkte, raeumeSvg, symbolOrt, waendeSvg } from './grundriss';
 import { seitenleiste } from './seitenleiste';
 import { ansichtAusrichten } from './ansicht3d';
 import { leuchteSetzen, setzen, verbinden, werkzeugWaehlen } from './werkzeuge';
@@ -12,29 +13,6 @@ import { aendern, berechnen, schrittMerken, speichern, vorlagen, z, zeichnen } f
 const svg = $<SVGSVGElement>('plan');
 
 /* Darstellung */
-
-/** Symbolmitte eines Geräts, vor die Wand gerückt */
-function symbolOrt(d: Geraet): Punkt {
-  if (d.t === 'lamp') return [d.x, d.y];
-  const w = wand(z.S, d.w)!, u = richtung(w), p = anStelle(w, d.s), f = dicke(w) / 2 + 0.14;
-  return [p[0] - u[1] * d.d * f, p[1] + u[0] * d.d * f];
-}
-
-const SYMBOLE: Record<Geraet['t'], string> = {
-  socket: '<path d="M-.13 .12a.13 .13 0 0 1 .26 0M0 -.01V-.1M-.1 -.1H.1"/>',
-  switch: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15"/>',
-  lamp: '<circle r=".17"/><path d="M-.12 -.12L.12 .12M.12 -.12L-.12 .12"/>',
-  big: '<path d="M-.17 -.1H.17V.18H-.17zM.03 -.06L-.05 .05H.05L-.03 .14"/>',
-  board: '<path d="M-.28 -.12H.28V.12H-.28zM-.28 0H.28M-.09 -.12V0M.09 -.12V0"/>',
-};
-
-function symbol(d: Geraet) {
-  const [x, y] = symbolOrt(d), an = z.sel === d.id || z.from === d.id;
-  const c = an ? 'var(--acc)' : farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)');
-  let a = 0;
-  if (d.t !== 'lamp') { const u = richtung(wand(z.S, d.w)!); a = (Math.atan2(u[0] * d.d, -u[1] * d.d) * 180) / Math.PI - 90; }
-  return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${c}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${an ? 'var(--acc)' : 'none'}" opacity=".2"/>${SYMBOLE[d.t]}</g>`;
-}
 
 const ZEICHEN: Record<Stufe, [string, string]> = {
   ok: ['#1f7a3f', 'M-4 0L-1 3L4 -3'], pruefen: ['#8a5a00', 'M0 -5V1M0 4V4.1'], unzulaessig: ['#b3202c', 'M-3 -3L3 3M3 -3L-3 3'],
@@ -76,8 +54,6 @@ export function einpassen() {
   planZeichnen();
 }
 
-const innenmass = (r: Rechteck) => `${zahl(r[2] - r[0] - WANDDICKE)} × ${zahl(r[3] - r[1] - WANDDICKE)} m`;
-
 export function planZeichnen() {
   const { S, cam, sel, drag, ptr, tool } = z, k = cam.k;
   const bw = (svg.clientWidth || 1) / k, bh = (svg.clientHeight || 1) / k;
@@ -90,34 +66,21 @@ export function planZeichnen() {
   h += `<path d="${g}" stroke="var(--grid)" stroke-width="${1 / k}"/>`;
 
   for (const l of S.labels) if (l.r && sel === l.id) h += `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="var(--acc)" opacity=".14"/>`;
-  const waende = (c: string, t: number) => S.walls.map((v) =>
-    `<path d="M${v.a}L${v.b}" stroke="${sel === v.id ? 'var(--acc)' : c}" stroke-width="${dicke(v) + t}" stroke-linecap="square"/>`).join('');
-  h += waende('var(--ink)', 0.05) + waende('var(--wall)', -0.01);
-
-  for (const o of S.opens) {
-    const v = wand(S, o.w)!, u = richtung(v), a = anStelle(v, o.s - o.l / 2), b = anStelle(v, o.s + o.l / 2), c = sel === o.id ? 'var(--acc)' : 'var(--ink)';
-    h += `<path d="M${a}L${b}" stroke="var(--paper)" stroke-width="${dicke(v) + 0.07}"/>`;
-    h += o.t === 'door'
-      ? `<path d="M${a}L${a[0] - u[1] * o.l} ${a[1] + u[0] * o.l}A${o.l} ${o.l} 0 0 0 ${b}" fill="none" stroke="${c}" stroke-width=".025"/>`
-      : `<path d="M${a}L${b}" stroke="${c}" stroke-width="${dicke(v) + 0.05}"/><path d="M${a}L${b}" stroke="var(--paper)" stroke-width="${dicke(v) - 0.01}"/><path d="M${a}L${b}" stroke="${c}" stroke-width=".02"/>`;
-  }
+  h += waendeSvg(S, sel);
 
   let zeichen = '';
   for (const c of S.cables) {
-    const weg = z.wege.get(c.id), A = symbolOrt(geraet(S, c.a)!), B = symbolOrt(geraet(S, c.b)!);
-    // Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben
-    const nr = z.kreise.vonLeitung.get(c.id), v = (((nr ?? 0) % 4) - 1.5) * 0.045;
-    const p: Punkt[] = weg ? [A, ...weg.pts.slice(1, -1).map((q): Punkt => [q[0] + v, q[1] + v]), B] : [A, B];
+    const weg = z.wege.get(c.id), nr = z.kreise.vonLeitung.get(c.id), p = leitungsPunkte(S, c, weg, nr);
     const art = weg ? '' : ' stroke-dasharray=".12 .12"';
     h += `<path data-id="${c.id}" d="M${p.join('L')}" fill="none" stroke="transparent" stroke-width=".2"/><path d="M${p.join('L')}" fill="none" stroke="${farbe(nr, '#7b878b')}" stroke-width="${sel === c.id ? 0.08 : 0.04}" stroke-linejoin="round" pointer-events="none"${art}/>`;
     if (z.step === 'cables' || z.step === 'check') zeichen += pruefzeichen(c.id, p);
   }
 
-  for (const l of S.labels) {
-    h += `<text data-id="${l.id}" x="${l.x}" y="${l.y}" text-anchor="middle" font-size=".3" font-weight="600" fill="${sel === l.id ? 'var(--acc)' : 'var(--mute)'}">${esc(l.name)}</text>`;
-    if (l.r) h += `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l.r)}</text>`;
-  }
-  h += S.devs.map(symbol).join('') + zeichen;
+  h += raeumeSvg(S, sel);
+  h += S.devs.map((d) => {
+    const an = sel === d.id || z.from === d.id;
+    return geraetSvg(S, d, an ? 'var(--acc)' : farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'), an);
+  }).join('') + zeichen;
 
   const fs = 13 / k;
   const mass = (a: Punkt, b: Punkt) => `<text x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - 0.2}" text-anchor="middle" font-size="${fs * 1.15}" font-weight="700" fill="var(--acc)" stroke="var(--paper)" stroke-width="${fs * 0.25}" paint-order="stroke">${meter(abstand(a, b))}</text>`;
@@ -130,7 +93,7 @@ export function planZeichnen() {
       ? `<path d="M${a}H${b[0]}V${b[1]}H${a[0]}Z" fill="var(--acc)" fill-opacity=".12" stroke="var(--acc)" stroke-width=".06"/>` + mass(a, [b[0], a[1]]) + mass([b[0], a[1]], b)
       : `<path d="M${a}L${b}" stroke="var(--acc)" stroke-width="${WANDDICKE}"/>` + mass(a, b);
   } else if (ptr && tool === 'cable' && z.from) {
-    h += `<path d="M${symbolOrt(geraet(S, z.from)!)}L${ptr}" stroke="var(--acc)" stroke-width=".04" stroke-dasharray=".12 .08"/>`;
+    h += `<path d="M${symbolOrt(S, geraet(S, z.from)!)}L${ptr}" stroke="var(--acc)" stroke-width=".04" stroke-dasharray=".12 .08"/>`;
   } else if (ptr && (istGeraetTyp(tool) || tool === 'door' || tool === 'window')) {
     const n = naechsteWand(S, ptr), q = tool === 'lamp' ? ptr : n && n.dist < 0.6 ? n.q : null;
     if (q) h += `<circle cx="${q[0]}" cy="${q[1]}" r=".16" fill="var(--acc)" opacity=".55"/>`;
@@ -163,7 +126,7 @@ function fangen(p: Punkt): Punkt {
   return [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
 }
 function geraetBei(p: Punkt): Geraet | undefined {
-  return z.S.devs.map((d) => ({ d, l: abstand(p, symbolOrt(d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
+  return z.S.devs.map((d) => ({ d, l: abstand(p, symbolOrt(z.S, d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
 }
 function treffer(e: PointerEvent, p: Punkt): number | null {
   const ziel = (e.target as Element).closest<SVGElement>('[data-id]'), id = ziel && +ziel.dataset.id!;

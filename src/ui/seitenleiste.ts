@@ -8,10 +8,11 @@ import type { Linie } from '../import/dxf';
 import { STANDARD, type KreisPruefung } from '../rechnen/pruefung';
 import { VERLEGEARTEN } from '../rechnen/regeln';
 import { schlimmste, type Meldung, type Stufe } from '../rechnen/stromkreis';
-import { $, esc, farbe, kurz, meter, toast, zahl } from './hilfen';
+import { $, esc, euro, farbe, kurz, meter, toast, zahl } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { einpassen, vorlageZeichnen } from './plan';
 import { startseite } from './startseite';
+import { auswahlDruck, drucken, preisFelder } from './unterlagen';
 import { automatik, gewaehlterKreis, kreisName, leiterSetzen, verschieben } from './verteilerplan';
 import { FERTIG, offeneGeraete, SCHRITTE, schritte, schrittWaehlen, werkzeugWaehlen } from './werkzeuge';
 import { aendern, vorlagen, z, zeichnen, type Schritt } from './zustand';
@@ -201,6 +202,17 @@ const INHALT: Record<Schritt, () => string> = {
       + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
       + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung des Verteilers. Abschaltbedingung, Kurzschlussschutz und besondere Regeln für Bäder fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
   },
+  unterlagen() {
+    const m = z.material;
+    if (!m) return platzhalter();
+    const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
+    const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
+    return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
+      + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
+      + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>`;
+  },
 };
 
 const NAMEN = ['Wohnen', 'Küche', 'Bad', 'Schlafen', 'Flur', 'Kind', 'Büro', 'WC', 'Technik', 'Garage'];
@@ -257,6 +269,20 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     aendern(() => { S.bg!.off = S.bg!.off.filter((q) => q !== x); if (!(el as HTMLInputElement).checked) S.bg!.off.push(x); });
     return;
   }
+  if (el.dataset.druck) {
+    auswahlDruck[el.dataset.druck as keyof typeof auswahlDruck] = (el as HTMLInputElement).checked;
+    return zeichnen();
+  }
+  if (el.dataset.preis) {
+    const key = el.dataset.preis, preis = parseFloat(el.value);
+    if (el.validity.badInput) return seitenleiste();
+    aendern(() => {
+      const preise = { ...S.preise };
+      if (Number.isFinite(preis)) preise[key] = Math.max(0, Math.min(100000, Math.round(preis * 100) / 100)); else delete preise[key];
+      S.preise = preise;
+    });
+    return;
+  }
   const k = el.dataset.f, t = finden(S, z.sel);
   if (!k) return;
   let text = el.value.trim(), v = 0;
@@ -270,6 +296,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   aendern(() => {
     if (k === 'H') { S.H = v; for (const d of S.devs) if (d.t !== 'lamp' && d.h > v - 0.1) d.h = v - 0.1; return; }
     if (k === 'waste') { S.waste = v; return; }
+    if (k === 'kunde' || k === 'adresse') { S[k] = text; return; }
     if (!t) return;
     if (t.k === 'walls' && k === 'len') strecken(S, richtung(t.o), [...t.o.b], v - laenge(t.o));
     else if (t.k === 'labels') {
@@ -334,6 +361,7 @@ const AKTIONEN: Record<string, () => void> = {
     toast(`${waende.length} Wände und ${S.opens.length} ${S.opens.length === 1 ? 'Öffnung' : 'Öffnungen'} übernommen. Bitte kurz prüfen.`, 6000);
   },
   automatik,
+  drucken,
   auto: () => aendern(() => offeneAnschliessen(z.S)),
 };
 

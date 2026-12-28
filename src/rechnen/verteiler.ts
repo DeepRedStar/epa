@@ -104,15 +104,17 @@ export function automatischVerteilen(kreise: VKreis[], r: Regeln): Belegung {
   }
 }
 
-/** Reihen, die nötig sind, wenn kein Gerät über das Reihenende ragt */
-export function reihenZaehlen(breiten: number[], teJeReihe: number) {
-  let reihen = breiten.length ? 1 : 0, frei = teJeReihe;
-  for (const b of breiten) {
-    if (b > frei) { reihen++; frei = teJeReihe; }
-    frei -= b;
-  }
-  return reihen;
+/** Einbauplätze der Reihe nach; kein Gerät ragt über das Reihenende */
+export function platzieren(breiten: number[], teJeReihe: number) {
+  let reihe = 0, te = 0;
+  return breiten.map((b) => {
+    if (te + b > teJeReihe) { reihe++; te = 0; }
+    const platz = { reihe, te };
+    te += b;
+    return platz;
+  });
 }
+export const reihenZaehlen = (breiten: number[], teJeReihe: number) => (platzieren(breiten, teJeReihe).at(-1)?.reihe ?? -1) + 1;
 
 export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefined, reihen: number | undefined, r: Regeln): VerteilerErgebnis {
   const v = r.verteiler, b = belegung ?? automatischVerteilen(kreise, r);
