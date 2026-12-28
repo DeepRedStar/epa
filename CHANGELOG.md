@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.10.0 – 2026-12-28
+
+Unterverteiler (Etappe 6, Teilschritt 2).
+
+### Neu
+
+- Unterverteiler setzen, beliebig viele, jeder mit eigener Zuleitung vom Hauptverteiler
+- Zuleitung und Vorsicherung werden aus der Last des Unterverteilers berechnet, mit einstellbarer Gleichzeitigkeit
+- Spannungsfall über Zuleitung und Stromkreis zusammen
+- Schritt „Verteiler“ und Verteilerplan je Verteiler, mit eigener Belegung und Größe
+- „Offene Geräte zum Verteiler führen“ nimmt den nächsten Verteiler im selben Geschoss
+- Materialliste mit Vorsicherungen und allen Gehäusen
+- Regeldatei: neuer Abschnitt `unterverteiler`, erfundene Platzhalter. Eigene Regeldateien ohne diesen Abschnitt
+  funktionieren weiter; bei Unterverteilern weist die App dann auf die fehlenden Werte hin.
+
+Projekte mit Unterverteilern lassen sich mit älteren Versionen nicht öffnen.
+
 ## 0.9.0 – 2026-12-28
 
 Mehrere Geschosse (Etappe 6, Teilschritt 1).

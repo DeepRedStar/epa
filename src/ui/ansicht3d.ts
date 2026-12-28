@@ -137,7 +137,7 @@ export function ansichtBauen() {
 
   const akzent = cssFarbe('--acc'), unsichtbar = new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const bodenFarbe = cssFarbe('--floor');
-  const AUSSEHEN = { socket: [0.13, 0.13, 0xf26a1b], switch: [0.13, 0.13, 0x2d86c9], big: [0.22, 0.22, 0xc22f3f], board: [0.4, 0.55, 0x39474c] } as const;
+  const AUSSEHEN = { socket: [0.13, 0.13, 0xf26a1b], switch: [0.13, 0.13, 0x2d86c9], big: [0.22, 0.22, 0xc22f3f], board: [0.4, 0.55, 0x39474c], sub: [0.34, 0.38, 0x5b6f77] } as const;
   const mauer = mat(0xf4f6f5, z.xray ? 0.34 : 1), glas = mat(0x7fc4de, 0.4), rahmen = mat(0x8a5a35);
 
   const lagen = hoehenlagen(z.S), gezeigt = z.ganz ? z.S.geschosse : [aktuell()];

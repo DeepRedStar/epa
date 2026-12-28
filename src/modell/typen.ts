@@ -40,7 +40,7 @@ export interface Oeffnung {
   l: number;
 }
 
-export type WandGeraetTyp = 'socket' | 'switch' | 'big' | 'board';
+export type WandGeraetTyp = 'socket' | 'switch' | 'big' | 'board' | 'sub';
 export type GeraetTyp = WandGeraetTyp | 'lamp';
 
 /** Elektrische Angaben; fehlt p, gilt die Annahme aus der Regeldatei. */
@@ -63,6 +63,9 @@ export interface WandGeraet extends Elektrisch {
   d: 1 | -1;
   /** Höhe über dem Boden */
   h: number;
+  /** Nur Unterverteiler: Belegung von Hand und Größe, beim Hauptverteiler stehen sie am Projekt */
+  belegung?: Belegung;
+  reihen?: number;
 }
 
 export interface Leuchte extends Elektrisch {

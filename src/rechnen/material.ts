@@ -3,7 +3,6 @@ import type { Projekt } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
 import type { Regeln } from './regeln';
-import type { VerteilerErgebnis } from './verteiler';
 
 export interface Position {
   /** Bleibt bei Planänderungen gleich, trägt den Preis */
@@ -25,7 +24,7 @@ export interface Materialliste {
 
 const k = (v: number) => String(v).replace('.', ',');
 
-export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: Pruefung, v: VerteilerErgebnis, r: Regeln): Materialliste {
+export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: Pruefung, r: Regeln): Materialliste {
   const mengen = new Map<string, Position>(), hinweise: string[] = [];
   const dazu = (key: string, gruppe: Position['gruppe'], name: string, menge: number, einheit: Position['einheit'] = 'Stück') => {
     if (!menge) return;
@@ -53,11 +52,12 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   dazu('anschlussdose', 'Geräte', 'Anschlussdose für Großgeräte', anzahl('big'));
 
   if (S.devs.some((d) => d.t === 'board')) {
-    dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen ? 1 : 0);
-    for (const g of v.gruppen) if (g.fi) dazu(`fi-${g.fi.In}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig`, 1);
+    for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen ? 1 : 0);
+    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi) dazu(`fi-${g.fi.In}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig`, 1);
     for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.In - b.In)) {
       const pole = q.dreiphasig ? 3 : 1;
-      dazu(`ls-${pole}x${q.In}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig`, 1);
+      if (q.kreis.speist != null) dazu(`vorsicherung-${q.In}`, 'Verteiler', `Vorsicherung für Unterverteiler ${k(q.In)} A, 3-polig`, 1);
+      else dazu(`ls-${pole}x${q.In}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig`, 1);
     }
   }
 

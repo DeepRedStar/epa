@@ -41,6 +41,15 @@ export interface Regeln {
     teJeReihe: number;
     reserveProzent: number;
   };
+  /** Zuleitungen zu Unterverteilern. Fehlt in Regeldateien, die älter als Version 0.10 sind. */
+  unterverteiler?: {
+    /** Voreingestellter Gleichzeitigkeitsfaktor */
+    gleichzeitigkeit: number;
+    mindestNennstrom: number;
+    mindestQuerschnitt: number;
+    /** Anteil am erlaubten Spannungsfall, den die Zuleitung höchstens verbrauchen soll */
+    spannungsfallProzent: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -92,6 +101,11 @@ export function regelnPruefen(x: unknown): Regeln {
   for (const k of ['fiMindestNennstrom', 'maxUnterschiedAussenleiter', 'reserveProzent']) zahl(vt[k], 'verteiler.' + k);
   for (const k of ['maxKreiseJeFi', 'mindestAnzahlFi', 'teJeReihe']) if (!Number.isInteger(zahl(vt[k], 'verteiler.' + k))) fehler(`verteiler.${k} muss eine ganze Zahl sein`);
   if ((vt.teJeReihe as number) < 4) fehler('verteiler.teJeReihe muss mindestens 4 sein');
+  if (r.unterverteiler !== undefined) {
+    const uv = objekt(r.unterverteiler, 'unterverteiler');
+    if (zahl(uv.gleichzeitigkeit, 'unterverteiler.gleichzeitigkeit') > 1) fehler('unterverteiler.gleichzeitigkeit darf höchstens 1 sein');
+    for (const k of ['mindestNennstrom', 'mindestQuerschnitt', 'spannungsfallProzent']) zahl(uv[k], 'unterverteiler.' + k);
+  }
   return x as Regeln;
 }
 

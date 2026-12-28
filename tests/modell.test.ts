@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { dxfLesen } from '../src/import/dxf';
 import { waendeErkennen } from '../src/import/waende';
 import { stromkreiseBilden, wegeBerechnen } from '../src/modell/leitungswege';
-import { aufraeumen, beispielProjekt, leeresProjekt, loeschen, offeneAnschliessen, raumAnlegen, strecken } from '../src/modell/projekt';
+import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { aufraeumen, beispielProjekt, leeresProjekt, loeschen, raumAnlegen, strecken } from '../src/modell/projekt';
 import { projektPruefen } from '../src/rechnen/pruefung';
 import { regelnPruefen } from '../src/rechnen/regeln';
 

@@ -25,5 +25,11 @@
     "maxUnterschiedAussenleiter": 20,
     "teJeReihe": 12,
     "reserveProzent": 20
+  },
+  "unterverteiler": {
+    "gleichzeitigkeit": 0.6,
+    "mindestNennstrom": 32,
+    "mindestQuerschnitt": 10,
+    "spannungsfallProzent": 1
   }
 }

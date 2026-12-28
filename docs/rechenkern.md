@@ -36,6 +36,21 @@ kleinsten Querschnitt, der Belastbarkeit und Spannungsfall einhält. Beides läs
 **Häufung:** Sie wird aus dem Plan ermittelt. Stromkreise gelten als gehäuft, wenn sie zusammen mehr als
 `haeufungAbLaenge` Meter denselben Weg nehmen. Der Wert lässt sich überschreiben.
 
+## Zuleitung zu einem Unterverteiler
+
+Code: `src/rechnen/zuleitung.ts`. Die Zuleitung ist immer dreiphasig und fünfadrig.
+
+1. Betriebsströme aller Stromkreise des Unterverteilers je Außenleiter addieren und mit der Gleichzeitigkeit
+   multiplizieren. Ib ist der am stärksten belastete Außenleiter.
+2. Vorsicherung: kleinster Nennstrom, der für Ib reicht, den Mindestwert einhält und größer ist als die größte
+   Sicherung im Unterverteiler.
+3. Spannungsfall ΔU = (Ib + I_N) · l / (κ · A), bezogen auf 230 V. I_N ist der Strom im Neutralleiter aus der ungleichen
+   Belastung. Bei gleicher Last ergibt das die übliche Drehstromformel, bei Last auf nur einem Außenleiter Hin- und
+   Rückweg. Der Leistungsfaktor bleibt hier außen vor, das rechnet zur sicheren Seite.
+4. Querschnitt: kleinster Wert, der den Mindestquerschnitt, In ≤ Iz und den Anteil der Zuleitung am Spannungsfall einhält.
+5. Danach werden die Stromkreise des Unterverteilers mit dem Spannungsfall der Zuleitung gerechnet. Der Grenzwert
+   gilt für beide Strecken zusammen.
+
 ## Bewertung
 
 | Stufe | Wann |
@@ -49,6 +64,7 @@ kleinsten Querschnitt, der Belastbarkeit und Spannungsfall einhält. Beides läs
 - Abschaltbedingung (Schleifenimpedanz)
 - besondere Regeln für Bäder
 - Kurzschlussschutz
+- Selektivität zwischen Vorsicherung und Sicherungen im Unterverteiler
 - Aufteilung einphasiger Verbraucher auf die Außenleiter
 
 ## Offene Fragen an die fachliche Abnahme
@@ -57,6 +73,8 @@ kleinsten Querschnitt, der Belastbarkeit und Spannungsfall einhält. Beides läs
 2. Welche Leistung ist je Steckdose anzunehmen? Heute: ein Platzhalter.
 3. Ab welcher gemeinsamen Strecke zählt Häufung?
 4. Welche Verlegearten fehlen im Alltag? Heute: A2, B2 und C.
+5. Zuleitungen: Welche Gleichzeitigkeit, welcher Mindestquerschnitt, welche Mindestabsicherung und welcher Anteil am Spannungsfall sind üblich?
+6. Darf der Leistungsfaktor bei Zuleitungen unberücksichtigt bleiben?
 
 ## Regeldatei
 
@@ -78,5 +96,6 @@ rechnet die App nicht und nennt den Fehler.
 | `mindestNennstrom` | kleinste automatisch gewählte Sicherung in A |
 | `annahmeLeistung` | Leistung in W für Geräte ohne Angabe |
 | `verteiler` | FI-Pflicht je Geräteart, FI-Nennströme, Höchst- und Mindestzahlen, Reihengröße, Reserve |
+| `unterverteiler` | Gleichzeitigkeit, Mindestwerte und Spannungsfallanteil der Zuleitung in %. Darf in älteren Dateien fehlen |
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

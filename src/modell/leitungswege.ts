@@ -2,10 +2,10 @@
  * Leitungswege: kürzester Weg durch die obere und untere Installationszone,
  * vereinfacht nach DIN 18015-3.
  */
-import type { Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
-import { anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
+import type { Geraet, Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
+import { abstand, anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
 import { geschossSicht, geschossVon, hoehenlagen, steigAnschluss, steigpunkte } from './geschosse';
-import { geraet, naechsteWand, verteiler, wand } from './projekt';
+import { geraet, istVerteiler, naechsteWand, neueId, verbunden, verteiler, wand } from './projekt';
 
 /** Abstand der waagerechten Zonen von Decke und Boden */
 const ZONE = 0.3;
@@ -174,6 +174,10 @@ export interface Stromkreis {
   nr: number;
   /** Erste Leitung ab Verteiler, trägt die Vorgaben */
   wurzel: number;
+  /** Geräte-ID des Verteilers, an dem er beginnt */
+  verteiler: number;
+  /** Zuleitung: Geräte-ID des Unterverteilers, den sie versorgt */
+  speist?: number;
   /** Vom Verteiler nach außen geordnet: Zuleitung steht immer vor dem, was sie speist */
   abschnitte: Abschnitt[];
 }
@@ -184,21 +188,64 @@ export interface Stromkreise {
   vonGeraet: Map<number, number>;
 }
 
-/** Jede Leitung am Verteiler beginnt einen Stromkreis. */
+/** Jede Leitung an einem Verteiler beginnt einen Stromkreis. Unterverteiler zählen erst, wenn sie direkt am Hauptverteiler hängen. */
 export function stromkreiseBilden(S: Projekt): Stromkreise {
   const r: Stromkreise = { liste: [], vonLeitung: new Map(), vonGeraet: new Map() }, b = verteiler(S);
   if (!b) return r;
-  for (const start of S.cables) {
-    if ((start.a !== b.id && start.b !== b.id) || r.vonLeitung.has(start.id)) continue;
-    const kreis: Stromkreis = { nr: r.liste.length, wurzel: start.id, abschnitte: [] };
-    r.liste.push(kreis);
-    const folgen = (leitung: number, von: number, nach: number) => {
-      r.vonLeitung.set(leitung, kreis.nr);
-      r.vonGeraet.set(nach, kreis.nr);
-      kreis.abschnitte.push({ leitung, von, nach });
-      for (const c of S.cables) if (!r.vonLeitung.has(c.id) && (c.a === nach || c.b === nach)) folgen(c.id, nach, c.a === nach ? c.b : c.a);
-    };
-    folgen(start.id, b.id, start.a === b.id ? start.b : start.a);
-  }
+  const unter = new Set(S.devs.filter((d) => d.t === 'sub').map((d) => d.id));
+  const beginnen = (v: number) => {
+    for (const start of S.cables) {
+      if ((start.a !== v && start.b !== v) || r.vonLeitung.has(start.id)) continue;
+      const ziel = start.a === v ? start.b : start.a;
+      const kreis: Stromkreis = { nr: r.liste.length, wurzel: start.id, verteiler: v, abschnitte: [], ...(v === b.id && unter.has(ziel) ? { speist: ziel } : {}) };
+      r.liste.push(kreis);
+      const folgen = (leitung: number, von: number, nach: number) => {
+        r.vonLeitung.set(leitung, kreis.nr);
+        r.vonGeraet.set(nach, kreis.nr);
+        kreis.abschnitte.push({ leitung, von, nach });
+        if (unter.has(nach)) return;
+        for (const c of S.cables) if (!r.vonLeitung.has(c.id) && (c.a === nach || c.b === nach)) folgen(c.id, nach, c.a === nach ? c.b : c.a);
+      };
+      folgen(start.id, v, ziel);
+    }
+  };
+  beginnen(b.id);
+  for (const k of [...r.liste]) if (k.speist != null) beginnen(k.speist);
   return r;
 }
+
+/** Warum zwei Geräte nicht verbunden werden dürfen, sonst null. Unterverteiler hängen immer direkt am Hauptverteiler. */
+export function verbindungVerboten(S: Projekt, a: number, b: number): string | null {
+  const T: Projekt = { ...S, cables: [...S.cables, { id: -1, a, b }] }, haupt = verteiler(S)?.id;
+  const falsch = 'Ein Unterverteiler braucht eine eigene Zuleitung direkt vom Hauptverteiler.';
+  if (stromkreiseBilden(T).liste.some((k) => k.speist == null && k.abschnitte.some((x) => geraet(S, x.nach)?.t === 'sub'))) return falsch;
+  // Auch ohne Hauptverteiler dürfen zwei Unterverteiler nicht aneinanderhängen
+  const gesehen = new Set([a, b].filter((x) => x !== haupt)), offen = [...gesehen];
+  if (gesehen.size < 2) return null;
+  while (offen.length) {
+    const x = offen.pop()!;
+    for (const c of T.cables) {
+      const y = c.a === x ? c.b : c.b === x ? c.a : null;
+      if (y != null && y !== haupt && !gesehen.has(y)) { gesehen.add(y); offen.push(y); }
+    }
+  }
+  return S.devs.filter((d) => d.t === 'sub' && gesehen.has(d.id)).length > 1 ? falsch : null;
+}
+
+/**
+ * Schließt alles Offene an: Unterverteiler an den Hauptverteiler, Geräte mit eigener Leitung an den nächsten
+ * Verteiler im selben Geschoss, sonst an den Hauptverteiler.
+ */
+export function offeneAnschliessen(S: Projekt) {
+  const b = verteiler(S);
+  if (!b) return;
+  for (const d of S.devs) if (d.t === 'sub' && !verbunden(S, b.id, d.id)) S.cables.push({ id: neueId(S), a: b.id, b: d.id });
+  const orte = S.devs.filter(istVerteiler).map((d) => ({ id: d.id, g: geschossVon(S, d), p: geraetOrt(S, d) }));
+  for (const d of S.devs) {
+    if (istVerteiler(d) || verbunden(S, b.id, d.id)) continue;
+    const g = geschossVon(S, d), p = geraetOrt(S, d);
+    const nah = orte.filter((o) => o.g === g).sort((x, y) => abstand(x.p, p) - abstand(y.p, p))[0];
+    S.cables.push({ id: neueId(S), a: nah?.id ?? b.id, b: d.id });
+  }
+}
+const geraetOrt = (S: Projekt, d: Geraet): Punkt => (d.t === 'lamp' ? [d.x, d.y] : anStelle(wand(S, d.w)!, d.s));

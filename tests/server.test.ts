@@ -4,7 +4,8 @@ import { apiErstellen } from '../server/api';
 import { smtpAdresse } from '../server/post';
 import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
 import { readFileSync } from 'node:fs';
-import { beispielProjekt, offeneAnschliessen } from '../src/modell/projekt';
+import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { beispielProjekt } from '../src/modell/projekt';
 import { regelnPruefen } from '../src/rechnen/regeln';
 
 let regeln = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));

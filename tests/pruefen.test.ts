@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { projektLesen, vorlagenDateiLesen } from '../src/modell/pruefen';
-import { beispielProjekt, leeresProjekt, offeneAnschliessen } from '../src/modell/projekt';
+import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { beispielProjekt, leeresProjekt } from '../src/modell/projekt';
 
 const BOESE = '"><img src=x onerror=alert(1)>';
 it('lässt gültige Projekte unverändert', () => {

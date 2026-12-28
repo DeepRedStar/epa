@@ -2,7 +2,7 @@
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
 import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
 import { anStelle, laenge, oeffnungHoehe, type Projektion } from '../modell/geometrie';
-import { keinWegText } from '../modell/leitungswege';
+import { keinWegText, verbindungVerboten } from '../modell/leitungswege';
 import { finden, geraet, geraetName, GERAETE, istGeraetTyp, neueId, verbunden, verteiler } from '../modell/projekt';
 import { $, toast } from './hilfen';
 import { aendern, aktuell, sicht, speichern, z, zeichnen, type Schritt, type Werkzeug } from './zustand';
@@ -20,7 +20,8 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
   switch: { name: 'Schalter', bild: '<circle cx="9" cy="16" r="4"/><path d="M12 13l7-9 3 2"/>', hinweis: 'Im Raum neben die Wand tippen' },
   lamp: { name: 'Leuchte', bild: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>', hinweis: 'In den Raum tippen, die Leuchte hängt an der Decke' },
   big: { name: 'Großgerät', bild: '<path d="M4 5h16v14H4zM13 7l-4 6h6l-4 5"/>', hinweis: 'Herd, Wallbox oder Ähnliches: auf die Wand tippen' },
-  board: { name: 'Verteiler', bild: '<path d="M4 4h16v16H4zM4 12h16M9 4v8M14 4v8"/>', hinweis: 'Auf die Wand tippen; es gibt einen Verteiler pro Projekt' },
+  board: { name: 'Verteiler', bild: '<path d="M4 4h16v16H4zM4 12h16M9 4v8M14 4v8"/>', hinweis: 'Auf die Wand tippen; es gibt einen Hauptverteiler pro Projekt' },
+  sub: { name: 'Unterverteiler', bild: '<path d="M4 7h16v10H4zM4 17L20 7"/>', hinweis: 'Auf die Wand tippen, zum Beispiel im Obergeschoss' },
   cable: { name: 'Leitung', bild: '<path d="M4 19c0-9 16-5 16-14"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>', hinweis: 'Erst das eine Gerät antippen, dann das andere oder den Verteiler' },
   steig: { name: 'Steigpunkt', bild: '<circle cx="12" cy="12" r="9"/><path d="M12 17V7M8 11l4-4 4 4"/>', hinweis: 'An die Wand tippen, an der Leitungen in andere Geschosse laufen' },
 };
@@ -29,7 +30,7 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   import: { name: 'Vorlage', werkzeuge: ['select', 'scale'] },
   rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name'] },
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
-  devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'socket', 'switch', 'lamp', 'big'] },
+  devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big'] },
   cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'steig'] },
   verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
@@ -65,14 +66,16 @@ export function geschossWaehlen(g: number) {
 
 export const offeneGeraete = () => z.S.devs.filter((d) => d.t !== 'board' && !z.kreise.vonGeraet.has(d.id));
 
+const verteilerOk = () => !!z.pruefung?.verteiler.every((v) => v.stufe === 'ok');
+
 export const FERTIG: Record<Schritt, () => boolean> = {
   import: () => sicht().walls.length > 0,
   rooms: () => z.S.walls.length > 0,
   openings: () => z.S.opens.length > 0,
   devices: () => !!verteiler(z.S) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
-  verteiler: () => !!z.verteiler?.gruppen.length && z.verteiler.stufe === 'ok',
-  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.verteiler?.stufe === 'ok',
+  verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
+  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && verteilerOk(),
   unterlagen: () => false,
 };
 
@@ -108,7 +111,9 @@ export function verbinden(d?: Geraet) {
   if (a == null || a === d.id) z.from = a == null ? d.id : null;
   else {
     z.from = null;
+    const verboten = verbindungVerboten(z.S, a, d.id);
     if (verbunden(z.S, a, d.id)) toast('Diese beiden sind bereits verbunden.');
+    else if (verboten) toast(verboten, 6000);
     else {
       aendern(() => {
         const id = neueId(z.S);
@@ -128,6 +133,14 @@ export function leuchteSetzen(p: Punkt, g = z.g) {
     z.sel = neueId(z.S);
     z.S.devs.push({ id: z.sel, t: 'lamp', g, x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10 });
   });
+}
+
+/** Name mit dem Geschoss, bei mehreren mit Nummer */
+function unterName(g: number) {
+  const basis = 'Unterverteiler' + (z.S.geschosse.length > 1 ? ' ' + geschoss(z.S, g)!.name : ''), namen = new Set(z.S.devs.map((d) => d.name));
+  let name = basis;
+  for (let i = 2; namen.has(name); i++) name = `${basis} ${i}`;
+  return name.slice(0, 40);
 }
 
 /** Tür, Fenster oder Wandgerät an die getroffene Stelle setzen */
@@ -161,9 +174,9 @@ export function setzen(n: Projektion) {
   aendern(() => {
     const vorhanden = typ === 'board' ? verteiler(z.S) : undefined, lage = { w: n.w.id, s, d: n.d, h };
     if (vorhanden) { Object.assign(vorhanden, lage); z.sel = vorhanden.id; return; }
-    const d: WandGeraet = { id: neueId(z.S), t: typ, ...lage };
+    const d: WandGeraet = { id: neueId(z.S), t: typ, ...lage, ...(typ === 'sub' ? { name: unterName(n.w.g) } : {}) };
     z.S.devs.push(d);
     z.sel = d.id;
   });
-  if (typ === 'board') werkzeugWaehlen('socket');
+  if (typ === 'board' || typ === 'sub') werkzeugWaehlen('socket');
 }

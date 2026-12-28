@@ -18,6 +18,7 @@ export const SYMBOLE: Record<Geraet['t'], string> = {
   switch: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15"/>',
   lamp: '<circle r=".17"/><path d="M-.12 -.12L.12 .12M.12 -.12L-.12 .12"/>',
   big: '<path d="M-.17 -.1H.17V.18H-.17zM.03 -.06L-.05 .05H.05L-.03 .14"/>',
+  sub: '<path d="M-.22 -.12H.22V.12H-.22zM-.22 .12L.22 -.12"/>',
   board: '<path d="M-.28 -.12H.28V.12H-.28zM-.28 0H.28M-.09 -.12V0M.09 -.12V0"/>',
 };
 

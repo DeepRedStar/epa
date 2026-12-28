@@ -3,7 +3,7 @@
  * (Automatik) und eine Belegung prüfen. Reine Funktionen ohne Oberfläche.
  */
 import type { Aussenleiter, Belegung, FiGruppe } from '../modell/typen';
-import type { Pruefung } from './pruefung';
+import type { KreisPruefung } from './pruefung';
 import type { Regeln } from './regeln';
 import { schlimmste, type Meldung, type Stufe } from './stromkreis';
 
@@ -20,6 +20,10 @@ export interface VKreis {
   In: number;
   dreiphasig: boolean;
   arten: ('socket' | 'lamp' | 'big')[];
+  /** Zuleitung zu einem Unterverteiler */
+  zuleitung?: boolean;
+  /** Strom je Außenleiter, wenn ungleich */
+  strom?: Leiterstroeme;
 }
 
 type Leiterstroeme = [number, number, number];
@@ -48,14 +52,15 @@ export interface VerteilerErgebnis {
 
 const z = (v: number) => v.toFixed(1).replace('.', ',');
 
-export const vKreise = (p: Pruefung): VKreis[] => p.kreise.map((k) => ({
+export const vKreise = (kreise: KreisPruefung[]): VKreis[] => kreise.map((k) => ({
   id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, arten: k.arten,
+  ...(k.strom ? { zuleitung: true, strom: k.strom } : {}),
 }));
 
 function stroeme(kreise: VKreis[], leiter: Belegung['leiter']): Leiterstroeme {
   const s: Leiterstroeme = [0, 0, 0];
   for (const k of kreise) {
-    if (k.dreiphasig) s.forEach((_, i) => { s[i] += k.Ib; });
+    if (k.dreiphasig) s.forEach((_, i) => { s[i] += k.strom?.[i] ?? k.Ib; });
     else s[(leiter[k.id] ?? 1) - 1] += k.Ib;
   }
   return s;
@@ -77,9 +82,10 @@ function leiterVerteilen(kreise: VKreis[], fest: Belegung['leiter'] = {}): Beleg
 /**
  * Automatik: so wenige FI wie die Regeln erlauben. Beleuchtung wird reihum
  * verteilt, damit beim Auslösen eines FI nicht überall das Licht ausgeht.
+ * Zuleitungen bleiben ohne FI, die sitzen im Unterverteiler.
  */
-export function automatischVerteilen(kreise: VKreis[], r: Regeln): Belegung {
-  const v = r.verteiler, leiter = leiterVerteilen(kreise);
+export function automatischVerteilen(alle: VKreis[], r: Regeln): Belegung {
+  const v = r.verteiler, leiter = leiterVerteilen(alle), kreise = alle.filter((k) => !k.zuleitung);
   if (!kreise.length) return { fis: [], leiter };
   const groesster = v.fiNennstroeme[v.fiNennstroeme.length - 1];
   const start = Math.max(kreise.length > 1 ? v.mindestAnzahlFi : 1, Math.ceil(kreise.length / v.maxKreiseJeFi));
@@ -126,11 +132,12 @@ export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefine
       else if (max > fi.In + 1e-9) meldungen.push({ stufe: 'unzulaessig', text: `Bis zu ${z(max)} A auf einem Außenleiter, der FI verträgt ${fi.In} A.` });
       else meldungen.push({ stufe: 'ok', text: `Höchstens ${z(max)} A von ${fi.In} A` });
       if (ks.length > v.maxKreiseJeFi) meldungen.push({ stufe: 'unzulaessig', text: `${ks.length} Stromkreise, erlaubt sind ${v.maxKreiseJeFi}.` });
+      for (const k of ks) if (k.zuleitung) meldungen.push({ stufe: 'pruefen', text: `Zuleitung ${k.nr + 1} hängt an einem FI: Löst er aus, fällt der ganze Unterverteiler aus.` });
     } else {
       for (const k of ks) {
         meldungen.push(k.arten.some((a) => v.fiPflicht[a])
           ? { stufe: 'unzulaessig', text: `Stromkreis ${k.nr + 1} braucht einen FI.` }
-          : { stufe: 'ok', text: `Stromkreis ${k.nr + 1} darf ohne FI bleiben.` });
+          : { stufe: 'ok', text: k.zuleitung ? `Zuleitung ${k.nr + 1}: Die FI sitzen im Unterverteiler.` : `Stromkreis ${k.nr + 1} darf ohne FI bleiben.` });
       }
     }
     return { fi, kreise: ks, strom, meldungen, stufe: schlimmste(meldungen.map((m) => m.stufe)) };
@@ -144,7 +151,7 @@ export function verteilerPruefen(kreise: VKreis[], belegung: Belegung | undefine
 
   const meldungen: Meldung[] = [], strom = stroeme(kreise, leiter), unterschied = Math.max(...strom) - Math.min(...strom);
   const mitKreis = gruppen.filter((g) => g.fi && g.kreise.length).length;
-  if (kreise.length > 1 && mitKreis < v.mindestAnzahlFi) {
+  if (kreise.filter((k) => !k.zuleitung).length > 1 && mitKreis < v.mindestAnzahlFi) {
     meldungen.push({ stufe: 'pruefen', text: `Nur ${mitKreis} FI in Benutzung, vorgesehen sind mindestens ${v.mindestAnzahlFi}. Löst er aus, fällt zu viel auf einmal aus.` });
   }
   if (unterschied > v.maxUnterschiedAussenleiter) {

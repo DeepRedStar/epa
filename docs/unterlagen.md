@@ -12,13 +12,15 @@ Die Ausgabe läuft über die Druckfunktion des Browsers. Für ein PDF im Druckfe
 
 ## Verteilerplan
 
+Ein Blatt je Verteiler, bei Unterverteilern mit den Werten der Zuleitung.
+
 Ansicht der Reihen und Tabelle je FI mit Sicherung, Außenleiter, Leitung, Betriebsstrom und Spannungsfall.
 
 ## Materialliste
 
 - Leitungen: Weg im Plan plus Zuschlag, je Leitungstyp auf ganze Meter gerundet. Einphasig drei Adern, dreiphasig fünf.
 - Je Steckdose und Schalter eine Gerätedose, je Großgerät eine Anschlussdose.
-- Verteilergehäuse, FI-Schutzschalter und Leitungsschutzschalter aus der Belegung.
+- Verteilergehäuse, FI-Schutzschalter, Leitungsschutzschalter und Vorsicherungen aus der Belegung aller Verteiler.
 - Nicht enthalten: Verbindungsdosen, Klemmen, Rohre, Befestigung, Rahmen und die Großgeräte selbst.
 - Preise sind netto, gelten je Projekt und erscheinen nur mit „Preise mitdrucken“, damit Einkaufspreise nicht versehentlich zum Kunden gehen.
 

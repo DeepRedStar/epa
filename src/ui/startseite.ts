@@ -1,6 +1,7 @@
 /** Startseite: Projektliste, neues Projekt und Dateiimport, für Browser und Server gleich. */
 import type { Projekt, Wand } from '../modell/typen';
-import { beispielProjekt, leeresProjekt, offeneAnschliessen } from '../modell/projekt';
+import { offeneAnschliessen } from '../modell/leitungswege';
+import { beispielProjekt, leeresProjekt } from '../modell/projekt';
 import { dateiLesen, ImportFehler } from '../import/datei';
 import { browserAblage, db, dbSpeichern, lokaleUebernehmen, nurLokal, serverAblage, ServerFehler, umzugSetzen, type ProjektInfo } from './ablage';
 import { $, esc, toast, toastWeg } from './hilfen';
@@ -48,7 +49,7 @@ async function oeffnen(id: string) {
 function zeigen(id: string, S: Projekt, step: Schritt) {
   z.P = { id };
   z.S = S;
-  z.g = 0;
+  z.g = z.v = 0;
   z.ganz = false;
   z.step = step;
   z.undo = [];

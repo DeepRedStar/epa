@@ -6,7 +6,6 @@ import { verteiler } from '../modell/projekt';
 import { materialErmitteln, type Position } from './material';
 import { projektPruefen } from './pruefung';
 import type { Regeln } from './regeln';
-import { verteilerPruefen, vKreise } from './verteiler';
 
 /** Was der Kundenlink ausliefert. Nur hier aufgezählte Felder verlassen die Firma. */
 export interface Kundenstand {
@@ -19,12 +18,12 @@ export interface Kundenstand {
 export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundenstand; hinweise: string[] } {
   const S = aufNeuenStand(daten);
   const wege = wegeBerechnen(S), kreise = stromkreiseBilden(S), p = projektPruefen(S, wege, kreise, r);
-  const v = verteilerPruefen(vKreise(p), S.belegung, S.reihen, r), m = materialErmitteln(S, wege, p, v, r);
+  const m = materialErmitteln(S, wege, p, r);
   const offen = (ms: { stufe: string; text: string }[]) => ms.filter((x) => x.stufe !== 'ok').map((x) => x.text);
   const hinweise = [
     ...(verteiler(S) ? [] : ['Es fehlt ein Verteiler.']),
-    ...p.kreise.filter((k) => k.stufe !== 'ok').map((k) => `Stromkreis ${k.kreis.nr + 1}: ${offen(k.meldungen).join(' ') || 'nicht in Ordnung.'}`),
-    ...offen([...v.meldungen, ...v.gruppen.flatMap((g) => g.meldungen)]).map((t) => 'Verteiler: ' + t),
+    ...p.kreise.filter((k) => k.stufe !== 'ok').map((k) => `${k.kreis.speist == null ? 'Stromkreis' : 'Zuleitung'} ${k.kreis.nr + 1}: ${offen(k.meldungen).join(' ') || 'nicht in Ordnung.'}`),
+    ...p.verteiler.flatMap((v) => offen([...v.meldungen, ...v.gruppen.flatMap((g) => g.meldungen)]).map((t) => `${v.name}: ${t}`)),
     ...m.hinweise,
   ];
   const projekt: Projekt = {

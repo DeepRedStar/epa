@@ -4,6 +4,7 @@ import { geschossSicht, steigpunkte } from '../modell/geschosse';
 import { dicke } from '../modell/geometrie';
 import { GERAETE } from '../modell/projekt';
 import { betrag, type Materialliste, type Position } from '../rechnen/material';
+import type { VerteilerPruefung } from '../rechnen/pruefung';
 import { platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { geraetSvg, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
@@ -68,8 +69,8 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[]): Blatt {
   };
 }
 
-function verteilerplan(): Blatt {
-  const e = z.verteiler!, proReihe = z.regeln!.verteiler.teJeReihe;
+function verteilerplan(e: VerteilerPruefung): Blatt {
+  const zu = e.zuleitung == null ? null : z.pruefung!.kreise[e.zuleitung], proReihe = z.regeln!.verteiler.teJeReihe;
   let fiNr = 0;
   const teile = e.gruppen.flatMap((g) => {
     const nr = g.fi ? ++fiNr : 0;
@@ -93,8 +94,8 @@ function verteilerplan(): Blatt {
     }).join('');
   }).join('');
   return {
-    titel: 'Verteilerplan',
-    inhalt: `${ansicht}<table><thead><tr><th>Kreis</th><th>Verbraucher</th><th class="r">Sicherung</th><th>Außenleiter</th><th class="r">Leitung</th><th class="r">Betriebsstrom</th><th class="r">Spannungsfall</th></tr></thead><tbody>${zeilen}</tbody></table><p>Belastung: ${e.strom.map((s, i) => `L${i + 1} ${zahl(s, 1)} A`).join(', ')}. ${e.te} von ${e.reihen * proReihe} Teilungseinheiten belegt.</p>`,
+    titel: 'Verteilerplan' + (z.pruefung!.verteiler.length > 1 ? ' ' + e.name : ''),
+    inhalt: `${zu ? `<p>Zuleitung 5 × ${kurz(zu.A)} mm² vom Hauptverteiler, dort Nummer ${zu.kreis.nr + 1}. Vorsicherung ${kurz(zu.In)} A, Betriebsstrom ${zahl(zu.Ib, 1)} A, Spannungsfall ${zahl(zu.duMax, 1)} %.</p>` : ''}${ansicht}<table><thead><tr><th>Kreis</th><th>Verbraucher</th><th class="r">Sicherung</th><th>Außenleiter</th><th class="r">Leitung</th><th class="r">Betriebsstrom</th><th class="r">Spannungsfall</th></tr></thead><tbody>${zeilen}</tbody></table><p>Belastung: ${e.strom.map((s, i) => `L${i + 1} ${zahl(s, 1)} A`).join(', ')}. ${e.te} von ${e.reihen * proReihe} Teilungseinheiten belegt.${e.gruppen.some((g) => g.kreise.some((k) => k.zuleitung)) || zu ? ' Ob Vorsicherung und nachgeordnete Sicherungen selektiv auslösen, ist nicht geprüft.' : ''}</p>`,
   };
 }
 
@@ -125,10 +126,10 @@ export function unterlagenZeichnen() {
   if (!material || !pruefung || !verteiler || !regeln) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
   const blaetter = [
     ...(auswahlDruck.plan ? installationsplaene(pruefung.kreise.map((k) => ({ nr: k.kreis.nr, A: k.A, In: k.In }))) : []),
-    ...(auswahlDruck.verteiler ? [verteilerplan()] : []),
+    ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
   ];
-  const offen = [...pruefung.kreise, verteiler].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
+  const offen = [...pruefung.kreise, ...pruefung.verteiler].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
   const warnung = [
     warntext(regeln.platzhalter),
     offen ? 'Die Planung enthält offene Prüfhinweise.' : '',

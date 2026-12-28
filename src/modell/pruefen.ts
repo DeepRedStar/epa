@@ -29,6 +29,7 @@ const oeffnungLesen = (x: unknown): Oeffnung => {
   const o = obj(x, 'Öffnung');
   return { id: ganz(o.id, 'Öffnung'), t: einer(o.t, ['door', 'window'] as const, 'Öffnung'), w: ganz(o.w, 'Öffnung'), s: zahl(o.s, 'Öffnung'), l: zahl(o.l, 'Öffnung', 0, 100) };
 };
+const reihenLesen = (v: unknown) => ganz(v, 'Reihen', 1, 100);
 const geraetLesen = (x: unknown): Geraet => {
   const o = obj(x, 'Gerät'), was = 'Gerät';
   const elektrisch = {
@@ -37,8 +38,9 @@ const geraetLesen = (x: unknown): Geraet => {
   };
   if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
   return {
-    id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
+    id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch,
+    ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen) } : {}),
   };
 };
 const vorgabenLesen = (x: unknown): KreisVorgaben => {
@@ -95,7 +97,7 @@ export function projektLesen(x: unknown): Projekt {
     name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen),
-    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', (v) => ganz(v, 'Reihen', 1, 100)),
+    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
   const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));

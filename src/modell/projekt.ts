@@ -8,6 +8,7 @@ export const GERAETE: Record<GeraetTyp, { name: string; hoehe: number }> = {
   lamp: { name: 'Leuchte', hoehe: 0 },
   big: { name: 'Großverbraucher', hoehe: 0.3 },
   board: { name: 'Verteiler', hoehe: 1.4 },
+  sub: { name: 'Unterverteiler', hoehe: 1.4 },
 };
 
 export const istGeraetTyp = (t: string): t is GeraetTyp => Object.hasOwn(GERAETE, t);
@@ -51,7 +52,9 @@ export function beispielProjekt(): Projekt {
 export const neueId = (S: Projekt) => ++S.n;
 export const wand = (S: Projekt, id: number) => S.walls.find((w) => w.id === id);
 export const geraet = (S: Projekt, id: number) => S.devs.find((d) => d.id === id);
+/** Der Hauptverteiler */
 export const verteiler = (S: Projekt) => S.devs.find((d) => d.t === 'board');
+export const istVerteiler = (d: Geraet) => d.t === 'board' || d.t === 'sub';
 
 /** Legt eine Wand an; bereits vorhandene Abschnitte werden nicht doppelt angelegt. */
 export function wandAnlegen(S: Projekt, g: number, a: Punkt, b: Punkt, t?: number) {
@@ -176,13 +179,6 @@ export function verbunden(S: Projekt, a: number, b: number) {
     }
   }
   return gesehen.has(b);
-}
-
-/** Alle noch offenen Geräte je mit eigener Leitung an den Verteiler anschließen */
-export function offeneAnschliessen(S: Projekt) {
-  const b = verteiler(S);
-  if (!b) return;
-  for (const d of S.devs) if (d !== b && !verbunden(S, b.id, d.id)) S.cables.push({ id: neueId(S), a: b.id, b: d.id });
 }
 
 export const naechsteWand = (S: Projekt, g: number, p: Punkt) => S.walls.filter((w) => w.g === g).map((w) => auf(w, p)).sort((a, b) => a.dist - b.dist)[0];

@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { stromkreiseBilden, wegeBerechnen } from '../src/modell/leitungswege';
-import { beispielProjekt, offeneAnschliessen } from '../src/modell/projekt';
+import { offeneAnschliessen } from '../src/modell/leitungswege';
+import { beispielProjekt } from '../src/modell/projekt';
 import { betrag, materialErmitteln } from '../src/rechnen/material';
 import { projektPruefen } from '../src/rechnen/pruefung';
 import { regelnPruefen } from '../src/rechnen/regeln';
-import { verteilerPruefen, vKreise } from '../src/rechnen/verteiler';
 
 const R = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));
 function liste(S = beispielProjekt()) {
   const wege = wegeBerechnen(S), p = projektPruefen(S, wege, stromkreiseBilden(S), R);
-  return { m: materialErmitteln(S, wege, p, verteilerPruefen(vKreise(p), S.belegung, S.reihen, R), R), wege, S };
+  return { m: materialErmitteln(S, wege, p, R), wege, S };
 }
 const menge = (m: ReturnType<typeof liste>['m'], key: string) => m.positionen.find((p) => p.key === key)?.menge;
 

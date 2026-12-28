@@ -1,5 +1,5 @@
 /** Ansicht des Verteilers: Reiheneinbaugeräte je FI, verschiebbar mit Maus, Finger oder über die Seitenleiste. */
-import type { Aussenleiter, Belegung } from '../modell/typen';
+import type { Aussenleiter, Belegung, WandGeraet } from '../modell/typen';
 import { finden, geraet, geraetName, neueId } from '../modell/projekt';
 import { kreisVerschieben, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
 import { $, esc, farbe, kurz, toast, zahl } from './hilfen';
@@ -11,29 +11,34 @@ const flaeche = $('vt');
 /** Kurzname eines Stromkreises: erster Verbraucher und Raum */
 export function kreisName(k: VKreis) {
   const geraete = (z.kreise.liste[k.nr]?.abschnitte ?? []).map((a) => geraet(z.S, a.nach)!);
+  if (k.zuleitung) return 'Zuleitung ' + geraetName(geraete[0]);
   const d = geraete.find((x) => x.t !== 'switch') ?? geraete[0];
   return d ? geraetName(d) + (geraete.length > 1 ? ` +${geraete.length - 1}` : '') : '';
 }
+
+/** Wo Belegung und Größe des gezeigten Verteilers gespeichert sind: am Projekt oder am Unterverteiler */
+export const halter = (): { belegung?: Belegung; reihen?: number } => (z.verteiler?.zuleitung == null ? z.S : (geraet(z.S, z.verteiler.id) as WandGeraet));
 
 /** Übernimmt die berechnete Belegung ins Projekt, bevor sie von Hand geändert wird. */
 export function belegungAendern(f: (b: Belegung) => void) {
   const e = z.verteiler;
   if (!e || z.nurLesen) return zeichnen();
-  if (!z.S.belegung) toast('Ab jetzt ist die Belegung von Hand festgelegt.');
+  if (!halter().belegung) toast('Ab jetzt ist die Belegung von Hand festgelegt.');
   aendern(() => {
     // Nur noch vorhandene Stromkreise übernehmen, die Außenleiter dabei festhalten
-    z.S.belegung = {
+    const b: Belegung = {
       fis: e.gruppen.flatMap((g) => (g.fi ? [{ id: g.fi.id < 0 ? neueId(z.S) : g.fi.id, In: g.fi.In, kreise: g.kreise.map((k) => k.id) }] : [])),
       leiter: { ...e.leiter },
     };
-    f(z.S.belegung);
+    f(b);
+    halter().belegung = b;
   });
 }
 /** Position der Gruppe statt ihrer ID: Automatik-IDs gelten nach der Übernahme nicht mehr. */
 export const verschieben = (id: number, gruppe: number | null, vor: number | null = null) =>
   belegungAendern((b) => kreisVerschieben(b, id, gruppe == null ? null : b.fis[gruppe].id, vor));
 export const leiterSetzen = (id: number, l: Aussenleiter) => belegungAendern((b) => { b.leiter[id] = l; });
-export const automatik = () => aendern(() => { delete z.S.belegung; });
+export const automatik = () => aendern(() => { delete halter().belegung; });
 export const fiHinzufuegen = () => belegungAendern((b) => { b.fis.push({ id: neueId(z.S), In: z.regeln!.verteiler.fiMindestNennstrom, kreise: [] }); });
 
 function sicherung(k: VKreis) {
@@ -52,14 +57,18 @@ function gruppe(g: GruppenErgebnis, i: number) {
   return `<section class="gruppe" data-gruppe="${g.fi ? i : ''}"><header><h3>${g.fi ? 'FI ' + (i + 1) : 'Ohne FI'}</h3>${bedienung}</header><div class="schiene">${kopf}${g.kreise.map(sicherung).join('')}</div>${g.meldungen.map((m) => `<div class="stufe ${m.stufe}"><span>${esc(m.text)}</span></div>`).join('')}</section>`;
 }
 
+/** Knöpfe zum Umschalten, sobald es Unterverteiler gibt */
+const reiter = () => { const l = z.pruefung?.verteiler ?? []; return l.length < 2 ? '' : `<div class="reiter" role="group" aria-label="Verteiler">${l.map((v) => `<button data-v="${v.id}" aria-pressed="${v.id === z.verteiler?.id}">${esc(v.name)}</button>`).join('')}</div>`; };
+export function verteilerWaehlen(id: number) { z.v = id; z.sel = null; zeichnen(); }
+
 export function verteilerZeichnen() {
   if (z.step !== 'verteiler') return;
   const e = z.verteiler;
   if (!e) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
-  if (!e.gruppen.length) { flaeche.innerHTML = '<p>Noch keine Stromkreise. Schließen Sie zuerst im Schritt „Leitungen“ Geräte an den Verteiler an.</p>'; return; }
+  if (!e.gruppen.length) { flaeche.innerHTML = reiter() + '<p>Noch keine Stromkreise. Schließen Sie zuerst im Schritt „Leitungen“ Geräte an diesen Verteiler an.</p>'; return; }
   const max = Math.max(...e.strom, 1);
   const fokus = flaeche.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ls : undefined;
-  flaeche.innerHTML = `<div class="leiter" aria-label="Belastung der Außenleiter">${e.strom.map((s, i) => `<span>L${i + 1}</span><i><i style="width:${(s / max) * 100}%"></i></i><b>${zahl(s, 1)} A</b>`).join('')}</div>`
+  flaeche.innerHTML = reiter() + `<div class="leiter" aria-label="Belastung der Außenleiter">${e.strom.map((s, i) => `<span>L${i + 1}</span><i><i style="width:${(s / max) * 100}%"></i></i><b>${zahl(s, 1)} A</b>`).join('')}</div>`
     + e.gruppen.map(gruppe).join('') + '<button data-fi-neu>FI hinzufügen</button>';
   if (z.nurLesen) for (const x of flaeche.querySelectorAll<HTMLButtonElement>('select,[data-fi-weg],[data-fi-neu]')) x.disabled = true;
   if (fokus) flaeche.querySelector<HTMLElement>(`[data-ls="${fokus}"]`)?.focus({ preventScroll: true });
@@ -121,6 +130,7 @@ export function verteilerplanStarten() {
     const d = (e.target as Element).closest('button')?.dataset;
     if (!d) return;
     if (d.ls) auswaehlen(+d.ls);
+    else if (d.v) verteilerWaehlen(+d.v);
     else if (d.fiWeg != null) belegungAendern((b) => { b.fis.splice(+d.fiWeg!, 1); });
     else if (d.fiNeu != null) fiHinzufuegen();
   });

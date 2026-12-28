@@ -1,6 +1,6 @@
 # Etappe 6: Mehrere Geschosse, Unterverteiler und IFC-Import
 
-Stand: Teilschritt 1 ist fertig, die übrigen sind geplant.
+Stand: Teilschritte 1 und 2 sind fertig, der IFC-Import ist geplant.
 
 ## Entschieden (2026-12-28)
 
@@ -30,7 +30,7 @@ Stand: Teilschritt 1 ist fertig, die übrigen sind geplant.
 ## Teilschritte
 
 1. **Geschosse (fertig):** Datenmodell, Umschalter im Plan, Steigpunkte, Leitungswege über Geschosse, 3D-Ansicht, Unterlagen, Kundenansicht.
-2. **Unterverteiler:** Zuleitung, Vorsicherung, Spannungsfall über beide Strecken, Verteilerpläne.
+2. **Unterverteiler (fertig):** Zuleitung, Vorsicherung, Spannungsfall über beide Strecken, Verteilerpläne.
 3. **IFC-Import, Gebäude:** Geschosse, Wände, Öffnungen, Räume, Vorlage.
 4. **IFC-Import, Elektrogeräte:** Steckdosen, Schalter, Leuchten und Verteiler erkennen und zuordnen.
 

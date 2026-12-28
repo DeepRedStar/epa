@@ -4,15 +4,14 @@ import type { Ebenen } from '../import/dxf';
 import { geschoss, geschossSicht, startGeschoss } from '../modell/geschosse';
 import { stromkreiseBilden, wegeBerechnen, type Stromkreise, type Weg } from '../modell/leitungswege';
 import { aufraeumen, leeresProjekt } from '../modell/projekt';
-import { projektPruefen, type Pruefung } from '../rechnen/pruefung';
+import { projektPruefen, type Pruefung, type VerteilerPruefung } from '../rechnen/pruefung';
 import { materialErmitteln, type Materialliste } from '../rechnen/material';
 import type { Regeln } from '../rechnen/regeln';
-import { verteilerPruefen, vKreise, type VerteilerErgebnis } from '../rechnen/verteiler';
 import { browserAblage, type Ablage } from './ablage';
 
 export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check' | 'unterlagen';
 export type Werkzeug =
-  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'cable' | 'steig';
+  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'cable' | 'steig';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
 export interface Konto { name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string }
@@ -61,7 +60,10 @@ export const z = {
   regeln: null as Regeln | null,
   regelFehler: '',
   pruefung: null as Pruefung | null,
-  verteiler: null as VerteilerErgebnis | null,
+  /** Geräte-ID des Verteilers, den der Schritt „Verteiler“ zeigt */
+  v: 0,
+  /** Dessen Ergebnis; alle stehen in z.pruefung.verteiler */
+  verteiler: null as VerteilerPruefung | null,
   material: null as Materialliste | null,
 };
 
@@ -83,8 +85,8 @@ export function berechnen() {
   z.wege = wegeBerechnen(z.S);
   z.kreise = stromkreiseBilden(z.S);
   z.pruefung = z.regeln && projektPruefen(z.S, z.wege, z.kreise, z.regeln);
-  z.verteiler = z.pruefung && z.regeln && verteilerPruefen(vKreise(z.pruefung), z.S.belegung, z.S.reihen, z.regeln);
-  z.material = z.pruefung && z.verteiler && z.regeln && materialErmitteln(z.S, z.wege, z.pruefung, z.verteiler, z.regeln);
+  z.verteiler = z.pruefung && (z.pruefung.verteiler.find((v) => v.id === z.v) ?? z.pruefung.verteiler[0]);
+  z.material = z.pruefung && z.regeln && materialErmitteln(z.S, z.wege, z.pruefung, z.regeln);
 }
 
 export function speichern() {
