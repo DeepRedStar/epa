@@ -65,6 +65,7 @@ npm run dev
 | 21 | [Angebot und Aufmaß](docs/unterlagen.md#angebot-und-aufmaß) | fertig |
 | 22 | [Messwerte einlesen](docs/protokolle.md#messwerte-einlesen), [Lageplan](docs/unterlagen.md#lageplan), [Schwimmbecken und Sauna](docs/raeume.md#schwimmbecken-und-sauna) | fertig, mit Platzhalterwerten |
 | 23 | [Nachträge mit Zustimmung des Kunden](docs/unterlagen.md#nachtrag-mit-zustimmung-des-kunden) | fertig, nur mit eigenem Server |
+| 24 | [Gleichstromseite der Photovoltaik, Ersatzbetrieb](docs/energie.md#gleichstromseite) | fertig, mit Platzhalterwerten |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

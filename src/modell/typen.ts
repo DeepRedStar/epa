@@ -90,6 +90,10 @@ export interface Energie {
   verbindung?: number;
   /** Photovoltaik: Leistung der Module in kWp, Anzahl der Strings, Leitungsweg je String in m, Ausrichtung */
   kwp?: number; strings?: number; dcl?: number; richtung?: string;
+  /** Photovoltaik, Gleichstromseite aus den Datenblättern, siehe `PV_FELDER` */
+  module?: number; uoc?: number; ump?: number; isc?: number; imp?: number; tk?: number; umax?: number; umin?: number; iein?: number; dcq?: number;
+  /** Speicher: höchste gleichzeitige Last bei Netzausfall in W */
+  notlast?: number;
   /** Speicher: Kapazität in kWh, versorgt das Haus bei Netzausfall */
   kwh?: number; ersatz?: true;
   /** Von einer Person bestätigte Punkte, siehe `klaerpunkte` */

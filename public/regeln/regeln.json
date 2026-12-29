@@ -115,7 +115,8 @@
   },
   "energie": {
     "spannungsanhebungProzent": 1,
-    "schieflastVA": 5000
+    "schieflastVA": 5000,
+    "pv": { "kalt": -20, "warm": 80, "spannungsfall": 2 }
   },
   "anmeldung": {
     "stand": "2026-12-29",

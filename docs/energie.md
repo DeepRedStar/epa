@@ -43,3 +43,23 @@ Die Schwellen stehen in der Regeldatei unter `anmeldung`, mit Quelle und Stand. 
 - Den Ersatzbetrieb rechnet die App nicht. Sie fragt nach Umschaltung, Netzform und Abschaltung.
 - Die Gleichstromseite wird nicht dimensioniert, nur die Leitungslänge zählt im Material.
 - Die Zuleitung zu einem Unterverteiler rechnet ohne Lastmanagement mit der vollen Summe.
+
+## Gleichstromseite
+
+Code: `src/rechnen/pv.ts`, Tests: `tests/pv.test.ts`. Die Felder öffnen sich am Wechselrichter unter „Gleichstromseite prüfen“.
+
+| Prüfung | Rechnung | Wenn es nicht passt |
+| --- | --- | --- |
+| Höchste Spannung | Module × Leerlaufspannung, umgerechnet auf die kälteste Zelle | nicht zulässig |
+| Kleinste Spannung | Module × Betriebsspannung, umgerechnet auf die wärmste Zelle | Prüfen, es geht Ertrag verloren |
+| Strom | Kurzschlussstrom des Moduls gegen den Eingang | nicht zulässig |
+| Spannungsfall | Hin- und Rückweg bei Betriebsstrom | Prüfen |
+
+Gerechnet wird mit gleich langen Strings und einem String je Eingang. Nicht enthalten: Verschattung, Wind- und Schneelast,
+Strangsicherungen bei parallelen Strings.
+
+## Ersatzbetrieb
+
+Tragen Sie ein, welche Geräte bei Netzausfall höchstens gleichzeitig laufen. Die App vergleicht das mit der Leistung des Speichers
+und nennt die Dauer bei voller Ladung, ohne Verluste und ohne Nachladen durch die Photovoltaik. Anlaufströme und die Abschaltung
+im Fehlerfall rechnet sie nicht; die Abschaltung bestätigen Sie von Hand.

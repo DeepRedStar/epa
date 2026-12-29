@@ -1,4 +1,5 @@
 /** Energietechnik: Felder am Gerät, Lastmanagement und Anmeldungen. */
+import { PV_FELDER, pvRechnen, type PvFeld } from '../rechnen/pv';
 import type { AnmeldeStand, Anmeldung, Energie, EnergieArt, WandGeraet } from '../modell/typen';
 import { ANMELDESTAND, ENERGIE, klaerpunkte } from '../modell/energie';
 import { geraet } from '../modell/projekt';
@@ -11,6 +12,14 @@ const feld = (k: string, titel: string, wert: number | undefined, max: number, l
 const haken = (k: string, titel: string, an: boolean) => `<label class="chk"><input type="checkbox" id="e-${k}" data-energie="${k}"${an ? ' checked' : ''}>${titel}</label>`;
 const zwei = (...x: string[]) => `<div class="two">${x.join('')}</div>`;
 
+const PV_MAX: Record<PvFeld, [number, number]> = { module: [100, 1], uoc: [1000, 0.1], ump: [1000, 0.1], isc: [1000, 0.1], imp: [1000, 0.1], tk: [5, 0.01], umax: [5000, 1], umin: [5000, 1], iein: [1000, 0.1], dcq: [1000, 0.5] };
+let pvAuf = false;
+document.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.id === 'e-dcseite') pvAuf = d.open; }, true);
+const gleichstrom = (e: Energie) => {
+  const f = (Object.keys(PV_FELDER) as PvFeld[]).map((k) => feld(k, PV_FELDER[k], e[k], PV_MAX[k][0], 'fehlt', PV_MAX[k][1])), x = z.regeln ? pvRechnen(e, z.regeln) : null;
+  return `<details id="e-dcseite"${pvAuf ? ' open' : ''}><summary><b>Gleichstromseite prüfen</b> <small>${!x ? 'nichts eingetragen' : x.meldungen.some((m) => m.stufe === 'unzulaessig') ? 'passt nicht' : x.fehlt.length ? 'unvollständig' : 'eingetragen'}</small></summary><p class="note">Die Werte stehen in den Datenblättern von Modul und Wechselrichter. Gilt für gleich lange Strings.</p>${[0, 2, 4, 6, 8].map((i) => zwei(f[i], f[i + 1])).join('')}</details>`;
+};
+
 export function energieFelder(d: WandGeraet): string {
   const e = d.energie;
   const kopf = `<label>Energietechnik<select id="e-art" data-energie="art"><option value="">Nein</option>${Object.entries(ENERGIE).map(([k, t]) => `<option value="${k}"${k === e?.art ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
@@ -20,7 +29,8 @@ export function energieFelder(d: WandGeraet): string {
     + (e.art === 'waermepumpe' ? feld('heizstab', 'Heizstab in W, zusätzlich', e.heizstab, 1e5, 'keiner', 1) : '')
     + (e.art === 'klima' ? feld('verbindung', 'Verbindungsleitung innen bis außen in m', e.verbindung, 1000) : '')
     + (e.art === 'pv' ? zwei(feld('kwp', 'Module in kWp', e.kwp, 1000, 'fehlt'), feld('strings', 'Strings', e.strings, 100, '1', 1)) + zwei(feld('dcl', 'Weg je String in m', e.dcl, 1000), `<label>Ausrichtung<input id="e-richtung" data-energie="richtung" maxlength="80" placeholder="zum Beispiel Süd, 35°" value="${esc(e.richtung ?? '')}"></label>`) + '<p class="note">Die Leistung oben ist die des Wechselrichters. Sie speist ein und zählt nicht als Last.</p>' : '')
-    + (e.art === 'speicher' ? feld('kwh', 'Kapazität in kWh', e.kwh, 10000, 'fehlt') + haken('ersatz', 'Versorgt das Haus bei Netzausfall', !!e.ersatz) + '<p class="note">Die Leistung gilt für Laden und Entladen. Hängt der Speicher am Wechselrichter der Photovoltaik, setzen Sie ihn hier nicht zusätzlich.</p>' : '')
+    + (e.art === 'pv' ? gleichstrom(e) : '')
+    + (e.art === 'speicher' ? feld('kwh', 'Kapazität in kWh', e.kwh, 10000, 'fehlt') + haken('ersatz', 'Versorgt das Haus bei Netzausfall', !!e.ersatz) + (e.ersatz ? feld('notlast', 'Höchste gleichzeitige Last bei Netzausfall in W', e.notlast, 1e6, 'fehlt', 1) : '') + '<p class="note">Die Leistung gilt für Laden und Entladen. Hängt der Speicher am Wechselrichter der Photovoltaik, setzen Sie ihn hier nicht zusätzlich.</p>' : '')
     + (e.art === 'pv' ? '' : zwei(feld('rang', 'Rang im Lastmanagement', e.rang, 99, 'nicht geregelt', 1), feld('steuer', 'Steuerleitung in m', e.steuer, 1000, 'fehlt')))
     + '<h3>Bestätigen</h3>' + klaerpunkte(e).map((p) => haken('ok-' + p.k, p.text, !!e.geklaert?.includes(p.k))).join('');
 }
@@ -39,8 +49,8 @@ export function energieEingabe(el: HTMLInputElement | HTMLSelectElement) {
       e.geklaert = [...(e.geklaert ?? []).filter((x) => x !== k.slice(3)), ...(an ? [k.slice(3)] : [])];
       if (!e.geklaert.length) delete e.geklaert;
     } else {
-      const f = k as keyof Pick<Energie, 'heizstab' | 'verbindung' | 'kwp' | 'strings' | 'dcl' | 'kwh' | 'rang' | 'steuer'>;
-      if (v == null) delete e[f]; else e[f] = f === 'strings' || f === 'rang' ? Math.max(1, Math.round(v)) : v;
+      const f = k as keyof Pick<Energie, PvFeld | 'notlast' | 'heizstab' | 'verbindung' | 'kwp' | 'strings' | 'dcl' | 'kwh' | 'rang' | 'steuer'>;
+      if (v == null) delete e[f]; else e[f] = f === 'strings' || f === 'rang' || f === 'module' ? Math.max(1, Math.round(v)) : v;
     }
   });
 }

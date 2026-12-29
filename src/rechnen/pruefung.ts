@@ -159,7 +159,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const strecke = (i: number): number | null => { const t = teile[i], davor = t.vor == null ? 0 : strecke(t.vor); return t.l == null || davor == null ? null : t.l + davor; };
     const motoren = geraete.flatMap((d, i) => { const k = motorVon(d)?.k; return k == null ? [] : [{ v: teile[i].last, k, l: strecke(i), du: e.teile[i].du }]; });
     const anlauf = anlaufPruefen(motoren, { In: e.In, A: e.A, Ib: e.Ib, gleich: bedingungen.gleich, kennlinie: vorgaben.kennlinie, zuleitung }, r);
-    hinweise.push(...geraete.flatMap((d) => [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d)), ...(vorrang.get(d.id) ?? [])]), ...anlauf.meldungen);
+    hinweise.push(...geraete.flatMap((d) => [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d), r), ...(vorrang.get(d.id) ?? [])]), ...anlauf.meldungen);
     const verbrauchen = geraete.filter((_, i) => leistung(teile[i].last, r) > 0);
     if (verbrauchen.length > 1) for (const d of verbrauchen) if (d.t === 'big' && d.eigen) hinweise.push({ stufe: 'pruefen', text: `„${geraetName(d)}“ soll einen eigenen Stromkreis haben, hier hängen weitere Verbraucher.` });
     const quellen = geraete.filter(istQuelle), quelle = !quellen.length ? undefined : quellen.every(nurErzeuger) ? 'nur' as const : 'auch' as const;
@@ -278,7 +278,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   return {
     umgebung: umgebungPruefen(S, kreise, wege, fiKreise, r),
     ...(anschluss ? { anschluss } : {}), zuteilung: zuteilen(S, r), anmeldungen: anmeldungen(S, r), netz: netzPruefen(S, r), ...(S.schutz ? { schutz: schutzPruefen(S, kreise, wege, r) } : {}),
-    geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d)), ...(vorrang.get(d.id) ?? [])]]).filter((x) => x[1].length)),
+    geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d), r), ...(vorrang.get(d.id) ?? [])]]).filter((x) => x[1].length)),
     adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),
     kreise: ergebnis, leitungen: new Map(ergebnis.flatMap((e) => e.teile.map((t) => [t.id, t]))),
     verteiler: alleVerteiler, ...(einheiten ? { einheiten } : {}),

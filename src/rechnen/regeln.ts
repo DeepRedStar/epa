@@ -170,6 +170,8 @@ export interface Regeln {
     spannungsanhebungProzent: number;
     /** Höchster Unterschied der Einspeisung zwischen zwei Außenleitern in VA */
     schieflastVA: number;
+    /** Kälteste und wärmste Zelle in °C, höchster Spannungsfall der Gleichstromleitung in %. Fehlt in Regeldateien, die älter als Version 0.31 sind. */
+    pv?: { kalt: number; warm: number; spannungsfall: number };
   };
   /** Schwellen aus Gesetzen und Verordnungen, mit Quelle und Stand */
   anmeldung?: {
@@ -330,6 +332,12 @@ export function regelnPruefen(x: unknown): Regeln {
     if (!Array.isArray(n.rauchmelder)) fehler('netz.rauchmelder muss eine Liste sein');
   }
   if (r.energie !== undefined) for (const k of ['spannungsanhebungProzent', 'schieflastVA']) zahl(objekt(r.energie, 'energie')[k], 'energie.' + k);
+  if ((r.energie as Record<string, unknown> | undefined)?.pv !== undefined) {
+    const p = objekt((r.energie as Record<string, unknown>).pv, 'energie.pv');
+    for (const k of ['kalt', 'warm']) if (typeof p[k] !== 'number' || !Number.isFinite(p[k])) fehler(`energie.pv.${k} muss eine Zahl sein`);
+    zahl(p.spannungsfall, 'energie.pv.spannungsfall');
+    if ((p.kalt as number) >= (p.warm as number)) fehler('energie.pv.kalt muss kleiner sein als energie.pv.warm');
+  }
   if (r.anmeldung !== undefined) {
     const a = objekt(r.anmeldung, 'anmeldung'), q = objekt(a.quellen, 'anmeldung.quellen');
     for (const k of ['ladenZustimmungKva', 'steuerbarKw', 'registerMonate']) zahl(a[k], 'anmeldung.' + k);

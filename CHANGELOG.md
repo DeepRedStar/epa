@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.31.0 – 2026-12-29
+
+Gleichstromseite der Photovoltaik und Betrieb bei Netzausfall
+
+### Neu
+
+- Strings prüfen: Spannung bei Kälte und Hitze, Kurzschlussstrom und Spannungsfall mit Werten aus den Datenblättern. [Mehr dazu](docs/energie.md#gleichstromseite)
+- Speicher mit Ersatzbetrieb: Reicht die Leistung, wie lange hält er voll geladen? [Mehr dazu](docs/energie.md#ersatzbetrieb)
+
+### Geändert
+
+- Ein Speicher mit Ersatzbetrieb steht auf „Prüfen“, bis die Last bei Netzausfall eingetragen ist.
+
 ## 0.30.0 – 2026-12-29
 
 Nachträge mit Zustimmung des Kunden

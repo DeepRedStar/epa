@@ -59,7 +59,8 @@ const energieLesen = (x: unknown): Energie => {
   const o = obj(x, 'Energie'), was = 'Energie', z = (max: number) => (v: unknown) => zahl(v, was, 0, max);
   return {
     art: einer<EnergieArt>(o.art, Object.keys(ENERGIE) as EnergieArt[], was), ...optional(o, 'rang', (v) => ganz(v, was, 1, 99)), ...optional(o, 'steuer', z(1000)), ...(o.dc === true ? { dc: true as const } : {}),
-    ...optional(o, 'heizstab', z(1e5)), ...optional(o, 'verbindung', z(1000)), ...optional(o, 'kwp', z(1000)), ...optional(o, 'strings', (v) => ganz(v, was, 1, 100)), ...optional(o, 'dcl', z(1000)),
+    ...optional(o, 'heizstab', z(1e5)), ...optional(o, 'verbindung', z(1000)), ...optional(o, 'kwp', z(1000)), ...optional(o, 'strings', (v) => ganz(v, was, 1, 100)), ...optional(o, 'dcl', z(1000)), ...optional(o, 'module', (v) => ganz(v, was, 1, 100)), ...optional(o, 'uoc', z(1000)), ...optional(o, 'ump', z(1000)), ...optional(o, 'isc', z(1000)), ...optional(o, 'imp', z(1000)),
+    ...optional(o, 'tk', z(5)), ...optional(o, 'umax', z(5000)), ...optional(o, 'umin', z(5000)), ...optional(o, 'iein', z(1000)), ...optional(o, 'dcq', z(1000)), ...optional(o, 'notlast', z(1e6)),
     ...optional(o, 'richtung', (v) => text(v, was, 80)), ...optional(o, 'kwh', z(10000)), ...(o.ersatz === true ? { ersatz: true as const } : {}), ...optional(o, 'geklaert', (v) => liste(v, was, (y) => text(y, was, 20), 20)),
   };
 };

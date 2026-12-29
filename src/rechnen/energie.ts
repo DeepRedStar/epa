@@ -1,4 +1,5 @@
 /** Prüfungen für Energietechnik: Hinweise je Gerät, Lastmanagement, Einspeisung und Anmeldungen. */
+import { notbetrieb, pvRechnen } from './pv';
 import type { AnmeldeStand, EnergieArt, Geraet, Projekt } from '../modell/typen';
 import { ENERGIE, energieVon, istGesteuert, istQuelle, klaerpunkte } from '../modell/energie';
 import { geraetName } from '../modell/projekt';
@@ -7,7 +8,7 @@ import { aufnahme } from './motor';
 import type { Regeln } from './regeln';
 import { passt, strom, zahlText as z, type Meldung } from './stromkreis';
 
-export function energieHinweise(d: Geraet, name: string): Meldung[] {
+export function energieHinweise(d: Geraet, name: string, r: Regeln): Meldung[] {
   const e = energieVon(d), l: Meldung[] = [], dazu = (stufe: Meldung['stufe'], text: string) => void l.push({ stufe, text: `„${name}“: ${text}` });
   if (!e || d.t !== 'big') return l;
   if (d.p == null && d.motor?.I == null) dazu('pruefen', 'Leistung fehlt, gerechnet mit der Annahme der Regeldatei.');
@@ -15,6 +16,8 @@ export function energieHinweise(d: Geraet, name: string): Meldung[] {
   if (e.art === 'pv' && e.kwp == null) dazu('pruefen', 'Leistung der Module fehlt.');
   if (e.art === 'pv' && !d.fi) dazu('pruefen', 'Welchen FI-Typ der Wechselrichter braucht, sagt der Hersteller. Bitte eintragen.');
   if (e.art === 'speicher' && e.kwh == null) dazu('pruefen', 'Speicherkapazität fehlt.');
+  for (const m of [...(pvRechnen(e, r)?.meldungen ?? []), notbetrieb(e, d.p)?.meldung]) if (m) dazu(m.stufe, m.text);
+  if (e.ersatz && !e.notlast) dazu('pruefen', 'Last bei Netzausfall fehlt, der Ersatzbetrieb ist nicht gerechnet.');
   if (istQuelle(d) && d.steck) dazu('pruefen', 'Einspeisung über eine Steckdose: Zulässigkeit und Steckvorrichtung klären.');
   for (const p of klaerpunkte(e)) dazu(e.geklaert?.includes(p.k) ? 'ok' : 'pruefen', e.geklaert?.includes(p.k) ? p.text : `Noch nicht bestätigt: ${p.text}.`);
   return l;
