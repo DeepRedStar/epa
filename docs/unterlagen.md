@@ -46,6 +46,20 @@ Tabelle aller Großverbraucher mit Anschluss, Leistung, Strom, Stromkreis und Mo
 - Nicht enthalten: Klemmen, Rohre, Befestigung, Rahmen und die Großgeräte selbst.
 - Preise sind netto, gelten je Projekt und erscheinen nur mit „Preise mitdrucken“, damit Einkaufspreise nicht versehentlich zum Kunden gehen.
 
+## Angebot und Aufmaß
+
+Code: `src/rechnen/angebot.ts`, `src/ui/angebot.ts`, Tests: `tests/angebot.test.ts`.
+
+Einzelpreis = Materialpreis × (1 + Zuschlag) + Montagezeit × Stundensatz, auf Cent gerundet.
+
+- Preise, Zeiten und Stundensatz trägt der Betrieb ein. Die App gibt nichts vor, nur 19 % Umsatzsteuer als änderbaren Regelsatz.
+- Ohne Materialpreis ist eine Position „offen“ und fehlt in der Summe. Ein Preis von 0 ist erlaubt. Eine fehlende Montagezeit zählt als 0.
+- Weitere Leistungen, etwa Anfahrt oder Prüfung, lassen sich frei ergänzen, auch als Abzug.
+- Im Aufmaß zählt nicht Gemessenes mit der geplanten Menge und trägt einen Stern.
+- Kunden sehen beides nicht über den Kundenlink.
+
+Die App ersetzt kein Buchhaltungsprogramm: Rechnungen, fortlaufende Nummern und Steuerfragen gehören nicht dazu.
+
 ## Offene Fragen an die fachliche Abnahme
 
 1. Welches Kleinmaterial soll die Liste enthalten, und nach welcher Faustregel?

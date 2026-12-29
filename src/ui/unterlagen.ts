@@ -1,4 +1,5 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { angebotBlatt, aufmassBlatt } from './angebot';
 import { einheitenTabelle } from './einheiten';
 import { schutzInhalt } from './schutz';
 import { etiketten, kabelBlaetter } from './kabel';
@@ -33,7 +34,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, gross: true, energie: true, material: true, preise: false, mappe: false };
+export const auswahlDruck = { plan: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, mappe: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -209,6 +210,8 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.energie && hatEnergie() ? [{ titel: 'Energie und Anmeldungen', inhalt: energieInhalt() }] : []),
     ...(auswahlDruck.kabel ? kabelBlaetter() : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
+    ...(auswahlDruck.angebot ? [angebotBlatt(material)] : []),
+    ...(auswahlDruck.aufmass ? [aufmassBlatt(material)] : []),
     ...(auswahlDruck.etiketten ? etiketten() : []),
   ];
   if (auswahlDruck.mappe) blaetter.unshift(deckblatt(blaetter));

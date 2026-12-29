@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { angebotEingabe, angebotFelder, angebotKlappe, angebotKlick } from './angebot';
 import { regelText } from '../rechnen/regeln';
 import { mappeAusgeben, mappeLaden, mappeZusammenstellen } from './mappe';
 import { einheitEingabe, einheitenFelder, einheitKlick, einheitWahl } from './einheiten';
@@ -306,11 +307,11 @@ const INHALT: Record<Schritt, () => string> = {
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
       + `<button class="wide" data-act="mappe">Kundenmappe zusammenstellen</button>${notiz('Deckblatt, Pläne und Tabellen ohne Preise, dazu abgeschlossene Prüf-, Abnahme- und Übergabeprotokolle.')}`
-      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken') + haken('angebot', 'Angebot') + haken('aufmass', 'Aufmaß')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
-      + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>`;
+      + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m);
   },
 };
 
@@ -394,6 +395,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   }
   if (el.dataset.prot) return protokollEingabe(el);
   if (el.dataset.einheit) return einheitEingabe(el);
+  if (el.dataset.angebot) return angebotEingabe(el as HTMLInputElement);
   if (el.dataset.schutz) return schutzEingabe(el);
   if (el.id === 'f-afdd') { aendern(() => { const c = S.cables.find((x) => x.id === z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1]?.kreis.wurzel); if (!c) return; const v = { ...c.kreis }; if ((el as HTMLInputElement).checked) v.afdd = true; else delete v.afdd; c.kreis = v; }); return; }
   if (el.dataset.kabel) return kabelEingabe(el);
@@ -546,7 +548,7 @@ export function seitenleisteStarten() {
   const panel = $('panel');
   panel.addEventListener('pointerdown', (e) => { gedrueckt = !!(e.target as Element).closest('button'); }, true);
   for (const art of ['pointerup', 'pointercancel']) addEventListener(art, () => { if (gedrueckt) { gedrueckt = false; planen(); } }, true);
-  panel.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.dataset.merk === 'raeume') raumListeOffen = d.open; else if (d.dataset.merk) kabelToggle(d.dataset.merk, d.open); }, true);
+  panel.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.dataset.angauf) angebotKlappe(d); else if (d.dataset.merk === 'raeume') raumListeOffen = d.open; else if (d.dataset.merk) kabelToggle(d.dataset.merk, d.open); }, true);
   panel.addEventListener('change', (e) => {
     // Erst nach dem Fokuswechsel neu zeichnen, damit die Tabulatortaste weiterspringt
     verzoegern = true;
@@ -558,6 +560,7 @@ export function seitenleisteStarten() {
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
     else if (b.dataset.einheitact) einheitKlick(b.dataset.einheitact, +(b.dataset.id ?? 0));
+    else if (b.dataset.angact) angebotKlick(b);
     else if (b.dataset.schutzact) schutzKlick(b.dataset.schutzact);
     else if (b.dataset.kabelact) kabelKlick(b);
     else if (b.dataset.netzact) netzKlick(b.dataset.netzact);

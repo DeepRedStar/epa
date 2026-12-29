@@ -63,6 +63,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Eigene Gerätevorlagen je Firma, Pflege durch Meister und Admins | wie bei Freigaben; alle in der Firma planen mit denselben Werten |
 | 2026-12-28 | Klemmstelle je Projekt wählbar, tiefe Gerätedosen voreingestellt; Abzweigdosen sind Geräte im Plan | beides ist üblich; Wege, Längen und Spannungsfall rechnen damit ohne Sonderfall |
 | 2026-12-28 | Aus IFC-Modellen werden Bauteile übernommen, die Datei selbst bleibt beim Nutzer | kleine Projekte, keine fremden Modelldaten auf dem Server |
+| 2026-12-29 | Angebot und Aufmaß ja, Rechnungen nein | Rechnungen unterliegen eigenen gesetzlichen Vorgaben |
 | 2026-12-29 | Prüfprotokolle verlangen eine Regeldatei mit Stand und benannter Freigabe | wer die Werte verantwortet, muss nachvollziehbar sein |
 | 2026-12-29 | Wände haben keinen Baustatus wie Geräte, nur „neu“ oder „Abbruch“; ohne Angabe bleiben sie | sonst wären in vorhandenen Projekten alle Wände neu |
 | 2026-12-29 | Die Checkliste vor Arbeitsbeginn darf jeder abschließen, der das Projekt bearbeitet | sie muss vor Ort ausgefüllt werden, nicht im Büro |

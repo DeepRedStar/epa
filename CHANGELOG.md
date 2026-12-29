@@ -2,6 +2,16 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.28.0 – 2026-12-29
+
+Angebot und Aufmaß. [Mehr dazu](docs/unterlagen.md#angebot-und-aufmaß)
+
+### Neu
+
+- Angebot aus der Materialliste mit Stundensatz, Montagezeit je Position, Materialzuschlag, weiteren Leistungen und Umsatzsteuer
+- Aufmaß: eingebaute Mengen neben den geplanten, auch für Teile, die nicht mehr im Plan stehen
+- Positionen ohne Preis stehen als „offen“ im Angebot, dazu eine Warnung
+
 ## 0.27.0 – 2026-12-29
 
 Umbau, wiederkehrende Prüfung, Kundenmappe und freigegebene Regeldatei. [Mehr dazu](docs/protokolle.md)

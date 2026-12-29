@@ -525,6 +525,26 @@ export interface Projekt {
   reihen?: number;
   kunde?: string;
   adresse?: string;
+  angebot?: Angebot;
+  /** Tatsächlich eingebaute Mengen; Name und Einheit bleiben lesbar, wenn die Position aus dem Plan verschwindet */
+  aufmass?: { key: string; name: string; einheit: string; menge: number }[];
   /** Einzelpreise netto in € je Materialposition */
   preise?: Record<string, number>;
+}
+
+export interface Zusatzposition { text: string; menge: number; einheit: string; /** Einzelpreis netto in € */ preis?: number }
+export interface Angebot {
+  nr?: string;
+  datum?: string;
+  gueltig?: string;
+  /** € je Stunde, netto */
+  satz?: number;
+  /** Zuschlag auf den Materialpreis in % */
+  aufschlag?: number;
+  /** Umsatzsteuer in % */
+  ust?: number;
+  /** Montagezeit in Minuten je Einheit, nach Materialposition */
+  zeiten?: Record<string, number>;
+  zusatz?: Zusatzposition[];
+  text?: string;
 }

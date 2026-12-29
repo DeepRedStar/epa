@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Einheit, Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { Angebot, Einheit, Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
 import { NETZ, NUTZUNGEN } from './netz';
@@ -245,6 +245,15 @@ const protokollLesen = (x: unknown): Protokoll => {
     ...optional(o, 'unterschriften', (v) => liste(v, was, unterschriftLesen, 5)),
   };
 };
+const angebotLesen = (x: unknown): Angebot => {
+  const o = obj(x, 'Angebot'), was = 'Angebot';
+  return {
+    ...optional(o, 'nr', (v) => text(v, was, 40)), ...optional(o, 'datum', (v) => tag(v, was)), ...optional(o, 'gueltig', (v) => tag(v, was)),
+    ...optional(o, 'satz', (v) => zahl(v, was, 0, 10000)), ...optional(o, 'aufschlag', (v) => zahl(v, was, 0, 1000)), ...optional(o, 'ust', (v) => zahl(v, was, 0, 100)), ...optional(o, 'zeiten', preiseLesen),
+    ...optional(o, 'zusatz', (v) => liste(v, was, (y) => { const z = obj(y, was); return { text: text(z.text, was, 300), menge: zahl(z.menge, was, 0, 1e6), einheit: text(z.einheit, was, 20), ...optional(z, 'preis', (p) => zahl(p, was, -1e6, 1e6)) }; }, 200)),
+    ...optional(o, 'text', (v) => text(v, was, 3000)),
+  };
+};
 const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
 
 export function projektLesen(x: unknown): Projekt {
@@ -265,7 +274,8 @@ export function projektLesen(x: unknown): Projekt {
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),
     ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
-    ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
+    ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen), ...optional(o, 'angebot', angebotLesen),
+    ...optional(o, 'aufmass', (v) => liste(v, 'Aufmaß', (x) => { const a = obj(x, 'Aufmaß'); return { key: text(a.key, 'Aufmaß'), name: text(a.name, 'Aufmaß', 200), einheit: text(a.einheit, 'Aufmaß', 20), menge: zahl(a.menge, 'Aufmaß', 0, 1e6) }; }, 1000)),
   };
   const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? [], S.kanaele ?? [], S.einheiten ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
