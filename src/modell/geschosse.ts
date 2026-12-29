@@ -12,6 +12,7 @@ export function geschossSicht(S: Projekt, g: number): Projekt {
   return {
     ...S, walls, opens: S.opens.filter((o) => ids.has(o.w)), labels: S.labels.filter((l) => l.g === g),
     devs: S.devs.filter((d) => (d.t === 'lamp' ? d.g === g : ids.has(d.w))),
+    ...(S.einbauten ? { einbauten: S.einbauten.filter((e) => e.g === g) } : {}), ...(S.trassen ? { trassen: S.trassen.filter((t) => t.g === g) } : {}),
   };
 }
 
@@ -67,7 +68,7 @@ export function geschossAnlegen(S: Projekt, von: number, lage: 'oben' | 'unten',
   const neu: Geschoss = { id: neueId(S), name: vorschlagName(S, stelle), H: vorlage.H, decke: vorlage.decke };
   const V = geschossSicht(S, von), waende = was === 'alles' ? V.walls : was === 'aussen' ? aussenwaende(V.walls) : [];
   S.walls.push(...waende.map((w): Wand => ({ ...w, id: neueId(S), g: neu.id, a: [...w.a], b: [...w.b] })));
-  if (was === 'alles') S.labels.push(...V.labels.map(({ max, ...l }) => ({ ...structuredClone(l), id: neueId(S), g: neu.id })));
+  if (was === 'alles') S.labels.push(...V.labels.filter((l) => l.art !== 'aussen').map(({ max, ...l }) => ({ ...structuredClone(l), id: neueId(S), g: neu.id })));
   S.geschosse.splice(stelle, 0, neu);
   return neu;
 }
@@ -77,6 +78,8 @@ export function geschossLoeschen(S: Projekt, id: number) {
   S.geschosse = S.geschosse.filter((g) => g.id !== id);
   S.walls = S.walls.filter((w) => w.g !== id);
   S.labels = S.labels.filter((l) => l.g !== id);
+  S.einbauten = S.einbauten?.filter((e) => e.g !== id);
+  S.trassen = S.trassen?.filter((t) => t.g !== id);
   S.devs = S.devs.filter((d) => d.t !== 'lamp' || d.g !== id);
   aufraeumen(S);
 }

@@ -12,6 +12,7 @@ import { kreisBerechnen, leistung, schlimmste, strom, zahlText, type Bedingungen
 import { verteilerPruefen, vKreise, type VerteilerErgebnis } from './verteiler';
 import { geraetLeistung, raumFaktor, raumlasten } from './raumlast';
 import { raumVon } from '../modell/raeume';
+import { umgebungPruefen, type UmgebungErgebnis } from './umgebung';
 import { zuleitungBerechnen } from './zuleitung';
 
 export const STANDARD: { verlegeart: Verlegeart; temp: number; gleich: number } = { verlegeart: 'C', temp: 30, gleich: 1 };
@@ -57,6 +58,8 @@ export interface Pruefung {
   /** Fehlende Angaben je Großverbraucher */
   geraete: Map<number, Meldung[]>;
   anschluss?: AnschlussPruefung;
+  /** Schutzbereiche, Schutzart und Erdkabel, je Gerät oder Trasse */
+  umgebung: Map<number, UmgebungErgebnis>;
 }
 
 /**
@@ -84,7 +87,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   const vorgabenVon = (kreis: Stromkreis) => S.cables.find((c) => c.id === kreis.wurzel)?.kreis ?? {};
   const bedingungenVon = (kreis: Stromkreis, v: KreisVorgaben): Bedingungen => ({
     verlegeart: v.verlegeart ?? STANDARD.verlegeart, temp: v.temp ?? STANDARD.temp,
-    haeufung: v.haeufung ?? haeufung[kreis.nr], gleich: v.gleich ?? gleichStandard(kreis, r), A: v.A, In: v.In,
+    haeufung: v.haeufung ?? haeufung[kreis.nr], gleich: v.gleich ?? gleichStandard(kreis, r), A: v.A, In: v.In, ...(kreis.abschnitte.some((a) => wege.get(a.leitung)?.erd) ? { erde: true } : {}),
   });
   const raeume = raumlasten(S, r), raumJe = new Map(S.devs.map((d) => [d.id, raeume.get(raumVon(S, d)?.id ?? -1)]));
   /** Was ein Raum über einen Stromkreis höchstens zieht, samt Hinweisen */
@@ -221,7 +224,9 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     });
     if (zuViel.length) { k.meldungen = [...k.meldungen, { stufe: 'pruefen', text: `${zuViel.length === 1 ? 'Eine Leitung braucht' : `${zuViel.length} Leitungen brauchen`} mehr Adern, als ein Kabel hat.` }]; k.stufe = schlimmste([k.stufe, 'pruefen']); }
   }
+  const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi ? g.kreise.map((k) => k.id) : []))));
   return {
+    umgebung: umgebungPruefen(S, kreise, wege, fiKreise, r),
     ...(anschluss ? { anschluss } : {}),
     geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, motorHinweise(d, geraetName(d))]).filter((x) => x[1].length)),
     adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),

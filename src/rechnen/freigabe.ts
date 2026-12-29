@@ -3,7 +3,7 @@ import type { Projekt } from '../modell/typen';
 import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
 import { aufNeuenStand } from '../modell/geschosse';
 import { BEFUNDE, befundeSortiert, ergebnisProjekt } from '../modell/bestand';
-import { verteiler } from '../modell/projekt';
+import { geraet, geraetName, verteiler } from '../modell/projekt';
 import { materialErmitteln, type Position } from './material';
 import { projektPruefen } from './pruefung';
 import type { Regeln } from './regeln';
@@ -29,12 +29,13 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...p.schaltungen.filter((x) => x.stufe !== 'ok').map((x) => `Schaltung ${x.kennung}: ${offen(x.meldungen).join(' ')}`),
     ...offen(p.ohneSchaltung),
     ...befundeSortiert(alles).filter((b) => !b.erledigt && (b.stufe === 'gefahr' || b.stufe === 'mangel')).map((b) => `Offener Befund, ${BEFUNDE[b.stufe]}: ${b.text}`),
+    ...[...p.umgebung].flatMap(([id, u]) => { const d = geraet(S, id); return offen(u.meldungen).map((t) => `${d ? geraetName(d) : 'Erdtrasse'}: ${t}`); }),
     ...m.hinweise,
   ];
   const projekt: Projekt = {
     name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls, opens: S.opens, labels: S.labels.map(({ max, ...l }) => l),
-    devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h })),
-    cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })), gruppen: S.gruppen,
+    devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y, ...(d.h == null ? {} : { h: d.h }) } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h })),
+    cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })), gruppen: S.gruppen, ...(S.einbauten ? { einbauten: S.einbauten } : {}), ...(S.trassen ? { trassen: S.trassen } : {}),
     ...(S.kunde ? { kunde: S.kunde } : {}), ...(S.adresse ? { adresse: S.adresse } : {}),
   };
   return {

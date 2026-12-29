@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.19.0 – 2026-12-29
+
+Räume, Bäder und Außenbereich (Paket F aus dem Erweiterungskonzept). [Mehr dazu](docs/raeume.md)
+
+### Neu
+
+- Raumarten mit verlangter Schutzart und FI-Prüfung
+- Wanne und Dusche mit Schutzbereichen in Plan und 3D, Prüfung der Geräte darin
+- Schutzart (IP) und Schutzklasse je Gerät, im Plan und in der Materialliste
+- Außenbereich, Außenleuchten mit Höhe, Nebengebäude mit Unterverteiler
+- Erdtrassen mit Tiefe, Schutzrohr und Mitverlegung; Erdkabel und Warnband in der Materialliste
+
+### Geändert
+
+- Regeldatei: Abschnitt `umgebung` und Verlegeart `D`, beide mit erfundenen Platzhaltern
+- Prüfprotokoll: Punkte für Außenbereich und Erdkabel
+
 ## 0.18.0 – 2026-12-29
 
 Protokolle und Nachweise (Paket E aus dem Erweiterungskonzept).

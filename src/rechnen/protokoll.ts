@@ -29,7 +29,7 @@ export function pruefpunkte(S: Projekt, p: Pruefung, art: ProtokollArt): Punkt[]
     return l;
   }
   if (art !== 'pruefung') return l;
-  const B = 'Besichtigen', P = 'Erproben', bad = E.labels.some((x) => /\bbad|dusch|\bwc\b/i.test(x.name)), motor = E.devs.some((d) => d.t === 'big' && d.motor), fi = p.verteiler.some((v) => v.gruppen.some((g) => g.fi));
+  const B = 'Besichtigen', P = 'Erproben', bad = E.labels.some((x) => x.art === 'bad' || /\bbad|dusch|\bwc\b/i.test(x.name)), motor = E.devs.some((d) => d.t === 'big' && d.motor), fi = p.verteiler.some((v) => v.gruppen.some((g) => g.fi));
   neu(B, 'b-auswahl', 'Betriebsmittel passen zum Einsatzort und sind unbeschädigt');
   neu(B, 'b-beruehren', 'Aktive Teile sind abgedeckt, Gehäuse vollständig');
   neu(B, 'b-leitungen', 'Leitungen sind richtig ausgewählt, verlegt und befestigt');
@@ -40,6 +40,8 @@ export function pruefpunkte(S: Projekt, p: Pruefung, art: ProtokollArt): Punkt[]
   neu(B, 'b-brand', 'Durchführungen sind verschlossen, wo Brandschutz es verlangt');
   neu(B, 'b-beschriftung', 'Stromkreise und Schutzeinrichtungen sind beschriftet, Pläne liegen vor');
   neu(B, 'b-bad', 'Bad: Schutzbereiche und Schutzarten sind eingehalten', bad);
+  neu(B, 'b-aussen', 'Außenbereich und feuchte Räume: Schutzarten und Befestigung passen', E.labels.some((x) => x.art === 'aussen' || x.art === 'feucht') || [...p.umgebung.values()].some((u) => u.ip === '44'));
+  neu(B, 'b-erd', 'Erdkabel: Tiefe, Schutz und Warnband vor dem Verfüllen geprüft', !!E.trassen?.length);
   neu(B, 'b-unter', 'Unterverteiler sind richtig angeschlossen, Neutral- und Schutzleiter getrennt geführt', p.verteiler.length > 1);
   neu(B, 'b-motor', 'Motorschutz ist auf den Bemessungsstrom eingestellt', motor);
   neu(B, 'b-bestand', 'Übergänge zwischen neuer und vorhandener Anlage sind in Ordnung', mitBestand(S));

@@ -54,6 +54,10 @@ interface Elektrisch {
   ph?: 1 | 3;
   /** Leistungsfaktor */
   cos?: number;
+  /** Schutzart ohne „IP“, zum Beispiel 44 */
+  ip?: string;
+  /** Schutzklasse */
+  sk?: 1 | 2 | 3;
 }
 
 export type FiArt = 'A' | 'F' | 'B';
@@ -128,6 +132,8 @@ export interface WandGeraet extends Geraetewerte {
   /** Nur Unterverteiler: Belegung von Hand und Größe, beim Hauptverteiler stehen sie am Projekt */
   belegung?: Belegung;
   reihen?: number;
+  /** Nur Unterverteiler in Nebengebäuden: Erdung, Potentialausgleich und Überspannungsschutz sind geklärt */
+  erdung?: true;
 }
 
 export interface Leuchte extends Elektrisch {
@@ -138,6 +144,8 @@ export interface Leuchte extends Elektrisch {
   g: number;
   x: number;
   y: number;
+  /** Höhe über dem Boden, zum Beispiel draußen; fehlt sie, hängt die Leuchte an der Decke */
+  h?: number;
 }
 
 export type Geraet = WandGeraet | Leuchte;
@@ -186,6 +194,32 @@ export interface Schaltgruppe {
   zeit?: number;
 }
 
+export type Raumart = 'bad' | 'feucht' | 'keller' | 'garage' | 'werkstatt' | 'technik' | 'aussen' | 'sauna' | 'schwimmbad';
+
+/** Wanne oder Dusche, um sie herum liegen die Schutzbereiche */
+export interface Einbau {
+  id: number;
+  g: number;
+  t: 'wanne' | 'dusche';
+  r: Rechteck;
+  /** Dusche ohne Wanne */
+  offen?: true;
+}
+
+/** Gerades Stück eines Erdkabelgrabens */
+export interface Trasse {
+  id: number;
+  g: number;
+  a: Punkt;
+  b: Punkt;
+  /** Tiefe in m, sonst TIEFE */
+  tiefe?: number;
+  /** Mit Schutzrohr */
+  rohr?: true;
+  /** Liegt mit Wasser, Gas oder Ähnlichem in einem Graben */
+  mit?: true;
+}
+
 export interface Beschriftung {
   id: number;
   /** Geschoss-ID */
@@ -196,6 +230,8 @@ export interface Beschriftung {
   r?: Rechteck;
   /** Umriss auf den Innenseiten der Wände, für Räume aus einem Gebäudemodell */
   p?: Punkt[];
+  /** Fehlt sie, ist der Raum trocken */
+  art?: Raumart;
   /** Höchste gleichzeitige Leistung im Raum in W; fehlt sie, gilt die Summe der Geräte */
   max?: number;
 }
@@ -316,6 +352,8 @@ export interface Projekt {
   cables: Leitung[];
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
+  einbauten?: Einbau[];
+  trassen?: Trasse[];
   art?: Projektart;
   /** Es wird gerade der Bestand erfasst: Was dazukommt, gilt als vorhanden */
   aufnahme?: true;

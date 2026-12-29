@@ -24,9 +24,9 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Schaltbare Steckdosen | **vorhanden** seit 0.13.0 | – |
 | Großverbraucher nach Kategorie | **vorhanden** seit 0.14.0, siehe [Großverbraucher](grossverbraucher.md) | Vorrangschaltung, zweiphasiger Herd |
 | Motoren | **vorhanden** seit 0.14.0 | Betriebsart, Anlasser im Verteiler |
-| Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0 | Außenbereich, Nebengebäude |
+| Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0, Nebengebäude seit 0.19.0 | – |
 | Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Platz im Plan, mehrere Wohnungen, Bestand neben Planung |
-| Nassräume und Außenanlagen | nein | Raumart, Schutzbereiche, Schutzart |
+| Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | Sauna, Schwimmbad, eigener Lageplan |
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | Wallbox als einfacher Verbraucher | Erzeuger, Lastmanagement, Anmeldung |
 | Sprechanlage, Rollladen, Smart-Home | nein | Kleinspannung, Bus, Steuergruppen |
 | Kabelmanagement | Leitungswege und Längen | Kabelliste, Kennzeichnung, Rohre und Kanäle |

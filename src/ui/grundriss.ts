@@ -1,6 +1,7 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
 import type { Blick } from '../modell/bestand';
-import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Rechteck, Schaltgruppe } from '../modell/typen';
+import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe } from '../modell/typen';
+import { bereichFlaeche, type BadMasse } from '../modell/raumarten';
 import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
 import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
@@ -89,11 +90,26 @@ export function waendeSvg(S: Projekt, sel: number | null = null) {
   return h;
 }
 
-const innenmass = (r: Rechteck) => `${zahl(r[2] - r[0] - WANDDICKE)} × ${zahl(r[3] - r[1] - WANDDICKE)} m`;
+const innenmass = (l: { r?: Rechteck; art?: Raumart }) => { const r = l.r!, t = l.art === 'aussen' ? 0 : WANDDICKE; return `${zahl(r[2] - r[0] - t)} × ${zahl(r[3] - r[1] - t)} m`; };
+
+/** Flächen im Freien; gehören unter die Wände */
+export const aussenSvg = (S: Projekt) => S.labels.map((l) => (l.art === 'aussen' && l.r ? `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="#4c8a4f" fill-opacity=".08" stroke="#4c8a4f" stroke-width=".03" stroke-dasharray=".2 .12"/>` : '')).join('');
+
+const rechteck = (r: Rechteck, mehr: string) => `<rect x="${r[0]}" y="${r[1]}" width="${Math.max(0, r[2] - r[0])}" height="${Math.max(0, r[3] - r[1])}" ${mehr}/>`;
+/** Wannen und Duschen, auf Wunsch mit den Bereichen 1 und 2 */
+export const einbautenSvg = (S: Projekt, m: BadMasse | undefined, sel: number | null = null) => (S.einbauten ?? []).map((e) => {
+  const [x0, y0, x1, y1] = e.r, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, b = Math.min(x1 - x0, y1 - y0), c = sel === e.id ? 'var(--acc)' : 'var(--ink)';
+  const zone = m ? (e.offen ? `<circle cx="${mx}" cy="${my}" r="${m.brause}" fill="#2d86c9" fill-opacity=".1" stroke="#2d86c9" stroke-width=".02" stroke-dasharray=".08 .05"/>`
+    : rechteck(bereichFlaeche(S, e, m), 'fill="#2d86c9" fill-opacity=".1" stroke="#2d86c9" stroke-width=".02" stroke-dasharray=".08 .05"') + rechteck(e.r, 'fill="#2d86c9" fill-opacity=".18"')) : '';
+  return `${zone}<g fill="none" stroke="${c}" stroke-width=".03">${rechteck(e.r, `data-id="${e.id}" fill="var(--paper)" fill-opacity=".6"`)}${e.t === 'wanne' ? rechteck([x0 + b * 0.1, y0 + b * 0.1, x1 - b * 0.1, y1 - b * 0.1], `rx="${b * 0.3}" pointer-events="none"`) : `<path d="M${x0} ${y0}L${x1} ${y1}M${x1} ${y0}L${x0} ${y1}" pointer-events="none" stroke-width=".015"/><circle cx="${mx}" cy="${my}" r=".06" fill="var(--paper)" pointer-events="none"/>`}</g>`;
+}).join('');
+
+/** Gräben für Erdkabel */
+export const trassenSvg = (S: Projekt, sel: number | null = null) => (S.trassen ?? []).map((t) => `<path data-id="${t.id}" d="M${t.a}L${t.b}" stroke="transparent" stroke-width=".3" fill="none"/><path d="M${t.a}L${t.b}" stroke="${sel === t.id ? 'var(--acc)' : '#8a5a35'}" stroke-width=".14" stroke-opacity=".35" stroke-linecap="round" pointer-events="none"/><path d="M${t.a}L${t.b}" stroke="${sel === t.id ? 'var(--acc)' : '#8a5a35'}" stroke-width=".02" stroke-dasharray=".25 .1 .05 .1" pointer-events="none"/>`).join('');
 
 export const raeumeSvg = (S: Projekt, sel: number | null = null) => S.labels.map((l) =>
   `<text data-id="${l.id}" x="${l.x}" y="${l.y}" text-anchor="middle" font-size=".3" font-weight="600" fill="${sel === l.id ? 'var(--acc)' : 'var(--mute)'}">${esc(l.name)}</text>`
-  + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l.r)}</text>` : l.p ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${zahl(Math.abs(flaeche(l.p)), 1)} m²</text>` : '')).join('');
+  + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l)}</text>` : l.p ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${zahl(Math.abs(flaeche(l.p)), 1)} m²</text>` : '')).join('');
 
 /** Verlauf einer Leitung im Plan; Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben */
 function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[] {

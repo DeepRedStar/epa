@@ -101,7 +101,7 @@ rechnet die App nicht und nennt den Fehler.
 | `leitfaehigkeit` | κ in m/(Ω·mm²) |
 | `spannung` | Bezugsspannungen in V |
 | `querschnitte`, `nennstroeme` | auswählbare Werte, aufsteigend |
-| `strombelastbarkeit` | je Verlegeart ein Wert in A pro Querschnitt, für zwei und drei belastete Adern |
+| `strombelastbarkeit` | je Verlegeart ein Wert in A pro Querschnitt, für zwei und drei belastete Adern. `D` (Erdreich) darf in älteren Dateien fehlen |
 | `temperatur`, `haeufung` | Zeilen `[bis einschließlich, Faktor]` |
 | `haeufungAbLaenge` | gemeinsame Strecke in m, ab der Häufung zählt |
 | `spannungsfall` | Grenze in % und Anteil, ab dem gewarnt wird |
@@ -114,5 +114,6 @@ rechnet die App nicht und nennt den Fehler.
 | `hausanschluss` | Auswahl der Sicherungen in A, Gleichzeitigkeit, dieselbe nach Wohnungen als Zeilen `[ab Anzahl, Faktor]`, Warnschwelle, Toleranz bei Überlast, Spannungsfall der Hauptleitung in %. Darf in älteren Dateien fehlen |
 | `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |
 | `pruefung` | Sollwerte im Prüfprotokoll: Schutzleiterwiderstand in Ω, Isolationswiderstand in MΩ, FI-Auslösezeit in ms, Vorschlag für die nächste Prüfung in Jahren. Darf in älteren Dateien fehlen |
+| `umgebung` | Schutzart je Raumart, Raumarten mit FI-Pflicht, Maße und Regeln der Schutzbereiche, Mindesttiefe für Erdkabel in m. Darf in älteren Dateien fehlen |
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

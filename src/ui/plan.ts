@@ -1,11 +1,13 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
-import type { Geraet, Punkt, Wand } from '../modell/typen';
+import type { Einbau, Geraet, Punkt, Rechteck, Wand } from '../modell/typen';
 import { abstand, anStelle, auf, dicke, WANDDICKE } from '../modell/geometrie';
-import { aufraeumen, finden, freieSeiten, geraet, imRaum, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
+import { raumVonEinbau } from '../modell/raumarten';
+import { trasseFangen } from '../modell/trassen';
+import { aufraeumen, aussenAnlegen, finden, freieSeiten, geraet, imRaum, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
 import type { Stufe } from '../rechnen/stromkreis';
 import { offeneGruppe, schalten } from './schaltleiste';
 import { $, esc, farbe, meter, toast } from './hilfen';
-import { statusStrich, statusZeichen, geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg, schaltungenSvg } from './grundriss';
+import { aussenSvg, einbautenSvg, trassenSvg, statusStrich, statusZeichen, geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg, schaltungenSvg } from './grundriss';
 import { seitenleiste } from './seitenleiste';
 import { ansichtAusrichten } from './ansicht3d';
 import { leuchteSetzen, setzen, verbinden, werkzeugWaehlen } from './werkzeuge';
@@ -46,7 +48,7 @@ export function vorlageZeichnen() {
 }
 
 export function einpassen() {
-  const p = sicht().walls.flatMap((w) => [w.a, w.b]), b = aktuell().bg;
+  const p = [...sicht().walls.flatMap((w) => [w.a, w.b]), ...sicht().labels.flatMap((l): Punkt[] => (l.r ? [[l.r[0], l.r[1]], [l.r[2], l.r[3]]] : []))], b = aktuell().bg;
   // Ein leeres Geschoss zeigt denselben Ausschnitt wie das übrige Haus
   if (!p.length && !b?.on) p.push(...z.S.walls.flatMap((w) => [w.a, w.b]));
   if (b?.on) p.push([0, 0], [b.w * b.s, b.h * b.s]);
@@ -75,7 +77,8 @@ export function planZeichnen() {
   }
   for (const l of S.labels) if (l.r && sel === l.id) h += `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="var(--acc)" opacity=".14"/>`;
     else if (l.p && sel === l.id) h += `<path d="M${l.p.join('L')}Z" fill="var(--acc)" opacity=".14"/>`;
-  h += waendeSvg(S, sel);
+  h = h + aussenSvg(S) + waendeSvg(S, sel) + einbautenSvg(S, ['rooms', 'devices', 'check'].includes(z.step) ? z.regeln?.umgebung?.bad : undefined, sel);
+  if (z.step !== 'openings' && z.step !== 'import') h += trassenSvg(S, sel);
 
   let zeichen = '';
   for (const c of S.cables) {
@@ -116,7 +119,7 @@ export function planZeichnen() {
   for (const q of z.cal) h += `<circle cx="${q[0]}" cy="${q[1]}" r="${7 / k}" fill="var(--acc)"/>`;
   if (z.cal[1]) h += `<path d="M${z.cal[0]}L${z.cal[1]}" stroke="var(--acc)" stroke-width="${3 / k}"/>`;
 
-  if (z.step === 'rooms' && tool === 'select' && gewaehlt?.k === 'labels' && gewaehlt.o.r) {
+  if (z.step === 'rooms' && tool === 'select' && gewaehlt?.k === 'labels' && gewaehlt.o.r && gewaehlt.o.art !== 'aussen') {
     const r = gewaehlt.o.r, mx = (r[0] + r[2]) / 2, my = (r[1] + r[3]) / 2, q = 9 / k;
     const orte = { r: [r[2] + 30 / k, my], l: [r[0] - 30 / k, my], d: [mx, r[3] + 30 / k], u: [mx, r[1] - 30 / k] };
     for (const [seite] of freieSeiten(S, g0, r)) {
@@ -152,7 +155,8 @@ function treffer(e: PointerEvent, p: Punkt): number | null {
   if (id) return id;
   const S = sicht(), n = naechsteWand(S, z.g, p);
   if (n && n.dist < Math.max(0.12, 10 / z.cam.k)) return S.opens.find((o) => o.w === n.w.id && Math.abs(o.s - n.s) < o.l / 2)?.id ?? n.w.id;
-  return S.labels.find((l) => imRaum(l, p))?.id ?? null;
+  const da = S.labels.filter((l) => imRaum(l, p));
+  return (da.find((l) => l.art !== 'aussen') ?? da[0])?.id ?? null;
 }
 
 function druecken(e: PointerEvent) {
@@ -167,7 +171,11 @@ function druecken(e: PointerEvent) {
     return;
   }
   try { svg.setPointerCapture(e.pointerId); } catch { /* Zeiger schon losgelassen */ }
-  if (tool === 'room' || tool === 'wall') { z.drag = { k: tool, p: fangen(p), q: fangen(p) }; return; }
+  if (tool === 'room' || tool === 'wall' || tool === 'erd' || tool === 'wanne' || tool === 'dusche' || tool === 'aussen') {
+    const q = tool === 'erd' ? trasseFangen(S, z.g, p) : fangen(p);
+    z.drag = { k: tool === 'wall' || tool === 'erd' ? 'wall' : 'room', p: q, q: [...q] };
+    return;
+  }
   if (tool === 'scale') {
     if (z.cal.length > 1) z.cal = [];
     z.cal.push(p);
@@ -195,7 +203,7 @@ function druecken(e: PointerEvent) {
   const nah = istGeraetTyp(tool) ? geraetBei(p) : undefined, vorhanden = tool === 'dose' && nah?.t !== 'dose' ? undefined : nah;
   if (tool === 'select' || vorhanden) {
     z.sel = vorhanden ? vorhanden.id : treffer(e, p);
-    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'steig' || (t.k === 'labels' && !t.o.r));
+    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'steig' || t.k === 'einbauten' || (t.k === 'labels' && !t.o.r));
     z.drag = beweglich
       ? { k: 'move', id: t.o.id, s0: JSON.stringify(S), x: e.clientX, y: e.clientY }
       : { k: 'pan', x: e.clientX, y: e.clientY, cx: z.cam.x, cy: z.cam.y };
@@ -229,12 +237,15 @@ function bewegen(e: PointerEvent) {
     } else if (t?.k === 'steig') {
       const n = naechsteWand(z.S, z.g, p);
       if (n?.dist < 1) [t.o.x, t.o.y] = anStelle(n.w, raster(n.s));
+    } else if (t?.k === 'einbauten') {
+      const r = t.o.r, x = raster(p[0] - (r[2] - r[0]) / 2), y = raster(p[1] - (r[3] - r[1]) / 2);
+      t.o.r = [x, y, x + r[2] - r[0], y + r[3] - r[1]];
     } else if (t?.k === 'devs' || t?.k === 'labels') Object.assign(t.o, { x: raster(p[0]), y: raster(p[1]) });
     aufraeumen(z.S);
     berechnen();
   } else {
-    d.q = fangen(p);
-    if (d.k === 'wall') {
+    d.q = z.tool === 'erd' ? trasseFangen(z.S, z.g, p) : fangen(p);
+    if (d.k === 'wall' && z.tool !== 'erd') {
       // Fast waagerechte und senkrechte Wände gerade ziehen
       const x = Math.abs(d.q[0] - d.p[0]), y = Math.abs(d.q[1] - d.p[1]);
       if (y < x * 0.18) d.q[1] = d.p[1]; else if (x < y * 0.18) d.q[0] = d.p[0];
@@ -252,10 +263,21 @@ function loslassen(e: PointerEvent) {
   if (d.k === 'room') {
     const { p: a, q: b } = d;
     if (Math.abs(a[0] - b[0]) < 0.5 || Math.abs(a[1] - b[1]) < 0.5) { planZeichnen(); return toast('Bitte ein größeres Rechteck aufziehen.'); }
-    aendern(() => { z.sel = raumAnlegen(z.S, z.g, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]).id; });
+    const r: Rechteck = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], t = z.tool;
+    aendern(() => {
+      if (t === 'aussen') z.sel = aussenAnlegen(z.S, z.g, r).id;
+      else if (t === 'wanne' || t === 'dusche') {
+        const e: Einbau = { id: neueId(z.S), g: z.g, t, r }, raum = raumVonEinbau(z.S, e);
+        (z.S.einbauten ??= []).push(e);
+        // Wer eine Wanne einzeichnet, meint ein Bad
+        if (raum && !raum.art) raum.art = 'bad';
+        z.sel = e.id;
+      } else z.sel = raumAnlegen(z.S, z.g, r).id;
+    });
     werkzeugWaehlen('select');
   } else if (d.k === 'wall') {
     if (abstand(d.p, d.q) < 0.2) return planZeichnen();
+    if (z.tool === 'erd') { aendern(() => { z.sel = neueId(z.S); (z.S.trassen ??= []).push({ id: z.sel, g: z.g, a: d.p, b: d.q }); }); return; }
     aendern(() => { wandAnlegen(z.S, z.g, d.p, d.q); z.sel = (z.S.walls.at(-1) as Wand | undefined)?.id ?? null; });
   }
 }

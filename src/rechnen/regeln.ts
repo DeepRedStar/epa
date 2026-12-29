@@ -2,12 +2,14 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
-import type { Kennlinie, Verlegeart } from '../modell/typen';
+import type { GeraetTyp, Kennlinie, Raumart, Verlegeart } from '../modell/typen';
 
 export const VERLEGEARTEN: Verlegeart[] = ['A2', 'B2', 'C'];
 
 /** Zeilen [bis einschließlich, Faktor], aufsteigend */
 export type Faktoren = [number, number][];
+
+interface Belastbarkeit { name: string; zweiAdern: number[]; dreiAdern: number[] }
 
 export interface Regeln {
   /** true, solange keine geprüften Normwerte eingetragen sind */
@@ -19,7 +21,10 @@ export interface Regeln {
   querschnitte: number[];
   nennstroeme: number[];
   /** Belastbarkeit in A, je Querschnitt ein Wert */
-  strombelastbarkeit: Record<Verlegeart, { name: string; zweiAdern: number[]; dreiAdern: number[] }>;
+  strombelastbarkeit: Record<Verlegeart, Belastbarkeit> & {
+    /** Im Erdreich. Fehlt in Regeldateien, die älter als Version 0.19 sind. */
+    D?: Belastbarkeit;
+  };
   temperatur: Faktoren;
   haeufung: Faktoren;
   /** Gemeinsame Strecke in m, ab der Stromkreise als gehäuft zählen */
@@ -106,6 +111,22 @@ export interface Regeln {
     /** Vorschlag für die nächste Prüfung in Jahren */
     naechstePruefungJahre: number;
   };
+  /** Räume und Außenbereich. Fehlt in Regeldateien, die älter als Version 0.19 sind. */
+  umgebung?: {
+    /** Mindest-Schutzart je Raumart ohne „IP“ */
+    ip: Partial<Record<Raumart, string>>;
+    /** Raumarten, in denen jeder Stromkreis einen FI braucht */
+    fi: Raumart[];
+    bad: {
+      /** Höhe der Bereiche, Breite von Bereich 2 und Umkreis der Brause bei bodengleichen Duschen, in m */
+      hoehe: number; breite: number; brause: number;
+      ip: Record<'1' | '2', string>;
+      /** Gerätearten, die nicht von vornherein ausscheiden */
+      erlaubt: Record<'1' | '2', GeraetTyp[]>;
+    };
+    /** Mindesttiefe für Erdkabel in m */
+    erdtiefe: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -133,7 +154,7 @@ export function regelnPruefen(x: unknown): Regeln {
   const q = reihe(r.querschnitte, 'querschnitte');
   reihe(r.nennstroeme, 'nennstroeme');
   const sb = objekt(r.strombelastbarkeit, 'strombelastbarkeit');
-  for (const v of VERLEGEARTEN) {
+  for (const v of sb.D === undefined ? VERLEGEARTEN : [...VERLEGEARTEN, 'D']) {
     const t = objekt(sb[v], 'strombelastbarkeit.' + v);
     if (typeof t.name !== 'string') fehler(`strombelastbarkeit.${v}.name fehlt`);
     for (const k of ['zweiAdern', 'dreiAdern']) {
@@ -197,6 +218,21 @@ export function regelnPruefen(x: unknown): Regeln {
   if (r.pruefung !== undefined) {
     const p = objekt(r.pruefung, 'pruefung');
     for (const k of ['schutzleiterOhm', 'isolationMOhm', 'fiAusloesezeitMs', 'naechstePruefungJahre']) zahl(p[k], 'pruefung.' + k);
+  }
+  if (r.umgebung !== undefined) {
+    const u = objekt(r.umgebung, 'umgebung'), bad = objekt(u.bad, 'umgebung.bad'), ip = (o: unknown, name: string) => {
+      for (const [k, v] of Object.entries(objekt(o, name))) if (typeof v !== 'string' || !/^[0-6X][0-9X]$/.test(v)) fehler(`${name}.${k} muss eine Schutzart wie "44" oder "X4" sein`);
+    };
+    ip(u.ip, 'umgebung.ip');
+    ip(bad.ip, 'umgebung.bad.ip');
+    zahl(u.erdtiefe, 'umgebung.erdtiefe');
+    for (const k of ['hoehe', 'breite', 'brause']) zahl(bad[k], 'umgebung.bad.' + k);
+    const erlaubt = objekt(bad.erlaubt, 'umgebung.bad.erlaubt');
+    if (!Array.isArray(u.fi)) fehler('umgebung.fi muss eine Liste sein');
+    for (const k of ['1', '2']) {
+      if (!Array.isArray(erlaubt[k])) fehler(`umgebung.bad.erlaubt.${k} muss eine Liste sein`);
+      if (!(bad.ip as Record<string, unknown>)[k]) fehler(`umgebung.bad.ip.${k} fehlt`);
+    }
   }
   return x as Regeln;
 }

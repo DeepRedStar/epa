@@ -5,6 +5,7 @@
 import type { Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
 import { anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
 import { geschossSicht, geschossVon, hoehenlagen, steigAnschluss, steigpunkte } from './geschosse';
+import { TIEFE, trassenEnden } from './trassen';
 import { geraet, naechsteWand, verteiler, wand } from './projekt';
 
 /** Abstand der waagerechten Zonen von Decke und Boden */
@@ -21,6 +22,8 @@ export interface Weg {
   /** Reine Weglänge ohne Zuschlag */
   l: number;
   kanten: Kante[];
+  /** Davon im Erdreich in m; fehlt, wenn die Leitung nur im Haus läuft */
+  erd?: number;
 }
 
 interface Knoten { p: Punkt3; g: number }
@@ -42,7 +45,19 @@ function graphBauen(S: Projekt): Graph {
   for (const f of S.geschosse) {
     const boden = lagen.get(f.id)!;
     const erreicht = steig.flatMap((r) => { const n = steigAnschluss(S, r, f.id); return n ? [{ r, n }] : []; });
-    geschossBauen(geschossSicht(S, f.id), f, boden, erreicht.map((x) => x.n), { knoten, kante });
+    const F = geschossSicht(S, f.id), trassen = (F.trassen ?? []).map((t) => ({ t, enden: trassenEnden(F, t) }));
+    const imGarten = new Set(trassen.flatMap((x) => x.enden.flatMap((e) => (e && 'leuchte' in e ? [e.leuchte.id] : []))));
+    geschossBauen(F, f, boden, [...erreicht.map((x) => x.n), ...trassen.flatMap((x) => x.enden.flatMap((e) => (e && 'wand' in e ? [e.wand] : [])))], imGarten, { knoten, kante });
+    for (const { t, enden } of trassen) {
+      const tk = (p: Punkt) => `T${f.id}:${key(p)}`, z = boden - (t.tiefe ?? TIEFE);
+      for (const [i, p] of [t.a, t.b].entries()) {
+        const e = enden[i], k = tk(p);
+        if (!punkte.has(k)) knoten(k, [...p, z], f.id);
+        if (e && 'wand' in e) kante(k, `L${f.id}:${key(anStelle(e.wand.w, e.wand.s))}`);
+        else if (e && 'leuchte' in e) kante(k, 'D' + e.leuchte.id);
+      }
+      kante(tk(t.a), tk(t.b));
+    }
     for (const { r, n } of erreicht) {
       const k = `S${r.id}:${f.id}`, q = f.id + ':' + key(anStelle(n.w, n.s));
       knoten(k + 'U', [r.x, r.y, boden + f.H - ZONE], f.id);
@@ -63,10 +78,11 @@ const key = (p: Punkt) => p[0].toFixed(2) + ',' + p[1].toFixed(2);
 interface Bau { knoten: (k: string, p: Punkt3, g: number) => void; kante: (a: string, b: string, extra?: number) => void }
 
 /** Wege innerhalb eines Geschosses. `S` enthält nur dieses Geschoss, `anschluesse` sind die Wandstellen der Steigpunkte. */
-function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Projektion[], { knoten, kante }: Bau) {
+function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Projektion[], imGarten: Set<number>, { knoten, kante }: Bau) {
   const zO = boden + f.H - ZONE, zU = boden + ZONE, decke = boden + f.H;
   const leuchten = S.devs.flatMap((d) => {
-    if (d.t !== 'lamp') return [];
+    // Außenleuchten an einer Erdtrasse brauchen keinen Weg über die Hauswand
+    if (d.t !== 'lamp' || imGarten.has(d.id)) return [];
     const n = naechsteWand(S, f.id, [d.x, d.y]);
     return n ? [{ d, n }] : [];
   });
@@ -111,11 +127,12 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
   for (const d of S.devs) {
     const k = 'D' + d.id;
     if (d.t === 'lamp') {
-      knoten(k, [d.x, d.y, decke], f.id);
+      const h = d.h == null ? decke : boden + d.h;
+      knoten(k, [d.x, d.y, h], f.id);
       const l = leuchten.find((x) => x.d === d);
       if (l) {
         const q = anStelle(l.n.w, l.n.s);
-        knoten('P' + d.id, [...q, decke], f.id);
+        knoten('P' + d.id, [...q, h], f.id);
         kante(k, 'P' + d.id);
         kante('P' + d.id, 'U' + f.id + ':' + key(q));
       }
@@ -148,7 +165,8 @@ function wegSuchen({ nachbarn, punkte }: Graph, a: string, b: string): Weg | nul
   for (let k = vor.get(b); k; k = vor.get(k)) keys.unshift(k);
   const pts = keys.map((k) => punkte.get(k)!.p), kanten: Kante[] = [];
   for (let i = 1; i < keys.length; i++) kanten.push({ id: [keys[i - 1], keys[i]].sort().join('|'), l: abstand3(pts[i - 1], pts[i]) });
-  return { pts, g: keys.map((k) => punkte.get(k)!.g), l: kanten.reduce((s, x) => s + x.l, 0), kanten };
+  const erd = kanten.reduce((s, x) => s + (x.id.split('|').every((k) => k[0] === 'T') ? x.l : 0), 0);
+  return { pts, g: keys.map((k) => punkte.get(k)!.g), l: kanten.reduce((s, x) => s + x.l, 0), kanten, ...(erd ? { erd } : {}) };
 }
 
 export function wegeBerechnen(S: Projekt): Map<number, Weg | null> {
@@ -158,7 +176,7 @@ export function wegeBerechnen(S: Projekt): Map<number, Weg | null> {
 
 export const keinWegText = (S: Projekt, c: Leitung) => {
   const [a, b] = [c.a, c.b].map((id) => geschossVon(S, geraet(S, id)!));
-  return a === b ? 'Kein Weg: Die Wände sind nicht verbunden.'
+  return a === b ? 'Kein Weg: Die Wände sind nicht verbunden. Zu einem Nebengebäude führt eine Erdtrasse.'
     : 'Kein Weg zwischen den Geschossen: Setzen Sie einen Steigpunkt an eine Stelle, an der in allen Geschossen dazwischen eine Wand steht.';
 };
 

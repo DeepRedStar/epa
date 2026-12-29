@@ -38,6 +38,8 @@ export interface Bedingungen {
   temp: number;
   haeufung: number;
   gleich: number;
+  /** Ein Stück liegt im Erdreich */
+  erde?: boolean;
   /** Feste Vorgaben, sonst wählt die App */
   A?: number;
   In?: number;
@@ -97,8 +99,10 @@ export function belastbarkeit(b: Bedingungen, dreiphasig: boolean, r: Regeln, me
   const fT = faktor(r.temperatur, b.temp), fH = faktor(r.haeufung, b.haeufung);
   if (fT == null) melde('unzulaessig', `Für ${z(b.temp, 0)} °C enthält die Regeldatei keinen Wert.`);
   if (fH == null) melde('unzulaessig', `Für ${b.haeufung} gehäufte Stromkreise enthält die Regeldatei keinen Wert.`);
-  const spalte = r.strombelastbarkeit[b.verlegeart][dreiphasig ? 'dreiAdern' : 'zweiAdern'];
-  return (A: number) => (spalte[r.querschnitte.indexOf(A)] ?? 0) * (fT ?? 0) * (fH ?? 0);
+  const adern = dreiphasig ? 'dreiAdern' : 'zweiAdern', erde = r.strombelastbarkeit.D, spalten = [r.strombelastbarkeit[b.verlegeart][adern], ...(b.erde && erde ? [erde[adern]] : [])];
+  if (b.erde && !erde) melde('pruefen', 'Ein Stück liegt im Erdreich, dafür enthält die Regeldatei keine Belastbarkeit.');
+  // Der ungünstigste Abschnitt bestimmt die ganze Leitung
+  return (A: number) => Math.min(...spalten.map((s) => s[r.querschnitte.indexOf(A)] ?? 0)) * (fT ?? 0) * (fH ?? 0);
 }
 
 /** Überlastschutz Ib ≤ In ≤ Iz */

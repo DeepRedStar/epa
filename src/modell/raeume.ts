@@ -15,5 +15,7 @@ export function raumVon(S: Projekt, d: Geraet): Beschriftung | undefined {
     const vor = d.d * (dicke(w) / 2 + 0.05);
     [x, y] = [p[0] - u[1] * vor, p[1] + u[0] * vor];
   }
-  return S.labels.find((l) => l.g === g && imRaum(l, [x, y]));
+  // Ein großzügig gezogener Außenbereich darf das Haus überdecken
+  const hier = S.labels.filter((l) => l.g === g && imRaum(l, [x, y]));
+  return hier.find((l) => l.art !== 'aussen') ?? hier[0];
 }

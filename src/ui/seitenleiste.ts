@@ -15,6 +15,8 @@ import { motorVon } from '../modell/grossgeraete';
 import { KENNLINIEN } from '../rechnen/motor';
 import { aufschrift } from '../rechnen/verteiler';
 import { raumlasten } from '../rechnen/raumlast';
+import { wandRand } from '../modell/raumarten';
+import { einbauFeld, einbauName, raumartFeld, schutzFelder, trasseFelder, umgebungEingabe, umgebungListe } from './umgebung';
 import { VERLEGEARTEN } from '../rechnen/regeln';
 import { schlimmste, type Meldung, type Stufe } from '../rechnen/stromkreis';
 import { geschossListe } from './geschossliste';
@@ -65,6 +67,7 @@ function geraetFelder(d: Geraet) {
     ) + feld('cos', 'Leistungsfaktor cos φ', motor ? d.cos : d.cos ?? 1, 0.1, 1);
     if (d.t === 'big') h += grossFelder(d) + meldungen(z.pruefung?.geraete.get(d.id) ?? []);
   }
+  if (d.t !== 'dose') h += schutzFelder(d, meldungen);
   h += schaltungenAmGeraet(d);
   if (d.t !== 'board') {
     const nr = z.kreise.vonGeraet.get(d.id);
@@ -146,11 +149,11 @@ function ausgewaehlt() {
       const r = t.o.r;
       raum = !!r;
       titel = t.o.name;
-      h = textfeld(t.o.name);
+      h = textfeld(t.o.name) + (hatFlaeche(t.o) ? raumartFeld(t.o.art) : '');
       if (t.o.p) h += notiz(`Fläche ${zahl(Math.abs(flaeche(t.o.p)), 1)} m², aus dem Gebäudemodell`) + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft');
-      if (r) h += zwei(feld('rw', 'Breite innen in m', r[2] - r[0] - WANDDICKE, 0.5, 50), feld('rh', 'Tiefe innen in m', r[3] - r[1] - WANDDICKE, 0.5, 50))
+      if (r) h += zwei(feld('rw', 'Breite innen in m', r[2] - r[0] - wandRand(t.o), 0.5, 50), feld('rh', 'Tiefe innen in m', r[3] - r[1] - wandRand(t.o), 0.5, 50))
         + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft')
-        + (z.step === 'rooms' ? notiz('Nächsten Raum anbauen: im Plan auf ein Plus tippen.') : '');
+        + (z.step === 'rooms' && t.o.art !== 'aussen' ? notiz('Nächsten Raum anbauen: im Plan auf ein Plus tippen.') : '');
       break;
     }
     case 'steig': {
@@ -160,6 +163,8 @@ function ausgewaehlt() {
         + (nicht.length ? `<p class="warn">Nicht erreicht: ${esc(nicht.map((g) => g.name).join(', '))}. Dort steht an dieser Stelle keine Wand, oder sie hat hier eine Tür oder ein Fenster.</p>` : '<p><b>Erreicht alle Geschosse.</b></p>');
       break;
     }
+    case 'einbauten': titel = einbauName(t.o); h = einbauFeld(t.o); break;
+    case 'trassen': titel = 'Erdtrasse'; h = trasseFelder(t.o, meldungen); break;
     case 'devs': titel = geraetName(t.o); h = geraetFelder(t.o); break;
     case 'cables': titel = 'Leitung'; h = leitungFelder(t.o); break;
   }
@@ -265,12 +270,13 @@ const INHALT: Record<Schritt, () => string> = {
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
       + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
+      + umgebungListe(meldungen)
       + `<button class="row" data-hakzeigen><span>Hausanschluss${z.pruefung?.anschluss ? `<div class="stufe ${z.pruefung.anschluss.stufe}"><span>${STUFEN[z.pruefung.anschluss.stufe]}</span></div>` : '<small>noch nicht erfasst</small>'}</span><b>ansehen</b></button>`
       + stromkreise() + (verteiler(z.E) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
       + (offeneListe() || (z.S.cables.length ? '<p><b>Alle Geräte sind angeschlossen.</b></p>' : ''))
       + befundListe()
       + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
-      + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung der Verteiler. Mit erfasstem Hausanschluss kommen Leistungsbilanz, Abschaltung, Kurzschlussschutz und ein vereinfachter Vergleich der Selektivität dazu. Besondere Regeln für Bäder fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
+      + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung der Verteiler. Mit erfasstem Hausanschluss kommen Leistungsbilanz, Abschaltung, Kurzschlussschutz und ein vereinfachter Vergleich der Selektivität dazu. Schutzbereiche, Schutzart und Erdkabel werden nur dort geprüft, wo Raumart, Wanne, Dusche und Trasse eingezeichnet sind. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
   },
   protokolle: () => protokollFelder(),
   unterlagen() {
@@ -364,6 +370,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.umg) return umgebungEingabe(el);
   if (el.dataset.best) return bestandEingabe(el);
   if (el.dataset.hak) return anschlussEingabe(el);
   if (el.dataset.gross) return grossEingabe(el);
@@ -401,6 +408,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     else if (t.k === 'labels') {
       const r = t.o.r;
       if (k === 'name') t.o.name = text;
+      else if (r && t.o.art === 'aussen' && (k === 'rw' || k === 'rh')) r[k === 'rw' ? 2 : 3] = r[k === 'rw' ? 0 : 1] + v;
       else if (r && k === 'rw') strecken(S, t.o.g, [1, 0], [r[2], r[3]], v + WANDDICKE - (r[2] - r[0]));
       else if (r && k === 'rh') strecken(S, t.o.g, [0, 1], [r[2], r[3]], v + WANDDICKE - (r[3] - r[1]));
     } else if (t.k === 'opens') { if (k === 'l' || k === 's') t.o[k] = v; }

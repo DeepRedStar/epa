@@ -15,7 +15,7 @@ import { aufschrift, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { anschlussTabellen } from './anschluss';
 import { geraetOrtName } from './schaltleiste';
-import { statusZeichen, geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
+import { statusZeichen, geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
 import { z } from './zustand';
 
@@ -39,6 +39,7 @@ const rueckbauplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(
 
 function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick = 'ergebnis'): Blatt {
   const S = blickSicht(geschossSicht(z.S, f.id), blick), raus = blick === 'rueckbau', mehrere = z.S.geschosse.length > 1, ecken = S.walls.flatMap((w) => [w.a, w.b].map((p) => ({ p, d: dicke(w) / 2 })));
+  if (!raus) for (const p of [...S.labels.flatMap((l): Punkt[] => (l.art === 'aussen' && l.r ? [[l.r[0], l.r[1]], [l.r[2], l.r[3]]] : [])), ...(S.trassen ?? []).flatMap((t) => [t.a, t.b])]) ecken.push({ p, d: 0 });
   const x0 = Math.min(...ecken.map((e) => e.p[0] - e.d)), x1 = Math.max(...ecken.map((e) => e.p[0] + e.d));
   const y0 = Math.min(...ecken.map((e) => e.p[1] - e.d)), y1 = Math.max(...ecken.map((e) => e.p[1] + e.d));
   const rand = 0.9, b = x1 - x0 + 2 * rand, h = y1 - y0 + 2 * rand;
@@ -59,13 +60,13 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
     return `<path d="${leitungsZuege(z.S, f.id, c, weg, nr).map((p) => 'M' + p.join('L')).join('')}" fill="none" stroke="${raus ? '#b3202c' : farbe(nr, '#7b878b')}" stroke-width="${pt(1.1)}" stroke-linejoin="round"${c.status === 'vermutet' ? ` stroke-dasharray="${pt(1)} ${pt(3)}"` : weg && !raus ? '' : ` stroke-dasharray="${pt(4)}"`}/>`;
   }).join('');
   const nummern = S.devs.map((d) => {
-    const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - GERAETE[d.t].hoehe) > 0.005 ? meter(d.h) : '';
-    const text = [nr == null || d.t === 'dose' ? '' : String(nr + 1), gruppenVon(S, d.id).map((g) => kennung(S, g)).join(' '), hoehe].filter(Boolean).join(' · ');
+    const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - GERAETE[d.t].hoehe) > 0.005 ? meter(d.h) : '', ip = raus ? '' : d.ip ?? z.pruefung?.umgebung.get(d.id)?.ip;
+    const text = [nr == null || d.t === 'dose' ? '' : String(nr + 1), gruppenVon(S, d.id).map((g) => kennung(S, g)).join(' '), hoehe, ip && ip !== '20' ? 'IP' + ip : ''].filter(Boolean).join(' · ');
     if (!text) return '';
     const [x, y] = d.t === 'lamp' ? [d.x, d.y + 0.2 + pt(8)] : symbolOrt(S, d, 0.36 + pt(3));
     return `<text x="${x}" y="${y + pt(2.6)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="${farbe(nr, 'var(--ink)')}" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${text}</text>`;
   }).join('');
-  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${waendeSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
+  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${raus ? '' : aussenSvg(S)}${waendeSvg(S)}${einbautenSvg(S, undefined)}${raus ? '' : trassenSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
 
   const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
   const eintrag = (bild: string, name: string, h: number) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${bild}</svg>${name}${h ? `, ${meter(h)}` : ''}</span>`;

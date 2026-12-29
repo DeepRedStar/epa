@@ -1,4 +1,4 @@
-import type { Beschriftung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Wand } from './typen';
+import type { Beschriftung, Einbau, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Trasse, Wand } from './typen';
 import { gruppenAufraeumen } from './schaltung';
 import { anStelle, auf, imVieleck, laenge, richtung, WANDDICKE } from './geometrie';
 
@@ -93,6 +93,13 @@ export function raumAnlegen(S: Projekt, g: number, r: Rechteck, name?: string): 
   return l;
 }
 
+/** Fläche im Freien, ohne Wände */
+export function aussenAnlegen(S: Projekt, g: number, r: Rechteck): Beschriftung {
+  const l: Beschriftung = { id: neueId(S), g, x: (r[0] + r[2]) / 2, y: (r[1] + r[3]) / 2, name: 'Garten', r: [...r], art: 'aussen' };
+  S.labels.push(l);
+  return l;
+}
+
 /** Räume mit bekannter Fläche; andere Beschriftungen sind nur Text */
 export const hatFlaeche = (l: Beschriftung) => !!(l.r || l.p);
 export const imRaum = ({ r, p }: Beschriftung, q: Punkt) => (r ? q[0] > r[0] && q[0] < r[2] && q[1] > r[1] && q[1] < r[3] : !!p && imVieleck(q, p));
@@ -122,6 +129,8 @@ export function aufraeumen(S: Projekt) {
   for (const d of S.devs) if (d.t !== 'lamp') klemmen(d, 0.05);
   S.cables = S.cables.filter((c) => geraet(S, c.a) && geraet(S, c.b));
   gruppenAufraeumen(S);
+  if (!S.einbauten?.length) delete S.einbauten;
+  if (!S.trassen?.length) delete S.trassen;
   // Der Befund bleibt, auch wenn das Teil gelöscht ist
   for (const b of S.befunde ?? []) if (b.an != null && !finden(S, b.an)) delete b.an;
 }
@@ -132,15 +141,16 @@ const aufRand = (r: Rechteck, p: Punkt) => {
   return innen && (Math.abs(p[0] - r[0]) < e || Math.abs(p[0] - r[2]) < e || Math.abs(p[1] - r[1]) < e || Math.abs(p[1] - r[3]) < e);
 };
 
-export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels' | 'steig';
+export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels' | 'steig' | 'einbauten' | 'trassen';
 export type Treffer =
   | { k: 'walls'; o: Wand } | { k: 'opens'; o: Projekt['opens'][number] } | { k: 'devs'; o: Geraet }
-  | { k: 'cables'; o: Projekt['cables'][number] } | { k: 'labels'; o: Beschriftung } | { k: 'steig'; o: Projekt['steig'][number] };
+  | { k: 'cables'; o: Projekt['cables'][number] } | { k: 'labels'; o: Beschriftung } | { k: 'steig'; o: Projekt['steig'][number] }
+  | { k: 'einbauten'; o: Einbau } | { k: 'trassen'; o: Trasse };
 
 export function finden(S: Projekt, id: number | null): Treffer | null {
   if (id == null) return null;
-  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels', 'steig'] as const) {
-    const o = S[k].find((x) => x.id === id);
+  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels', 'steig', 'einbauten', 'trassen'] as const) {
+    const o = S[k]?.find((x) => x.id === id);
     if (o) return { k, o } as Treffer;
   }
   return null;
@@ -150,15 +160,15 @@ export function finden(S: Projekt, id: number | null): Treffer | null {
 export function loeschen(S: Projekt, id: number) {
   const t = finden(S, id);
   if (!t) return;
-  if (t.k === 'labels' && t.o.r) {
-    const { r, g } = t.o, andere = S.labels.filter((l) => l !== t.o && l.g === g && l.r);
+  if (t.k === 'labels' && t.o.r && t.o.art !== 'aussen') {
+    const { r, g } = t.o, andere = S.labels.filter((l) => l !== t.o && l.g === g && l.r && l.art !== 'aussen');
     S.walls = S.walls.filter((w) => {
       if (w.g !== g) return true;
       const L = laenge(w), q = [0.02, 0.25, 0.5, 0.75, 0.98].map((f) => anStelle(w, L * f));
       return !q.every((p) => aufRand(r!, p)) || q.some((p) => andere.some((l) => aufRand(l.r!, p)));
     });
   }
-  (S[t.k] as { id: number }[]) = S[t.k].filter((x) => x.id !== id);
+  (S[t.k] as { id: number }[]) = S[t.k]!.filter((x) => x.id !== id);
 }
 
 /** Verschiebt im Geschoss g alles jenseits von b in Richtung u um dl. */
@@ -167,6 +177,12 @@ export function strecken(S: Projekt, g: number, u: Punkt, b: Punkt, dl: number) 
   for (const w of S.walls) if (w.g === g) { w.a = mv(w.a); w.b = mv(w.b); }
   S.walls = S.walls.filter((w) => laenge(w) > 0.05);
   for (const d of S.devs) if (d.t === 'lamp' && d.g === g) [d.x, d.y] = mv([d.x, d.y]);
+  for (const t of S.trassen ?? []) if (t.g === g) { t.a = mv(t.a); t.b = mv(t.b); }
+  for (const e of S.einbauten ?? []) {
+    // Wanne und Dusche behalten ihre Größe
+    const m: Punkt = [(e.r[0] + e.r[2]) / 2, (e.r[1] + e.r[3]) / 2], n = mv(m);
+    if (e.g === g) e.r = [e.r[0] + n[0] - m[0], e.r[1] + n[1] - m[1], e.r[2] + n[0] - m[0], e.r[3] + n[1] - m[1]];
+  }
   for (const l of S.labels) {
     if (l.g !== g) continue;
     if (l.p) l.p = l.p.map(mv);

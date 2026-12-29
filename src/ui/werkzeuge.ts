@@ -1,6 +1,7 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
 import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
+import { raumVon } from '../modell/raeume';
 import { dosenHoehe } from '../modell/anschliessen';
 import { anStelle, laenge, oeffnungHoehe, type Projektion } from '../modell/geometrie';
 import { keinWegText, verbindungVerboten } from '../modell/leitungswege';
@@ -26,15 +27,19 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
   schalt: { name: 'Schaltung', bild: '<circle cx="5" cy="18" r="3"/><path d="M7 16L16 6l3 3"/><path d="M10 18h10" stroke-dasharray="2 2"/>', hinweis: 'Schalter und Leuchten nacheinander antippen' },
   dose: { name: 'Abzweigdose', bild: '<circle cx="12" cy="12" r="4"/><path d="M3 12h5M16 12h5M12 16v5"/>', hinweis: 'Auf die Wand tippen, die Dose sitzt 30 cm unter der Decke' },
   cable: { name: 'Leitung', bild: '<path d="M4 19c0-9 16-5 16-14"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>', hinweis: 'Erst das eine Gerät antippen, dann das andere oder den Verteiler' },
+  wanne: { name: 'Wanne', bild: '<path d="M3 11h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 11V6a2 2 0 0 1 4 0"/>', hinweis: 'Badewanne im Raum als Rechteck aufziehen' },
+  dusche: { name: 'Dusche', bild: '<path d="M4 4h16v16H4zM4 4l16 16M20 4L4 20"/>', hinweis: 'Dusche im Raum als Rechteck aufziehen' },
+  aussen: { name: 'Außenbereich', bild: '<path d="M4 5h16v14H4z" stroke-dasharray="3 2"/><path d="M12 16v-6M9 12l3-3 3 3"/>', hinweis: 'Garten, Terrasse oder Hof als Rechteck aufziehen' },
+  erd: { name: 'Erdtrasse', bild: '<path d="M3 8h18M5 8v8h14V8"/><path d="M8 12h8" stroke-dasharray="2 2"/>', hinweis: 'Von der Hauswand zum Ziel ziehen: andere Wand, Außenleuchte oder Trasse' },
   steig: { name: 'Steigpunkt', bild: '<circle cx="12" cy="12" r="9"/><path d="M12 17V7M8 11l4-4 4 4"/>', hinweis: 'An die Wand tippen, an der Leitungen in andere Geschosse laufen' },
 };
 
 export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> = {
   import: { name: 'Vorlage', werkzeuge: ['select', 'scale'] },
-  rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name'] },
+  rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name', 'wanne', 'dusche', 'aussen'] },
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
   devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big', 'schalt'] },
-  cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'schalt', 'dose', 'steig'] },
+  cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'schalt', 'dose', 'erd', 'steig'] },
   verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
   unterlagen: { name: 'Unterlagen', werkzeuge: [] },
@@ -46,7 +51,7 @@ export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) =>
 function geschosseVon(id: number): number[] {
   const S = z.S, t = finden(S, id);
   if (!t) return [];
-  if (t.k === 'walls' || t.k === 'labels') return [t.o.g];
+  if (t.k === 'walls' || t.k === 'labels' || t.k === 'einbauten' || t.k === 'trassen') return [t.o.g];
   if (t.k === 'opens') return [S.walls.find((w) => w.id === t.o.w)!.g];
   if (t.k === 'devs') return [geschossVon(S, t.o)];
   if (t.k === 'cables') return z.wege.get(id)?.g ?? [t.o.a, t.o.b].map((d) => geschossVon(S, geraet(S, d)!));
@@ -79,7 +84,7 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   devices: () => !!verteiler(z.E) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
   verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
-  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && verteilerOk(),
+  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && ![...z.pruefung.umgebung.values()].some((u) => u.meldungen.some((m) => m.stufe !== 'ok')) && verteilerOk(),
   unterlagen: () => false,
   protokolle: () => false,
 };
@@ -138,7 +143,10 @@ export function verbinden(d?: Geraet) {
 export function leuchteSetzen(p: Punkt, g = z.g) {
   aendern(() => {
     z.sel = neueId(z.S);
-    z.S.devs.push({ id: z.sel, t: 'lamp', g, x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10 });
+    const d: Geraet = { id: z.sel, t: 'lamp', g, x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10 };
+    // Draußen gibt es keine Decke
+    if (raumVon(z.S, d)?.art === 'aussen') d.h = 0.8;
+    z.S.devs.push(d);
   });
 }
 

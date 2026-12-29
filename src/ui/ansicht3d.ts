@@ -7,7 +7,8 @@ import {
   type ColorRepresentation, type Intersection, type Material, type Object3D,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { Punkt, Wand } from '../modell/typen';
+import { bereichFlaeche, EINBAUTEN } from '../modell/raumarten';
+import type { Punkt, Rechteck, Wand } from '../modell/typen';
 import { geschossSicht, hoehenlagen, steigAnschluss, steigpunkte } from '../modell/geschosse';
 import { anStelle, auf, dicke, laenge, oeffnungHoehe, richtung } from '../modell/geometrie';
 import { geraet, imRaum, istGeraetTyp, wand } from '../modell/projekt';
@@ -181,12 +182,29 @@ export function ansichtBauen() {
       quader(w, s, L + t / 2, 0, f.H, t, mauer);
     }
 
+    const bad = z.regeln?.umgebung?.bad, klotz = (r: Rechteck, hoehe: number, m: Material) => {
+      const q = new Mesh(new BoxGeometry(Math.max(0.01, r[2] - r[0]), hoehe, Math.max(0.01, r[3] - r[1])), m);
+      q.position.set((r[0] + r[2]) / 2, fuss + hoehe / 2, (r[1] + r[3]) / 2);
+      g.add(q);
+      return q;
+    };
+    for (const l of S.labels) if (l.art === 'aussen' && l.r) klotz(l.r, 0.01, mat(0x7fae7a, 0.55)).userData.f = f.id;
+    for (const e of S.einbauten ?? []) {
+      klotz(e.r, e.offen ? 0.02 : EINBAUTEN[e.t].hoehe, mat(z.sel === e.id ? akzent : 0xffffff));
+      if (!bad || !['rooms', 'devices', 'check'].includes(z.step)) continue;
+      if (e.offen) {
+        const q = new Mesh(new CylinderGeometry(bad.brause, bad.brause, bad.hoehe, 24), mat(0x2d86c9, 0.16));
+        q.position.set((e.r[0] + e.r[2]) / 2, fuss + bad.hoehe / 2, (e.r[1] + e.r[3]) / 2);
+        g.add(q);
+      } else { klotz(e.r, bad.hoehe, mat(0x2d86c9, 0.2)); klotz(bereichFlaeche(S, e, bad), bad.hoehe, mat(0x2d86c9, 0.12)); }
+    }
+
     const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
     for (const d of blickSicht(S, z.blick).devs) {
       const an = z.sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
       if (d.t === 'lamp') {
         const k = new Mesh(new SphereGeometry(0.15, 20, 14), new MeshBasicMaterial({ color: an ? akzent : 0xffd77a }));
-        k.position.set(d.x, fuss + f.H - 0.12, d.y);
+        k.position.set(d.x, fuss + (d.h ?? f.H - 0.12), d.y);
         k.userData.d = d.id;
         g.add(k);
         continue;

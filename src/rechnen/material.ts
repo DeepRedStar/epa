@@ -1,9 +1,9 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
-import type { Projekt, WandGeraet } from '../modell/typen';
+import type { Geraet, Projekt, WandGeraet } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
 import { SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
-import { istNeu } from '../modell/bestand';
+import { istNeu, mitBestand } from '../modell/bestand';
 import { aufnahme } from './motor';
 import type { Regeln } from './regeln';
 import { strom } from './stromkreis';
@@ -39,21 +39,33 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
 
   // Bestand, der bleibt, wird nicht beschafft
   const geraete = S.devs.filter(istNeu), neu = new Set([...geraete, ...S.cables.filter(istNeu)].map((x) => x.id));
+  /** Eingetragene Schutzart, sonst die verlangte; bis IP20 ohne Zusatz */
+  const ipVon = (d: Geraet) => { const ip = d.ip ?? p.umgebung.get(d.id)?.ip; return ip && ip !== '20' ? ip : ''; };
   let ohneWeg = 0;
   for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.A - b.A)) {
     for (const a of q.kreis.abschnitte) {
       if (!neu.has(a.leitung)) continue;
-      const l = wege.get(a.leitung)?.l;
+      const l = wege.get(a.leitung)?.l, erd = wege.get(a.leitung)?.erd;
       if (l == null) ohneWeg++;
-      else for (const adern of p.adern.get(a.leitung)!.verlegt) dazu(`leitung-${adern}x${q.A}`, 'Leitungen', `Mantelleitung ${adern} × ${k(q.A)} mm²`, l * (1 + S.waste / 100), 'm');
+      else for (const adern of p.adern.get(a.leitung)!.verlegt) dazu(`${erd ? 'erdkabel' : 'leitung'}-${adern}x${q.A}`, 'Leitungen', `${erd ? 'Erdkabel' : 'Mantelleitung'} ${adern} × ${k(q.A)} mm²`, l * (1 + S.waste / 100), 'm');
     }
+  }
+  // Bei Umbauten zählt der Graben nur, wenn eine neue Leitung hineinkommt
+  if (!mitBestand(S) || S.cables.some((c) => neu.has(c.id) && wege.get(c.id)?.erd)) for (const t of S.trassen ?? []) {
+    const l = Math.hypot(t.a[0] - t.b[0], t.a[1] - t.b[1]);
+    dazu('warnband', 'Leitungen', 'Kabel-Warnband', l, 'm');
+    if (t.rohr) dazu('erdrohr', 'Leitungen', 'Schutzrohr für Erdkabel', l, 'm');
   }
   for (const m of mengen.values()) m.menge = Math.ceil(m.menge - 1e-6);
 
   const anzahl = (t: string) => geraete.filter((d) => d.t === t).length;
   const halb = S.gruppen.reduce((s, g) => s + (g.halb?.filter((id) => neu.has(id)).length ?? 0), 0);
   const gross = geraete.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && d.ph !== 3).length, cee = gross.filter((d) => d.steck && d.ph === 3).length;
-  dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko);
+  // Geräte mit besonderer Schutzart sind eigene Positionen
+  const jeIp = (l: Geraet[]) => { const m = new Map<string, number>(); for (const d of l) { const ip = ipVon(d); if (ip) m.set(ip, (m.get(ip) ?? 0) + 1); } return [...m].sort(); };
+  const halbe = new Set(S.gruppen.flatMap((g) => g.halb ?? [])), dosen = jeIp(geraete.filter((d) => (d.t === 'socket' && !halbe.has(d.id)) || (d.t === 'big' && d.steck && d.ph !== 3)));
+  dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko - dosen.reduce((s, x) => s + x[1], 0));
+  for (const [ip, n] of dosen) dazu(`steckdose-ip${ip}`, 'Geräte', `Schutzkontakt-Steckdose, IP${ip}`, n);
   dazu('steckdose-halb', 'Geräte', 'Doppelsteckdose, eine Hälfte geschaltet', halb);
   const schalter = geraete.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus');
   for (const art of Object.keys(SCHALTER) as SchalterArt[]) dazu(art === 'aus' ? 'schalter' : `schalter-${art}`, 'Geräte', SCHALTER[art], schalter.filter((x) => x === art).length);
@@ -62,7 +74,9 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
-  dazu('leuchte', 'Geräte', 'Leuchtenanschluss', anzahl('lamp'));
+  const leuchten = jeIp(geraete.filter((d) => d.t === 'lamp'));
+  dazu('leuchte', 'Geräte', 'Leuchtenanschluss', anzahl('lamp') - leuchten.reduce((s, x) => s + x[1], 0));
+  for (const [ip, n] of leuchten) dazu(`leuchte-ip${ip}`, 'Geräte', `Leuchtenanschluss, Leuchte mit mindestens IP${ip}`, n);
   dazu('anschlussdose', 'Geräte', 'Anschlussdose für Großgeräte', gross.length - schuko - cee);
   dazu('cee', 'Geräte', 'CEE-Steckdose, dreiphasig', cee);
   for (const d of gross) if (d.motor?.schutz === 'schalter') {

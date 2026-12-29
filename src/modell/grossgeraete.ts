@@ -26,7 +26,7 @@ export const KATALOG: { titel: string; geraete: Eintrag[] }[] = [
   { titel: 'Motor', geraete: [motor('Pumpe', 1), motor('Lüftung', 1), motor('Torantrieb', 1), motor('Werkstattmaschine', 3), motor('Aufzug', 3)] },
 ];
 
-const WERTE = ['name', 'p', 'ph', 'cos', 'typ', 'link', 'eigen', 'dauer', 'steck', 'fi', 'motor'] as const satisfies readonly (keyof Geraetewerte)[];
+const WERTE = ['name', 'p', 'ph', 'cos', 'typ', 'link', 'eigen', 'dauer', 'steck', 'fi', 'motor', 'ip', 'sk'] as const satisfies readonly (keyof Geraetewerte)[];
 
 /** Übernimmt alle Angaben einer Vorlage; was sie nicht nennt, wird entfernt. */
 export function vorlageAnwenden(d: WandGeraet, v: Eintrag, hMax: number) {
