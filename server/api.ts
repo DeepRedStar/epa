@@ -1,4 +1,5 @@
 /** Schnittstelle unter /api: Anmeldung, Firma, Einladungen und Projekte. */
+import { staendeVergleichen } from '../src/rechnen/nachtrag';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
@@ -219,12 +220,49 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     if (n?.aktiv) await senden(mail, 'Neues Passwort festlegen', `Guten Tag,\n\nmit diesem Link legen Sie ein neues Passwort für den Elektroplaner fest:\n\n${await postLink({ art: 'passwort', nutzer: n.id }, url, 1)}\n\nDer Link gilt eine Stunde und nur einmal. ${IGNORIEREN}\n`);
   }));
 
+  const UNGUELTIG = 'Dieser Link ist nicht mehr gültig. Bitte fragen Sie Ihren Elektrobetrieb.';
+  /** Antwort des Kunden und Unterschiede zur letzten Version mit Zustimmung, sonst zur vorigen */
+  const nachtrag = async (projekt: string, v: Record<string, any>) => {
+    if (v.anfrage == null) return {};
+    const alt = (await db.q('SELECT v.nr, v.kunde FROM version v LEFT JOIN zustimmung z USING (projekt_id, nr) WHERE v.projekt_id = $1 AND v.nr < $2 ORDER BY coalesce(z.ja, false) DESC, v.nr DESC LIMIT 1', [projekt, v.nr]))[0];
+    return {
+      antwort: (await db.q('SELECT ja, name, bemerkung, zeit FROM zustimmung WHERE projekt_id = $1 AND nr = $2', [projekt, v.nr]))[0] ?? null,
+      seit: alt?.nr ?? null, aenderungen: alt ? staendeVergleichen(alt.kunde, v.stand) : [],
+    };
+  };
+
   /** Kundenansicht: immer die zuletzt freigegebene Version, nur der dafür gespeicherte Stand */
   app.post('/kunde', async (c) => {
     const token = String((await koerper(c)).token ?? '').slice(0, 100);
-    return c.json({ rechtliches: o.rechtliches ?? {}, ...((await db.q(`SELECT v.nr, v.erstellt, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM kundenlink l
+    const { projekt_id, ...v } = (await db.q(`SELECT v.projekt_id, v.nr, v.erstellt, v.anfrage, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM kundenlink l
       JOIN projekt p ON p.id = l.projekt_id JOIN firma f ON f.id = p.firma_id JOIN version v ON v.projekt_id = p.id
-      WHERE l.token = $1 AND NOT f.gesperrt ORDER BY v.nr DESC LIMIT 1`, [token]))[0] ?? nein(404, 'Dieser Link ist nicht mehr gültig. Bitte fragen Sie Ihren Elektrobetrieb.')) });
+      WHERE l.token = $1 AND NOT f.gesperrt ORDER BY v.nr DESC LIMIT 1`, [token]))[0] ?? nein(404, UNGUELTIG);
+    return c.json({ rechtliches: o.rechtliches ?? {}, ...v, ...(await nachtrag(projekt_id, v)) });
+  });
+  /** Der Kunde stimmt der Version zu, die er gerade sieht, oder lehnt sie ab. Das geht je Version einmal. */
+  app.post('/kunde/zustimmung', async (c) => {
+    const b = await koerper(c), kurz = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : ''), name = kurz(b.name, 100), bemerkung = kurz(b.bemerkung, 1000);
+    if (typeof b.ja !== 'boolean') nein(400, 'Bitte zustimmen oder ablehnen.');
+    if (name.length < 2) nein(400, 'Bitte geben Sie Ihren Namen an.');
+    const antwort = await db.tx(async (a) => {
+      // Die Sperre verhindert, dass gleichzeitig eine neue Version freigegeben wird
+      const p = (await a.q('SELECT p.id, p.besitzer_id FROM kundenlink l JOIN projekt p ON p.id = l.projekt_id JOIN firma f ON f.id = p.firma_id WHERE l.token = $1 AND NOT f.gesperrt FOR UPDATE OF p', [kurz(b.token, 100)]))[0] ?? nein(404, UNGUELTIG);
+      const v = (await a.q('SELECT nr, anfrage FROM version WHERE projekt_id = $1 ORDER BY nr DESC LIMIT 1', [p.id]))[0];
+      if (v?.nr !== b.nr) nein(409, 'Es gibt inzwischen eine neuere Version. Bitte laden Sie die Seite neu.');
+      if (v.anfrage == null) nein(409, 'Für diese Version ist keine Zustimmung nötig.');
+      const r = (await a.q('INSERT INTO zustimmung (projekt_id, nr, ja, name, bemerkung) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING ja, name, bemerkung, zeit', [p.id, v.nr, b.ja, name, bemerkung]))[0]
+        ?? nein(409, 'Zu dieser Version gibt es schon eine Antwort. Bitte laden Sie die Seite neu.');
+      return { r, besitzer: p.besitzer_id };
+    });
+    // Höchstens eine Nachricht je Version. Name und Bemerkung des Kunden bleiben auf dem Server.
+    if (o.post) {
+      const { senden, url } = o.post;
+      void (async () => {
+        const n = (await db.q('SELECT email FROM nutzer WHERE id = $1 AND aktiv', [antwort.besitzer]))[0];
+        if (n) await senden(n.email, 'Ein Kunde hat geantwortet', `Guten Tag,\n\nzu Version ${b.nr} eines Ihrer Projekte gibt es eine Antwort: ${b.ja ? 'zugestimmt' : 'abgelehnt'}. Einzelheiten stehen im Projekt unter „Versionen“:\n\n${url}/\n`);
+      })().catch((e: Error) => console.error('E-Mail nicht verschickt:', e.message));
+    }
+    return c.json(antwort.r);
   });
 
   /** Prüfseite: Wer ein Dokument in der Hand hat, kann dessen Prüfsumme vergleichen */
@@ -570,18 +608,20 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     const freigeben = p.bearbeiten && c.var.ich.rolle !== 'mitarbeiter';
     return c.json({
       freigeben, link: !!p.token, token: freigeben ? p.token : null,
-      versionen: await db.q('SELECT nr, erstellt, ersteller, notiz, hinweise FROM version WHERE projekt_id = $1 ORDER BY nr DESC', [id]),
+      versionen: await db.q(`SELECT v.nr, v.erstellt, v.ersteller, v.notiz, v.hinweise, v.anfrage, CASE WHEN z.nr IS NULL THEN NULL ELSE json_build_object('ja', z.ja, 'name', z.name, 'bemerkung', z.bemerkung, 'zeit', z.zeit) END AS antwort
+        FROM version v LEFT JOIN zustimmung z USING (projekt_id, nr) WHERE v.projekt_id = $1 ORDER BY v.nr DESC`, [id]),
     });
   });
   app.get('/projekte/:id/versionen/:nr', async (c) => {
     const nr = +c.req.param('nr');
-    const v = Number.isInteger(nr) && nr < 1e9 && (await db.q(`SELECT v.nr, v.erstellt, v.daten, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM version v
+    const v = Number.isInteger(nr) && nr < 1e9 && (await db.q(`SELECT v.nr, v.erstellt, v.anfrage, v.daten, v.kunde AS stand, f.name AS firma, f.telefon, f.email FROM version v
       JOIN projekt p ON p.id = v.projekt_id JOIN firma f ON f.id = p.firma_id WHERE ${SEHEN} AND p.id = $4 AND v.nr = $5`, [...wer(c), kennung(c), nr]))[0];
-    return c.json(v || nein(404, 'Diese Version gibt es nicht.'));
+    if (!v) return nein(404, 'Diese Version gibt es nicht.');
+    return c.json({ ...v, ...(await nachtrag(kennung(c), v)) });
   });
   /** Mit offenen Prüfhinweisen erst nach Bestätigung genau dieser Hinweise */
   app.post('/projekte/:id/versionen', async (c) => {
-    const b = await koerper(c), id = kennung(c), notiz = typeof b.notiz === 'string' ? b.notiz.trim().slice(0, 300) : '';
+    const b = await koerper(c), id = kennung(c), notiz = typeof b.notiz === 'string' ? b.notiz.trim().slice(0, 300) : '', anfrage = typeof b.anfrage === 'string' ? b.anfrage.trim().slice(0, 1000) : null;
     return c.json(await db.tx(async (a) => {
       const p = await darfFreigeben(a, c, id);
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal freigeben.');
@@ -589,9 +629,9 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (!daten.walls.length) nein(400, 'Das Projekt ist noch leer.');
       const { kunde, hinweise } = freigabeErstellen(daten, o.regeln());
       if (hinweise.length && JSON.stringify(b.bestaetigt) !== JSON.stringify(hinweise)) return { hinweise };
-      return (await a.q(`INSERT INTO version (projekt_id, nr, ersteller, notiz, hinweise, schritt, daten, kunde)
-        SELECT $1, coalesce(max(nr), 0) + 1, $2, $3, $4, $5, $6, $7 FROM version WHERE projekt_id = $1 RETURNING nr`,
-        [id, c.var.ich.name, notiz, JSON.stringify(hinweise), s, JSON.stringify(daten), JSON.stringify(kunde)]))[0];
+      return (await a.q(`INSERT INTO version (projekt_id, nr, ersteller, notiz, hinweise, schritt, daten, kunde, anfrage)
+        SELECT $1, coalesce(max(nr), 0) + 1, $2, $3, $4, $5, $6, $7, $8 FROM version WHERE projekt_id = $1 RETURNING nr`,
+        [id, c.var.ich.name, notiz, JSON.stringify(hinweise), s, JSON.stringify(daten), JSON.stringify(kunde), anfrage]))[0];
     }));
   });
   app.post('/projekte/:id/link', async (c) => {

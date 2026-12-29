@@ -3,7 +3,7 @@
 Dieses Dokument erweitert das [Konzept](konzept.md): von der Planung eines Neubaus zur Begleitung einer Anlage über
 Bestandsaufnahme, Planung, Prüfung und Übergabe.
 
-Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.29.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
+Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.30.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
 Was davon fehlt, steht unter [Noch nicht gebaut](#noch-nicht-gebaut), offene Entscheidungen [am Ende](#offene-entscheidungen).
 
 Normen sind nur mit Nummer und Thema genannt. Vor der Umsetzung ist jeweils die geltende Ausgabe zu prüfen. Grenzwerte
@@ -366,7 +366,7 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 | Energie | Gleichstromseite der Photovoltaik, Rechnung im Ersatzbetrieb, Mieterstrom |
 | Schutz | Selektivität nach Kennlinien, äußerer Blitzschutz, Sicherheitsbeleuchtung, Rettungswege |
 | Smart-Home und Netz | Szenen, Programmierung, Stromversorgung über die Datenleitung |
-| Bauablauf | Baustrom, Bauabschnitte, Nachträge mit Freigabe durch den Kunden |
+| Bauablauf | Baustrom, Bauabschnitte |
 | Kaufmännisches | Firmenkataloge |
 | Prüfen | Erinnerung an Kalibrierung und nächste Prüfung per E-Mail |
 | Regeln | echte Werte und ihre fachliche Abnahme |

@@ -156,7 +156,8 @@ html,body{height:auto;overflow:visible;background:#fff}
 .rundgang{display:flex;align-items:center;gap:8px;justify-content:space-between}.rundgang small{display:block}
 #home .open small.warn{display:block}
 .archiv{margin-top:18px}.archiv summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-textarea{width:100%;box-sizing:border-box;font:inherit;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:inherit;padding:8px 10px;resize:vertical}
+#zustimmung .knoepfe{display:flex;flex-wrap:wrap;gap:10px}#zustimmung ul{padding-left:18px}
+textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;margin-top:4px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);padding:8px 10px;resize:vertical}
 #panel details{margin:10px 0}#panel summary{cursor:pointer;min-height:32px}#panel details ul{padding-left:20px;margin:6px 0}
 .pruefpunkt{border-bottom:1px solid var(--line);padding:10px 0;display:grid;gap:6px}.pruefpunkt .seg{display:flex}.pruefpunkt .seg button{flex:1;padding:0 4px}
 .kreis{display:flex;align-items:center;gap:8px}.kreis>input{width:24px;height:24px;flex:none}.kreis .row{flex:1}

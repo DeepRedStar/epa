@@ -14,6 +14,20 @@ Deckblatt, Unterlagen ohne Preise und abgeschlossene Protokolle, siehe [Protokol
 - Größter passender Maßstab von 1:20 bis 1:1000 auf A4, hoch oder quer. Kann der Browser kein Querformat je Seite, bleibt der Plan hochkant.
 - Am Gerät stehen die Nummer des Stromkreises und der Buchstabe der Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.
 
+## Nachtrag mit Zustimmung des Kunden
+
+Code: `src/rechnen/nachtrag.ts`, `src/ui/versionen.ts`, `src/ui/kunde.ts`. Nur mit Server.
+
+1. Unter „Versionen“ beim Freigeben „Den Kunden um Zustimmung bitten“ ankreuzen und kurz beschreiben, was sich ändert.
+2. Der Kunde öffnet seinen Link. Er sieht den Text und die Unterschiede im Material, mit Mengen und ohne Preise.
+3. Er gibt seinen Namen ein und stimmt zu oder lehnt ab. Das geht je Version einmal und nur für die neueste.
+4. Die Antwort steht mit Name, Zeit und Bemerkung unter „Versionen“.
+
+- Verglichen wird mit der letzten Version, der zugestimmt wurde. Gibt es keine, dann mit der vorigen.
+- Wer den Link hat, kann antworten. Die App prüft nicht, wer den Namen eintippt. Für größere Beträge ist eine Unterschrift sicherer.
+- Preise nennt die Seite nicht. Den Preis des Nachtrags vereinbaren Sie im Angebot.
+- Verschickt der Server E-Mails, bekommt der Besitzer des Projekts eine Nachricht, ohne Namen und Bemerkung des Kunden.
+
 ## Lageplan
 
 Erscheint, sobald ein Außenbereich oder eine Erdtrasse eingezeichnet ist. Er zeigt das Haus, Außenbereiche, Gräben mit Länge

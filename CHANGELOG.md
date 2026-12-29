@@ -2,6 +2,19 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.30.0 – 2026-12-29
+
+Nachträge mit Zustimmung des Kunden
+
+### Neu
+
+- Beim Freigeben einer Version den Kunden um Zustimmung bitten. Er sieht im Kundenlink die Unterschiede im Material ohne Preise und stimmt zu oder lehnt ab. [Mehr dazu](docs/unterlagen.md#nachtrag-mit-zustimmung-des-kunden)
+- Die Antwort steht mit Name und Zeit unter „Versionen“ und lässt sich nicht mehr ändern. Mit eingerichtetem E-Mail-Versand bekommt der Besitzer des Projekts eine Nachricht.
+
+### Beim Aktualisieren
+
+- Die Datenbank wird erweitert (Schritt 8). Vorher sichern; ein Weg zurück auf 0.29.0 ist nicht vorgesehen.
+
 ## 0.29.0 – 2026-12-29
 
 Messwerte einlesen, Lageplan, Schwimmbecken und Sauna

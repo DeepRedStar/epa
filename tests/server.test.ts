@@ -329,6 +329,38 @@ describe('Versionen und Kundenlink', () => {
     expect((await azubi.ruf('GET', `/projekte/${id}/versionen`)).d.versionen[0]).toMatchObject({ nr: 3, ersteller: 'max', notiz: 'Geheime Notiz', hinweise });
     expect(JSON.stringify((await ansehen()).d)).not.toContain('nicht angeschlossen');
   });
+  it('holt die Zustimmung des Kunden zu genau einer Version ein', async () => {
+    const antworten = (mehr: object) => kunde.ruf('POST', '/kunde/zustimmung', { token, nr: 4, ja: true, name: 'Familie Muster', ...mehr });
+    expect((await ansehen()).d.anfrage).toBe(null);
+    expect((await antworten({ nr: 3 })).status).toBe(409); // keine Anfrage
+    S.devs.push({ id: ++S.n, t: 'socket', w: S.walls[0].id, s: 1.1, d: 1, h: 0.3 } as never);
+    await sichern();
+    const { hinweise } = (await freigeben(meister)).d;
+    expect((await freigeben(meister, { bestaetigt: hinweise, anfrage: ' Eine Steckdose mehr ' })).d).toEqual({ nr: 4 });
+    const { d } = await ansehen();
+    expect(d).toMatchObject({ nr: 4, anfrage: 'Eine Steckdose mehr', antwort: null, seit: 3 });
+    const x = d.aenderungen.find((y: { name: string }) => y.name.includes('teckdose'));
+    expect(x.neu - x.alt).toBe(1);
+    expect(JSON.stringify(d)).not.toMatch(new RegExp(`preis|Geheime Notiz|${id}`));
+    expect((await antworten({ name: ' ' })).status).toBe(400);
+    expect((await antworten({ ja: 'ja' })).status).toBe(400);
+    expect((await antworten({ nr: 3 })).status).toBe(409);
+    expect((await antworten({ token: 'falsch' })).status).toBe(404);
+    expect((await antworten({ bemerkung: 'Gern' })).d).toMatchObject({ ja: true, name: 'Familie Muster', bemerkung: 'Gern' });
+    await expect.poll(() => briefe.at(-1)?.text).toMatch(/Version 4 .*zugestimmt/);
+    expect(briefe.at(-1)!.text).not.toContain('Muster');
+    expect((await antworten({ ja: false })).status).toBe(409); // steht fest
+    expect((await ansehen()).d.antwort).toMatchObject({ ja: true, bemerkung: 'Gern' });
+    expect((await azubi.ruf('GET', `/projekte/${id}/versionen`)).d.versionen[0].antwort).toMatchObject({ ja: true, name: 'Familie Muster' });
+    // Verglichen wird mit der letzten Version, der zugestimmt wurde, nicht mit einer abgelehnten
+    await freigeben(meister, { bestaetigt: hinweise, anfrage: '' });
+    expect((await antworten({ nr: 5, ja: false })).d.ja).toBe(false);
+    await freigeben(meister, { bestaetigt: hinweise, anfrage: '' });
+    expect((await ansehen()).d).toMatchObject({ nr: 6, seit: 4, aenderungen: [], antwort: null });
+    await expect.poll(() => briefe.length).toBe(2); // je Antwort eine Nachricht
+    expect(briefe[1].text).toContain('abgelehnt');
+    briefe.length = 0;
+  });
   it('zeigt den Link nur, wem er zusteht, und lässt ihn widerrufen', async () => {
     expect((await azubi.ruf('GET', `/projekte/${id}/versionen`)).d).toMatchObject({ link: true, token: null });
     expect((await azubi.ruf('DELETE', `/projekte/${id}/link`)).status).toBe(403);

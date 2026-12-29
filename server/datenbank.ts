@@ -189,6 +189,18 @@ const SCHRITTE: (string | string[])[] = [
     `CREATE TRIGGER fest_weg BEFORE DELETE ON dokument_foto FOR EACH ROW EXECUTE FUNCTION foto_leeren()`,
     `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON dokument_foto FOR EACH STATEMENT EXECUTE FUNCTION unveraenderlich()`,
   ],
+  // 8: Zustimmung des Kunden zu einer Version, höchstens eine je Version
+  `ALTER TABLE version ADD COLUMN anfrage text;
+   CREATE TABLE zustimmung (
+     projekt_id uuid NOT NULL,
+     nr integer NOT NULL,
+     ja boolean NOT NULL,
+     name text NOT NULL,
+     bemerkung text NOT NULL,
+     zeit timestamptz NOT NULL DEFAULT now(),
+     PRIMARY KEY (projekt_id, nr),
+     FOREIGN KEY (projekt_id, nr) REFERENCES version(projekt_id, nr) ON DELETE CASCADE
+   );`,
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {
