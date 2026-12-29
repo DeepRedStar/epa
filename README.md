@@ -82,6 +82,7 @@ npm run dev
 | 29 | [Projektdatei, Installation als App, Rückmeldung](docs/testen.md) | fertig |
 | 30 | [Windows-Programm](docs/windows.md) | fertig, auf Büro-PCs noch nicht erprobt |
 | 31 | [Zusammengefasste Stromkreise, Anzahl der FI, Selektivität](docs/verteiler.md) | fertig, Platzhalterwerte |
+| 32 | Leitungen nur waagerecht und senkrecht, Höhen der Steckdosen je Projekt | fertig |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

@@ -1,4 +1,5 @@
 /** Gemeinsamer Zustand der Oberfläche, Speicherung und Rückgängig. */
+import type { Steckdosenlage } from '../modell/hoehen';
 import { kabelPlanen, type Kabelplan } from '../rechnen/kabel';
 import { netzWege } from '../rechnen/netz';
 import type { NetzArt } from '../modell/typen';
@@ -55,6 +56,8 @@ export const z = {
   tool: 'select' as Werkzeug,
   /** Was das Werkzeug „Daten“ setzt */
   netzArt: 'daten' as NetzArt,
+  /** Höhe, auf der das Werkzeug „Steckdose“ setzt */
+  steckdosenlage: 'normal' as Steckdosenlage,
   /** Ausgewähltes Element */
   sel: null as number | null,
   /** Erstes Gerät beim Leitungziehen */

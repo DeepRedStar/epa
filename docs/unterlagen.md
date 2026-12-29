@@ -12,7 +12,7 @@ Deckblatt, Unterlagen ohne Preise und abgeschlossene Protokolle, siehe [Protokol
 ## Installationsplan
 
 - Größter passender Maßstab von 1:20 bis 1:1000 auf A4, hoch oder quer. Kann der Browser kein Querformat je Seite, bleibt der Plan hochkant.
-- Am Gerät stehen die Nummer des Stromkreises und der Buchstabe der Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.
+- Am Gerät stehen die Nummer des Stromkreises und der Buchstabe der Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht. Die Höhen der Steckdosen stellen Sie im Schritt „Geräte“ ein.
 
 ## Nachtrag mit Zustimmung des Kunden
 

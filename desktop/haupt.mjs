@@ -85,6 +85,8 @@ else {
   void app.whenReady().then(async () => {
     // Die App braucht weder Kamera noch Standort; Fotos kommen über die Dateiauswahl
     session.defaultSession.setPermissionRequestHandler((_, recht, antwort) => antwort(['clipboard-sanitized-write', 'persistent-storage', 'fullscreen'].includes(recht)));
+    // Ohne die leere Liste lädt Chromium beim Start trotzdem ein Wörterbuch von Google
+    session.defaultSession.setSpellCheckerLanguages([]);
     session.defaultSession.setSpellCheckerEnabled(false);
     menue();
     try { server = await desktopStarten({ ordner, oberflaeche, port: PORT }); } catch (e) {

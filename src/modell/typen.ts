@@ -527,6 +527,8 @@ export interface Projekt {
   barrierefrei?: true;
   kanaele?: Kanal[];
   durchgaenge?: Durchgang[];
+  /** Eigene Einbauhöhen der Steckdosen in m, siehe `hoehen.ts` */
+  steckdosen?: { normal?: number; arbeit?: number };
   /** Ringlänge für die Bestellung in m, sonst 100 */
   gebinde?: number;
   netz?: Netzgeraet[];

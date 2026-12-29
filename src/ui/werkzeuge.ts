@@ -1,4 +1,5 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
+import { hoechste, steckdosenHoehe } from '../modell/hoehen';
 import { datenVorgabe } from '../modell/datennetz';
 import { alsGeraet, istBustaster, knoten, NETZ, netzgeraet, netzVerboten } from '../modell/netz';
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
@@ -207,7 +208,7 @@ export function setzen(n: Projektion) {
     return aendern(() => { z.sel = neueId(z.S); const vorgabe = datenVorgabe(z.S, z.netzArt); (z.S.netz ??= []).push({ id: z.sel, k: z.netzArt, w: n.w.id, s, d: n.d, h, ...vorgabe }); });
   }
   if (!istGeraetTyp(t) || t === 'lamp') return;
-  const typ: WandGeraetTyp = t, h = typ === 'dose' ? dosenHoehe(geschoss(z.S, n.w.g)!.H) : GERAETE[typ].hoehe;
+  const typ: WandGeraetTyp = t, h = typ === 'dose' ? dosenHoehe(geschoss(z.S, n.w.g)!.H) : typ === 'socket' ? Math.min(steckdosenHoehe(z.S, z.steckdosenlage), hoechste(z.S, n.w.g)) : GERAETE[typ].hoehe;
   if (inOeffnung(n, s, h)) return toast('Hier ist eine Tür oder ein Fenster.');
   aendern(() => {
     const da = typ === 'board' ? verteiler(z.E) : undefined, vorhanden = da && (geraet(z.S, da.id) as WandGeraet), lage = { w: n.w.id, s, d: n.d, h };

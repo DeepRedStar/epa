@@ -97,3 +97,4 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | PDF über die Druckfunktion des Browsers | scharfe Vektorgrafik, kein Server und kein weiterer Baustein nötig |
 | 2026-12-29 | Eigene Grenzwerte je Firma in der App, Freigabe nur durch Meister und eingetragene Prüfer | wer Prüfprotokolle verantwortet, verantwortet auch die Sollwerte; die Werte bleiben auf dem eigenen Server |
 | 2026-12-28 | Grenzwerte im Repo sind erfunden | Norminhalte sind urheberrechtlich geschützt |
+| 2026-12-29 | Leitungen nur waagerecht und senkrecht, an der Decke im rechten Winkel zur Wand | so wird verlegt, und Längen und Plan stimmen mit der Baustelle überein |

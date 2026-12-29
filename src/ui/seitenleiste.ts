@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { hoechste, passt, steckdosenHoehe, steckdosenHoeheSetzen, STECKDOSENLAGEN, TIEFSTE, type Steckdosenlage } from '../modell/hoehen';
 import { SELEKTIV_HINWEIS, selektivitaet } from '../rechnen/selektivitaet';
 import { kreisgrenzen } from '../rechnen/regeln';
 import { angebotEingabe, angebotFelder, angebotKlappe, angebotKlick } from './angebot';
@@ -9,7 +10,7 @@ import { leiterText } from '../rechnen/verteiler';
 import { ausstattungFelder, schutzEingabe, schutzFelderAnlage, schutzKlick, schutzZeile } from './schutz';
 import { brandFeld, durchfuehrungListe, kabelEingabe, kabelKlick, kabelLeiste, kabelToggle, kanalFelder, kanalTitel, nummerFeld, steigKanal } from './kabel';
 import { netzEingabe, netzFelder, netzKlick, netzleitungFelder, netzLeitungsliste, netzPruefliste, netzTitel, netzWahl, nutzungFeld } from './netz';
-import type { Aussenleiter, Geraet, Kennlinie, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
+import type { Aussenleiter, Geraet, Kennlinie, KreisVorgaben, Leitung, Verlegeart, WandGeraet } from '../modell/typen';
 import { geschoss, geschossAnlegen, geschossLoeschen, geschossVon, steigAnschluss, type Uebernahme } from '../modell/geschosse';
 import { keinWegText, type Stromkreis } from '../modell/leitungswege';
 import { abstand, dicke, flaeche, laenge, richtung, WANDDICKE } from '../modell/geometrie';
@@ -76,7 +77,7 @@ function geraetFelder(d: Geraet) {
   if (d.t === 'big') h += katalogAuswahl();
   h += textfeld(geraetName(d));
   if (d.t === 'dose') h += feld('s', 'Ab Wandanfang in m', d.s) + notiz('Sitzt 30 cm unter der Decke.');
-  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s));
+  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s)) + (d.t === 'socket' ? hoehenKnoepfe(d) : '');
   if (d.t === 'socket' || d.t === 'lamp' || d.t === 'big') {
     const annahme = z.regeln?.annahmeLeistung[d.t];
     h += '<h3>Anschluss</h3>' + zwei(
@@ -93,6 +94,25 @@ function geraetFelder(d: Geraet) {
     if (d.t === 'sub' && nr != null) h += `<button class="wide" data-act="zuleitung">Zuleitung ansehen</button> `;
   }
   return h;
+}
+
+const LAGEN = Object.keys(STECKDOSENLAGEN) as Steckdosenlage[];
+/** Setzt eine Steckdose auf eine der beiden Höhen des Projekts */
+const hoehenKnoepfe = (d: WandGeraet) => LAGEN.filter((l) => Math.abs(steckdosenHoehe(z.S, l) - d.h) > 0.005)
+  .map((l) => `<button class="wide" data-act="hoehe_${l}">${STECKDOSENLAGEN[l].name}: ${meter(steckdosenHoehe(z.S, l))}</button>`).join('');
+function hoeheWaehlen(l: Steckdosenlage) {
+  const t = finden(z.S, z.sel);
+  if (t?.k !== 'devs' || t.o.t !== 'socket') return;
+  const d = t.o, h = steckdosenHoehe(z.S, l);
+  if (!passt(z.S, d, h)) return toast('In dieser Höhe ist hier ein Fenster, eine Tür oder die Decke.');
+  aendern(() => { d.h = h; });
+}
+/** Höhen für das ganze Projekt */
+function hoehenFelder() {
+  const max = Math.max(...z.S.geschosse.map((g) => hoechste(z.S, g.id)));
+  return '<h3>Höhe der Steckdosen</h3>' + zwei(...LAGEN.map((l) => feld('hoehe-' + l, (l === 'normal' ? 'Üblich' : 'Arbeitsfläche') + ' in m', steckdosenHoehe(z.S, l), TIEFSTE, max)))
+    + auswahl('steckdosenlage', 'Neue Steckdosen setzen', LAGEN.map((l) => [l, `${STECKDOSENLAGEN[l].name}, ${meter(steckdosenHoehe(z.S, l))}`]), z.steckdosenlage)
+    + notiz('Geplante Steckdosen auf der bisherigen Höhe gehen mit. Einzelne Steckdosen antippen und dort ändern.');
 }
 
 /** Höchste gleichzeitige Leistung eines Raums, leer gilt die Summe der Geräte */
@@ -269,6 +289,7 @@ const INHALT: Record<Schritt, () => string> = {
     : '<p class="warn">Zuerst den Verteiler setzen: neben die Wand tippen, an der er hängen soll.</p>')
     + (Object.keys(GERAETE) as GeraetTyp[]).map((t) => [GERAETE[t].name, z.E.devs.filter((d) => d.t === t).length] as const)
       .filter((x) => x[1]).map((x) => `<div class="row">${x[0]}<b>${x[1]}</b></div>`).join('')
+    + (verteiler(z.E) ? hoehenFelder() : '')
     + (z.tool !== 'schalt' && z.S.devs.some((d) => d.t === 'switch') ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung?.ohneSchaltung ?? []) + '<button class="wide" data-schalt="oeffnen">Schaltungen zusammenstellen</button>' : ''),
   cables() {
     const wie = `Die Leitung geht von Gerät zu Gerät weiter, ${z.S.kreisart ? 'Steckdosen und Licht eines Raums teilen sich' : 'die Steckdosen eines Raums und das Licht eines Geschosses teilen sich je'} einen Stromkreis. Großgeräte bekommen einen eigenen.`;
@@ -436,8 +457,18 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     aendern(() => { if (Number.isFinite(v)) raum.max = Math.max(1, Math.min(100000, v)); else delete raum.max; });
     return;
   }
+  if (el.id === 'f-steckdosenlage') { z.steckdosenlage = el.value as Steckdosenlage; return; }
   const k = el.dataset.f, t = finden(S, z.sel);
   if (!k) return;
+  if (k.startsWith('hoehe-')) {
+    const l = k.slice(6) as Steckdosenlage, h = parseFloat(el.value), feldEl = el as HTMLInputElement;
+    if (!Number.isFinite(h)) return seitenleiste();
+    let r = { mit: 0, geblieben: 0 };
+    aendern(() => { r = steckdosenHoeheSetzen(S, l, +Math.max(+feldEl.min, Math.min(+feldEl.max, h)).toFixed(2)); });
+    const anzahl = (n: number) => (n === 1 ? '1 Steckdose' : `${n} Steckdosen`);
+    if (r.mit || r.geblieben) toast([r.mit ? `${anzahl(r.mit)} angepasst.` : '', r.geblieben ? `${anzahl(r.geblieben)} nicht geändert: Dort ist in dieser Höhe ein Fenster, eine Tür oder die Decke.` : ''].filter(Boolean).join(' '), 6000);
+    return;
+  }
   let text = el.value.trim(), v = 0;
   if (el instanceof HTMLInputElement && el.type === 'number') {
     v = parseFloat(text);
@@ -538,6 +569,8 @@ const AKTIONEN: Record<string, () => void> = {
   mappe: () => void mappeZusammenstellen().catch((e: Error) => toast(e.message, 7000)),
   regelstand: () => aendern(regelstandMerken),
   auto: () => aendern(() => offeneVerbinden(z.S, kreisgrenzen(z.regeln))),
+  hoehe_normal: () => hoeheWaehlen('normal'),
+  hoehe_arbeit: () => hoeheWaehlen('arbeit'),
   neuVerlegen() {
     aendern(() => { neuVerlegen(z.S, kreisgrenzen(z.regeln)); z.sel = null; });
     toast((z.S.cables.some((c) => c.status) ? 'Neue Leitungen neu verlegt, vorhandene sind geblieben.' : 'Leitungen neu verlegt. Eigene Vorgaben und Belegungen sind zurückgesetzt.') + ' Mit ↶ machen Sie das rückgängig.', 7000);

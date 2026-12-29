@@ -1,4 +1,5 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { steckdosenHoehe } from '../modell/hoehen';
 import { portBlaetter } from './netz';
 import { systemName } from '../modell/smarthome';
 import { istVerteiler } from '../modell/projekt';
@@ -53,6 +54,8 @@ type KreisInfo = { nr: number; A: number; In: number };
 /** Ein Blatt je Geschoss, von unten nach oben */
 export const installationsplaene = (stromkreise: KreisInfo[]) => z.S.geschosse.filter((f) => z.S.walls.some((w) => w.g === f.id)).map((f) => installationsplan(f, stromkreise));
 /** Eigener Plan je Geschoss, damit der Installationsplan lesbar bleibt */
+/** Höhe, die in der Legende steht; nur Abweichungen stehen am Gerät */
+const ueblich = (t: keyof typeof GERAETE) => (t === 'socket' ? steckdosenHoehe(z.S, 'normal') : GERAETE[t].hoehe);
 export const netzplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'ergebnis'); return S.netz?.length || S.netzleitungen?.some((l) => z.netzwege.get(l.id)?.g.includes(f.id)); }).map((f) => installationsplan(f, [], 'ergebnis', true));
 const rueckbauplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'rueckbau'); return S.devs.length || S.walls.some((w) => w.bau === 'abbruch') || S.cables.some((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length); }).map((f) => installationsplan(f, [], 'rueckbau'));
 
@@ -85,7 +88,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
     return `<path d="${leitungsZuege(z.S, f.id, c, weg, nr).map((p) => 'M' + p.join('L')).join('')}" fill="none" stroke="${raus ? '#b3202c' : farbe(nr, '#7b878b')}" stroke-width="${pt(1.1)}" stroke-linejoin="round"${c.status === 'vermutet' ? ` stroke-dasharray="${pt(1)} ${pt(3)}"` : weg && !raus ? '' : ` stroke-dasharray="${pt(4)}"`}/>`;
   }).join('');
   const nummern = S.devs.map((d) => {
-    const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - GERAETE[d.t].hoehe) > 0.005 ? meter(d.h) : '', ip = raus ? '' : d.ip ?? z.pruefung?.umgebung.get(d.id)?.ip;
+    const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - ueblich(d.t)) > 0.005 ? meter(d.h) : '', ip = raus ? '' : d.ip ?? z.pruefung?.umgebung.get(d.id)?.ip;
     const text = [nr == null || d.t === 'dose' ? '' : String(nr + 1), gruppenVon(S, d.id).map((g) => kennung(S, g)).join(' '), hoehe, ip && ip !== '20' ? 'IP' + ip : ''].filter(Boolean).join(' · ');
     if (!text) return '';
     const [x, y] = d.t === 'lamp' ? [d.x, d.y + 0.2 + pt(8)] : symbolOrt(S, d, 0.36 + pt(3));
@@ -102,7 +105,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
   const antrieb = S.devs.some((d) => d.t === 'big' && d.antrieb) ? eintrag(ANTRIEB, 'Antrieb für Rollladen oder Sonnenschutz', 0) : '';
   const legende = quellen + antrieb + arten.map((t) => (t === 'switch'
     ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], GERAETE.switch.hoehe)).join('')
-    : eintrag(SYMBOLE[t], GERAETE[t].name, GERAETE[t].hoehe) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
+    : eintrag(SYMBOLE[t], GERAETE[t].name, ueblich(t)) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
     + (Object.keys(BAU) as (keyof typeof BAU)[]).filter((k) => S.walls.some((w) => w.bau === k)).map((k) => `<span><i style="background:${BAUFARBE[k]}"></i>${BAU[k]}</span>`).join('')
     + (mehrere && steigpunkte(z.S).length ? `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true"><circle r=".17"/>${STEIG}</svg>Steigpunkt in andere Geschosse</span>` : '');
   const hier = new Set(z.E.cables.filter((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length).map((c) => z.kreise.vonLeitung.get(c.id)));

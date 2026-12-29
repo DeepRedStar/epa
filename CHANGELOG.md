@@ -2,6 +2,25 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.39.0 – 2026-12-29
+
+Leitungen laufen nur noch waagerecht und senkrecht, Höhen der Steckdosen einstellbar
+
+### Neu
+
+- Schritt „Geräte“: übliche Höhe der Steckdosen und Höhe über Arbeitsflächen je Projekt. Geplante Steckdosen auf der bisherigen Höhe gehen mit, vorhandene und von Hand gesetzte bleiben
+- Auswahl, auf welcher der beiden Höhen neue Steckdosen sitzen, dazu Knöpfe an der einzelnen Steckdose
+- Die Legende im Installationsplan nennt die eingestellte Höhe, Abweichungen stehen am Gerät.
+
+### Geändert
+
+- Leitungen zu Leuchten neben einem Wandende, zum Steigpunkt und von der Erdtrasse ins Haus knicken im rechten Winkel ab, statt schräg zu laufen. Die Längen werden dort etwas größer
+- Im Plan führt auch das letzte Stück zum Symbol im rechten Winkel zur Wand.
+
+### Behoben
+
+- Windows-Programm: Beim Start fragte es weiterhin ein Wörterbuch bei Google an. Die Korrektur in 0.38.0 reichte nicht.
+
 ## 0.38.0 – 2026-12-29
 
 Weniger Stromkreise und FI, Selektivität. Auslöser war der erste Test auf einem Windows-PC.

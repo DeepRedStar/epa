@@ -1,6 +1,6 @@
 /**
  * Leitungswege: kürzester Weg durch die obere und untere Installationszone,
- * vereinfacht nach DIN 18015-3.
+ * vereinfacht nach DIN 18015-3. Jedes Stück läuft waagerecht oder senkrecht und an Decken im rechten Winkel zur Wand.
  */
 import type { Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
 import { anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
@@ -27,15 +27,26 @@ export interface Weg {
 }
 
 interface Knoten { p: Punkt3; g: number }
-interface Graph { nachbarn: Map<string, [string, number][]>; punkte: Map<string, Knoten> }
+/** `ecken`: Knickpunkte je Kante in beiden Richtungen, damit sie nicht schräg läuft */
+interface Graph { nachbarn: Map<string, [string, number][]>; punkte: Map<string, Knoten>; ecken: Map<string, Punkt3[]> }
 
 const abstand3 = (p: Punkt3, q: Punkt3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+const strecke = (p: Punkt3[]) => p.reduce((s, q, i) => s + (i ? abstand3(p[i - 1], q) : 0), 0);
+
+/** Knickpunkte von p nach q: erst entlang `u`, dann quer dazu, zuletzt senkrecht */
+function knicke(p: Punkt3, q: Punkt3, u: Punkt): Punkt3[] {
+  const s = (q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1], r: Punkt3[] = [];
+  for (const e of [[p[0] + u[0] * s, p[1] + u[1] * s, p[2]], [q[0], q[1], p[2]]] as Punkt3[]) if (abstand3(e, r.at(-1) ?? p) > 0.001 && abstand3(e, q) > 0.001) r.push(e);
+  return r;
+}
 
 function graphBauen(S: Projekt): Graph {
-  const nachbarn: Graph['nachbarn'] = new Map(), punkte: Graph['punkte'] = new Map();
+  const nachbarn: Graph['nachbarn'] = new Map(), punkte: Graph['punkte'] = new Map(), ecken: Graph['ecken'] = new Map();
   const knoten = (k: string, p: Punkt3, g: number) => { punkte.set(k, { p, g }); if (!nachbarn.has(k)) nachbarn.set(k, []); };
-  const kante = (a: string, b: string, extra = 0) => {
-    const c = abstand3(punkte.get(a)!.p, punkte.get(b)!.p) + extra;
+  const kante = (a: string, b: string, extra = 0, u?: Punkt) => {
+    const p = punkte.get(a)!.p, q = punkte.get(b)!.p, e = u ? knicke(p, q, u) : [];
+    if (e.length) { ecken.set(a + '|' + b, e); ecken.set(b + '|' + a, [...e].reverse()); }
+    const c = strecke([p, ...e, q]) + extra;
     nachbarn.get(a)!.push([b, c]);
     nachbarn.get(b)!.push([a, c]);
   };
@@ -53,8 +64,8 @@ function graphBauen(S: Projekt): Graph {
       for (const [i, p] of [t.a, t.b].entries()) {
         const e = enden[i], k = tk(p);
         if (!punkte.has(k)) knoten(k, [...p, z], f.id);
-        if (e && 'wand' in e) kante(k, `L${f.id}:${key(anStelle(e.wand.w, e.wand.s))}`);
-        else if (e && 'leuchte' in e) kante(k, 'D' + e.leuchte.id);
+        if (e && 'wand' in e) kante(k, `L${f.id}:${key(anStelle(e.wand.w, e.wand.s))}`, 0, richtung(e.wand.w));
+        else if (e && 'leuchte' in e) kante(k, 'D' + e.leuchte.id, 0, richtung(t));
       }
       kante(tk(t.a), tk(t.b));
     }
@@ -62,20 +73,20 @@ function graphBauen(S: Projekt): Graph {
       const k = `S${r.id}:${f.id}`, q = f.id + ':' + key(anStelle(n.w, n.s));
       knoten(k + 'U', [r.x, r.y, boden + f.H - ZONE], f.id);
       knoten(k + 'L', [r.x, r.y, boden + ZONE], f.id);
-      kante(k + 'U', 'U' + q);
-      kante(k + 'L', 'L' + q);
+      kante(k + 'U', 'U' + q, 0, richtung(n.w));
+      kante(k + 'L', 'L' + q, 0, richtung(n.w));
       kante(k + 'U', k + 'L');
       const darunter = S.geschosse[S.geschosse.indexOf(f) - 1];
       if (unten.has(r.id)) kante(k + 'L', `S${r.id}:${darunter.id}U`);
     }
     unten = new Set(erreicht.map((x) => x.r.id));
   }
-  return { nachbarn, punkte };
+  return { nachbarn, punkte, ecken };
 }
 
 const key = (p: Punkt) => p[0].toFixed(2) + ',' + p[1].toFixed(2);
 
-interface Bau { knoten: (k: string, p: Punkt3, g: number) => void; kante: (a: string, b: string, extra?: number) => void }
+interface Bau { knoten: (k: string, p: Punkt3, g: number) => void; kante: (a: string, b: string, extra?: number, u?: Punkt) => void }
 
 /** Wege innerhalb eines Geschosses. `S` enthält nur dieses Geschoss, `anschluesse` sind die Wandstellen der Steigpunkte. */
 function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Projektion[], imGarten: Set<number>, { knoten, kante }: Bau) {
@@ -133,7 +144,7 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
       if (l) {
         const q = anStelle(l.n.w, l.n.s);
         knoten('P' + d.id, [...q, h], f.id);
-        kante(k, 'P' + d.id);
+        kante(k, 'P' + d.id, 0, richtung(l.n.w));
         kante('P' + d.id, 'U' + f.id + ':' + key(q));
       }
     } else {
@@ -147,7 +158,7 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
 }
 
 /** Kürzester Weg nach Dijkstra; durch fremde Geräte führt kein Weg. */
-function wegSuchen({ nachbarn, punkte }: Graph, a: string, b: string): Weg | null {
+function wegSuchen({ nachbarn, punkte, ecken }: Graph, a: string, b: string): Weg | null {
   const offen = new Map([[a, 0]]), beste = new Map([[a, 0]]), vor = new Map<string, string>(), fertig = new Set<string>();
   while (offen.size) {
     let k = '', c = Infinity;
@@ -163,10 +174,15 @@ function wegSuchen({ nachbarn, punkte }: Graph, a: string, b: string): Weg | nul
   if (!beste.has(b)) return null;
   const keys = [b];
   for (let k = vor.get(b); k; k = vor.get(k)) keys.unshift(k);
-  const pts = keys.map((k) => punkte.get(k)!.p), kanten: Kante[] = [];
-  for (let i = 1; i < keys.length; i++) kanten.push({ id: [keys[i - 1], keys[i]].sort().join('|'), l: abstand3(pts[i - 1], pts[i]) });
+  const start = punkte.get(a)!, pts: Punkt3[] = [start.p], g = [start.g], kanten: Kante[] = [];
+  for (let i = 1; i < keys.length; i++) {
+    const von = pts[pts.length - 1], ziel = punkte.get(keys[i])!, e = ecken.get(keys[i - 1] + '|' + keys[i]) ?? [];
+    kanten.push({ id: [keys[i - 1], keys[i]].sort().join('|'), l: strecke([von, ...e, ziel.p]) });
+    pts.push(...e, ziel.p);
+    g.push(...e.map(() => ziel.g), ziel.g);
+  }
   const erd = kanten.reduce((s, x) => s + (x.id.split('|').every((k) => k[0] === 'T') ? x.l : 0), 0);
-  return { pts, g: keys.map((k) => punkte.get(k)!.g), l: kanten.reduce((s, x) => s + x.l, 0), kanten, ...(erd ? { erd } : {}) };
+  return { pts, g, l: kanten.reduce((s, x) => s + x.l, 0), kanten, ...(erd ? { erd } : {}) };
 }
 
 export function wegeBerechnen(S: Projekt): Map<number, Weg | null> {

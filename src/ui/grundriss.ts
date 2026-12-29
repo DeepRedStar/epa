@@ -133,19 +133,42 @@ export const raeumeSvg = (S: Projekt, sel: number | null = null) => S.labels.map
   `<text data-id="${l.id}" x="${l.x}" y="${l.y}" text-anchor="middle" font-size=".3" font-weight="600" fill="${sel === l.id ? 'var(--acc)' : 'var(--mute)'}">${esc(l.name)}</text>`
   + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l)}</text>` : l.p ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${zahl(Math.abs(flaeche(l.p)), 1)} m²</text>` : '')).join('');
 
-/** Verlauf einer Leitung im Plan; Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben */
-function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[] {
-  const A = symbolOrt(S, geraet(S, c.a)!), B = symbolOrt(S, geraet(S, c.b)!), v = (((kreis ?? 0) % 4) - 1.5) * 0.045;
-  return weg ? [A, ...weg.pts.slice(1, -1).map((q): Punkt => [q[0] + v, q[1] + v]), B] : [A, B];
+interface Planpunkt { p: Punkt; g: number }
+const nah = (a: Punkt, b: Punkt) => abstand(a, b) < 0.005;
+
+/**
+ * Verlauf einer Leitung im Plan; Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben. Vom Symbol zur versetzten
+ * Linie geht es im rechten Winkel, nie schräg.
+ */
+function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Planpunkt[] {
+  const A = geraet(S, c.a)!, B = geraet(S, c.b)!, a: Planpunkt = { p: symbolOrt(S, A), g: geschossVon(S, A) }, b: Planpunkt = { p: symbolOrt(S, B), g: geschossVon(S, B) };
+  if (!weg) return [a, b];
+  const v = (((kreis ?? 0) % 4) - 1.5) * 0.045, mitte: Planpunkt[] = [];
+  weg.pts.slice(1, -1).forEach(([x, y], i) => {
+    const q: Planpunkt = { p: [x + v, y + v], g: weg.g[i + 1] }, vor = mitte.at(-1);
+    if (!vor || vor.g !== q.g || !nah(vor.p, q.p)) mitte.push(q);
+  });
+  /** Knick zwischen dem Symbol am Ende `e` und dem ersten versetzten Punkt */
+  const knick = (d: Geraet, e: Planpunkt, liste: Planpunkt[]): Planpunkt[] => {
+    const erst = liste[0]?.p, dann = liste[1]?.p;
+    if (!erst || liste[0].g !== e.g) return [];
+    // Vom Wandgerät aus geht es quer zur Wand, von der Leuchte aus so, wie die Leitung beginnt
+    const echt: Punkt = [erst[0] - v, erst[1] - v];
+    const u: Punkt = d.t !== 'lamp' ? quer(richtung(wand(S, d.w)!)) : !nah(echt, e.p) ? richtung({ a: e.p, b: echt }) : dann && !nah(dann, erst) ? quer(richtung({ a: erst, b: dann })) : [1, 0];
+    const s = (erst[0] - e.p[0]) * u[0] + (erst[1] - e.p[1]) * u[1];
+    return [{ p: [e.p[0] + u[0] * s, e.p[1] + u[1] * s], g: e.g }];
+  };
+  const vorn = knick(A, a, mitte), hinten = knick(B, b, [...mitte].reverse());
+  return [a, ...vorn, ...mitte, ...hinten, b];
 }
+const quer = (u: Punkt): Punkt => [-u[1], u[0]];
 
 /** Die Stücke einer Leitung, die im Geschoss g liegen. Ohne Weg bleibt über Geschosse hinweg nur der Punkt am Gerät. */
 export function leitungsZuege(S: Projekt, g: number, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[][] {
-  const p = leitungsPunkte(S, c, weg, kreis), orte = weg?.g ?? [c.a, c.b].map((id) => geschossVon(S, geraet(S, id)!));
   const zuege: Punkt[][] = [];
-  p.forEach((q, i) => {
-    if (orte[i] !== g) return;
-    if (i && orte[i - 1] === g) zuege.at(-1)!.push(q); else zuege.push([q]);
+  leitungsPunkte(S, c, weg, kreis).forEach(({ p: q, g: ort }, i, alle) => {
+    if (ort !== g) return;
+    if (i && alle[i - 1].g === g) zuege.at(-1)!.push(q); else zuege.push([q]);
   });
   // Senkrecht durchlaufende Leitungen sind im Plan nur der Steigpunkt
   return weg ? zuege.filter((z) => z.some((q) => abstand(q, z[0]) > 0.01)) : zuege;
