@@ -19,11 +19,11 @@ import { relaisWort } from '../rechnen/schaltungen';
 import { strom } from '../rechnen/stromkreis';
 import { ENERGIE, nurErzeuger } from '../modell/energie';
 import { ANLAUF, MOTORSCHUTZ } from '../modell/grossgeraete';
-import { aufschrift, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
+import { aufschrift, leiterText, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { energieInhalt, hatEnergie } from './energie';
 import { anschlussTabellen } from './anschluss';
-import { geraetOrtName } from './schaltleiste';
+import { geraetOrtName, stromlauf } from './schaltleiste';
 import { statusZeichen, geraetSvg, GESCHALTET, ANTRIEB, QUELLEN, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
 import { z } from './zustand';
@@ -31,7 +31,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, gross: true, energie: true, material: true, preise: false };
+export const auswahlDruck = { plan: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, gross: true, energie: true, material: true, preise: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -121,7 +121,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
     const kopf = g.fi ? `FI ${++fiNr}, ${kurz(g.fi.In)} A, 4-polig${g.fiArt ? `, Typ ${g.fiArt}` : ''}` : 'Ohne FI';
     return `<tr class="zwischen"><th colspan="7" scope="rowgroup">${kopf}</th></tr>` + g.kreise.map((k) => {
       const p = z.pruefung!.kreise[k.nr];
-      return `<tr><td>${k.nr + 1}</td><td>${esc(kreisName(k))}</td><td class="r">${aufschrift(k)}</td><td>${k.dreiphasig ? 'L1, L2, L3' : 'L' + e.leiter[k.id]}</td><td class="r">${z.pruefung!.adern.get(p.kreis.wurzel)!.verlegt.join(' + ')} × ${kurz(p.A)} mm²</td><td class="r">${zahl(p.Ib, 1)} A</td><td class="r">${zahl(p.duMax, 1)} %</td></tr>`;
+      return `<tr><td>${k.nr + 1}</td><td>${esc(kreisName(k))}</td><td class="r">${aufschrift(k)}</td><td>${leiterText(k, e.leiter[k.id])}</td><td class="r">${z.pruefung!.adern.get(p.kreis.wurzel)!.verlegt.join(' + ')} × ${kurz(p.A)} mm²</td><td class="r">${zahl(p.Ib, 1)} A</td><td class="r">${zahl(p.duMax, 1)} %</td></tr>`;
     }).join('');
   }).join('');
   return {
@@ -133,13 +133,20 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
 function schaltungsblatt(): Blatt {
   const p = z.pruefung!, name = (ids: number[]) => ids.map((id) => esc(geraetOrtName(id))).join('<br>') || 'fehlt';
   const zeilen = p.schaltungen.map((x) => {
-    const g = x.gruppe, zusatz = [g.steuerung ? `über ${STEUERUNG[g.steuerung]}` : '', g.zentral ? 'mit Zentralsteuerung' : '', g.waechter ? 'mit Wind- oder Sonnenwächter' : '', g.art === 'treppe' ? `Nachlauf ${kurz(g.zeit ?? NACHLAUF)} min` : '', g.halb?.length ? 'Doppeldosen: eine Hälfte immer an' : '', ...x.meldungen.filter((m) => m.stufe !== 'ok').map((m) => m.text)].filter(Boolean);
+    const g = x.gruppe, zusatz = [g.steuerung ? `über ${STEUERUNG[g.steuerung]}` : '', g.zentral ? 'mit Zentralsteuerung' : '', g.waechter ? 'mit Wind- oder Sonnenwächter' : '', g.dimmen ? 'dimmbar' : '', g.melder?.length ? `${g.melder.length} Bewegungsmelder` : '', g.uhr?.sonne ? 'nach Sonnenstand' : g.uhr?.an && g.uhr.aus ? `${g.uhr.an} bis ${g.uhr.aus} Uhr` : '', g.art === 'treppe' ? `Nachlauf ${kurz(g.zeit ?? NACHLAUF)} min` : '', g.halb?.length ? 'Doppeldosen: eine Hälfte immer an' : '', ...x.meldungen.filter((m) => m.stufe !== 'ok').map((m) => m.text)].filter(Boolean);
     return `<tr><td>${x.kennung}</td><td>${SCHALTUNGEN[g.art].name}</td><td>${name(g.stellen)}</td><td>${name(g.lasten)}</td><td>${x.kreis == null ? 'offen' : x.kreis + 1}</td><td>${zusatz.map(esc).join('<br>')}</td></tr>`;
   }).join('');
   return {
     titel: 'Schaltungen',
     inhalt: `<table><thead><tr><th>Nr.</th><th>Schaltung</th><th>Bedienstellen</th><th>Geschaltet</th><th>Kreis</th><th>Hinweise</th></tr></thead><tbody>${zeilen}</tbody></table><p>Die Buchstaben stehen im Installationsplan an den Geräten. Geklemmt wird ${z.S.klemmen === 'abzweig' ? 'in Abzweigdosen' : 'in tiefen Gerätedosen'}.</p>${p.ohneSchaltung.map((m) => `<p><b>${esc(m.text)}</b></p>`).join('')}`,
   };
+}
+
+/** Je Blatt höchstens vier Schaltungen */
+function stromlaufBlaetter(): Blatt[] {
+  const l = z.pruefung!.schaltungen.filter((x) => x.gruppe.lasten.length && (x.gruppe.stellen.length || x.gruppe.art === 'uhr')), blaetter: Blatt[] = [];
+  for (let i = 0; i < l.length; i += 4) blaetter.push({ titel: 'Stromlaufpläne' + (l.length > 4 ? ` ${i / 4 + 1}` : ''), inhalt: `<div class="laufplaene">${l.slice(i, i + 4).map((x) => `<section><h3>Schaltung ${x.kennung}: ${SCHALTUNGEN[x.gruppe.art].name}</h3>${stromlauf(x)}</section>`).join('')}</div>` });
+  return blaetter;
 }
 
 function grossblatt(): Blatt {
@@ -152,7 +159,7 @@ function grossblatt(): Blatt {
       m ? `Motor: ${w(d.p, ' W')} an der Welle, cos φ ${w(d.cos)}, η ${w(m.eta)}, Bemessungsstrom ${w(m.I, ' A')}, Anlaufstrom ${m.k == null ? 'offen' : kurz(m.k) + '-fach'}` : '',
       m ? `Anlauf: ${ANLAUF[m.start ?? 'direkt']}. Schutz: ${m.schutz ? MOTORSCHUTZ[m.schutz] : 'offen'}` : '',
     ].filter(Boolean);
-    return [`<tr><td>${esc(geraetOrtName(d.id))}${d.typ ? `<br><small>${esc(d.typ)}</small>` : ''}</td><td>${d.ph === 3 ? 'dreiphasig' : 'einphasig'}, ${d.steck ? 'Steckdose' : 'fest'}</td><td class="r">${kurz(Math.round(P))} W</td><td class="r">${zahl(strom({ name: '', art: 'big', p: P, ph: d.ph, cos: d.cos }, r), 1)} A</td><td>${kreis ? `${nr! + 1}, ${aufschrift(kreis).replace(' ', '\u00a0')}` : 'offen'}</td><td>${angaben.map(esc).join('<br>')}</td></tr>`];
+    return [`<tr><td>${esc(geraetOrtName(d.id))}${d.typ ? `<br><small>${esc(d.typ)}</small>` : ''}</td><td>${['ein', 'zwei', 'drei'][(d.ph ?? 1) - 1]}phasig, ${d.steck ? 'Steckdose' : 'fest'}</td><td class="r">${kurz(Math.round(P))} W</td><td class="r">${zahl(strom({ name: '', art: 'big', p: P, ph: d.ph, cos: d.cos }, r), 1)} A</td><td>${kreis ? `${nr! + 1}, ${aufschrift(kreis).replace(' ', '\u00a0')}` : 'offen'}</td><td>${angaben.map(esc).join('<br>')}</td></tr>`];
   }).join('');
   return {
     titel: 'Großverbraucher',
@@ -193,6 +200,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
     ...(auswahlDruck.anschluss && z.E.schutz ? [{ titel: 'Erdung und Schutzgeräte', inhalt: schutzInhalt() }] : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
+    ...(auswahlDruck.stromlauf ? stromlaufBlaetter() : []),
     ...(auswahlDruck.gross && z.E.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.energie && hatEnergie() ? [{ titel: 'Energie und Anmeldungen', inhalt: energieInhalt() }] : []),
     ...(auswahlDruck.kabel ? kabelBlaetter() : []),

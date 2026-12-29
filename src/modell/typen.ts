@@ -53,7 +53,7 @@ interface Elektrisch {
   /** Leistung in W */
   p?: number;
   /** Anzahl Phasen */
-  ph?: 1 | 3;
+  ph?: 1 | 2 | 3;
   /** Leistungsfaktor */
   cos?: number;
   /** Schutzart ohne „IP“, zum Beispiel 44 */
@@ -163,6 +163,8 @@ export interface Befund {
 }
 
 export interface WandGeraet extends Geraetewerte {
+  /** Vorrangschaltung: Dieses Gerät ist aus, solange das genannte läuft */
+  vorrang?: number;
   id: number;
   status?: Baustatus;
   t: WandGeraetTyp;
@@ -225,7 +227,7 @@ export interface Leitung {
   kreis?: KreisVorgaben;
 }
 
-export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe' | 'jalousie';
+export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe' | 'uhr' | 'jalousie';
 
 /** Bedienstellen und was sie schalten, unabhängig vom Verlauf der Leitungen */
 export interface Schaltgruppe {
@@ -241,6 +243,12 @@ export interface Schaltgruppe {
   zeit?: number;
   /** Smart-Home: Die Bedienstelle sendet, geschaltet wird im Verteiler. Fehlt es, schaltet der Schalter selbst. */
   steuerung?: 'bus' | 'funk';
+  /** Bedienstellen, die Bewegungsmelder sind */
+  melder?: number[];
+  /** Leuchten lassen sich dimmen */
+  dimmen?: true;
+  /** Nur Zeitschaltung: Uhrzeiten HH:MM, oder nach Sonnenauf- und -untergang */
+  uhr?: { an?: string; aus?: string; sonne?: true };
   /** Nur Antriebe: gehört zur Zentralsteuerung, wird von einem Wind- oder Sonnenwächter geschützt */
   zentral?: true;
   waechter?: true;

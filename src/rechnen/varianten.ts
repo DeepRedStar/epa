@@ -1,7 +1,7 @@
 /** Vergleicht dieselbe Bedienung mit herkömmlicher Verdrahtung und mit Bus: Leitungen, Stromkreise, Platz und Preis. */
 import { neuVerlegen } from '../modell/anschliessen';
 import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
-import { artVorschlag, mitTaster } from '../modell/schaltung';
+import { artAnpassen } from '../modell/schaltung';
 import type { Projekt, Schaltgruppe } from '../modell/typen';
 import { materialErmitteln } from './material';
 import { projektPruefen } from './pruefung';
@@ -13,7 +13,7 @@ export interface Variante { name: string; steuerung?: 'bus'; leitung: number; kr
 export function umstellen(gruppen: Schaltgruppe[], steuerung?: Schaltgruppe['steuerung']) {
   for (const g of gruppen) {
     if (steuerung) g.steuerung = steuerung;
-    else if (g.steuerung) { delete g.steuerung; if (g.art !== 'jalousie' && !mitTaster(g.art)) g.art = artVorschlag(g.stellen.length); }
+    else if (g.steuerung) { delete g.steuerung; artAnpassen(g); }
   }
 }
 

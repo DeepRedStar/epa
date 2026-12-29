@@ -1,4 +1,8 @@
 /** Schaltungen zusammenstellen: Werkzeug „Schaltung“ und sein Bereich in der Seitenleiste. */
+import type { SchaltPruefung } from '../rechnen/schaltungen';
+import { aufschrift } from '../rechnen/verteiler';
+import { artAnpassen, melderSetzen, mitTaster } from '../modell/schaltung';
+import { stromlaufLegende, stromlaufPlan } from './stromlauf';
 import type { Geraet, Schaltgruppe, SchaltungsArt } from '../modell/typen';
 import { geschoss, geschossVon } from '../modell/geschosse';
 import { geraet, geraetName, neueId } from '../modell/projekt';
@@ -46,6 +50,9 @@ export function gruppenListe() {
 
 const zeile = (id: number, auf: boolean, mehr = '') => `<div class="row"><span>${esc(geraetOrtName(id))}${mehr}</span><b>${auf ? `<button data-schalt="vor" data-id="${id}" aria-label="Weiter nach vorn">↑</button> ` : ''}<button data-schalt="raus" data-id="${id}" aria-label="Aus der Schaltung nehmen">×</button></b></div>`;
 
+/** Zeichnung mit Legende */
+export const stromlauf = (x: SchaltPruefung) => stromlaufPlan(x.gruppe, x.kreis == null ? 'offen' : String(x.kreis + 1), x.kreis == null ? '' : aufschrift(z.pruefung!.kreise[x.kreis]), (id) => geraet(z.S, id)?.t === 'lamp')
+  + `<p class="note">${stromlaufLegende(x.gruppe, geraetOrtName).map(esc).join('<br>')}</p>`;
 const hakenFeld = (k: string, t: string, an?: boolean) => `<label class="chk"><input type="checkbox" id="f-${k}" data-schaltfeld="${k}"${an ? ' checked' : ''}>${t}</label>`;
 /** Ergebnis des letzten Vergleichs; jede Änderung am Projekt macht es ungültig */
 let vergleich: { stand: string; l: Variante[] } | null = null;
@@ -70,12 +77,15 @@ export function schaltungFelder(meldungen: (m: { stufe: 'ok' | 'pruefen' | 'unzu
     + `<label>Art<select id="f-schaltart" data-schaltfeld="art">${wahl}</select></label>`
     + (g.art === 'treppe' ? `<label>Nachlaufzeit in Minuten<input id="f-schaltzeit" data-schaltfeld="zeit" type="number" inputmode="decimal" min=".5" max="60" step=".5" value="${g.zeit ?? NACHLAUF}"></label>` : '')
     + `<label>Geschaltet wird<select id="f-steuerung" data-schaltfeld="steuerung"><option value="">am Schalter oder Schaltgerät</option><option value="bus"${g.steuerung === 'bus' ? ' selected' : ''}>über Bus, zum Beispiel KNX</option><option value="funk"${g.steuerung === 'funk' ? ' selected' : ''}>über Funk</option></select></label>`
+    + (g.art === 'uhr' ? hakenFeld('sonne', 'Nach Sonnenuntergang und Sonnenaufgang', g.uhr?.sonne) + (g.uhr?.sonne ? '' : `<div class="two">${(['an', 'aus'] as const).map((k) => `<label>${k === 'an' ? 'Ein um' : 'Aus um'}<input id="f-uhr${k}" data-schaltfeld="uhr${k}" type="time" value="${g.uhr?.[k] ?? ''}"></label>`).join('')}</div>`) : '')
+    + (g.art === 'jalousie' || (!g.steuerung && (g.art === 'treppe' || g.art === 'uhr')) ? '' : hakenFeld('dimmen', 'Leuchten dimmbar', g.dimmen))
     + (g.steuerung ? `<p class="note">Der ${g.steuerung === 'bus' ? 'Bustaster' : 'Funktaster'} sendet, der Aktor im Verteiler schaltet. Die Taster brauchen keine Leitung aus dem Stromkreis.</p>` : '')
     + (g.art === 'jalousie' ? hakenFeld('zentral', 'Gehört zur Zentralsteuerung', g.zentral) + hakenFeld('waechter', 'Wind- oder Sonnenwächter vorhanden', g.waechter) : '')
-    + `<h3>Bedienstellen</h3>${g.stellen.map((id, i) => zeile(id, i > 0 && (g.art === 'wechsel' || g.art === 'kreuz'))).join('') || '<p class="note">Noch keine</p>'}`
+    + `<h3>Bedienstellen</h3>${g.stellen.map((id, i) => zeile(id, i > 0 && (g.art === 'wechsel' || g.art === 'kreuz'), g.art === 'jalousie' ? '' : `<label class="chk"><input type="checkbox" id="melder${id}" data-schaltfeld="melder" data-id="${id}"${g.melder?.includes(id) ? ' checked' : ''}>Bewegungsmelder</label>`)).join('') || '<p class="note">Noch keine</p>'}`
     + (g.art === 'kreuz' || g.art === 'wechsel' ? '<p class="note">Von oben nach unten so, wie die Leitung läuft. Der Strom kommt am ersten Schalter an.</p>' : '')
     + `<h3>Geschaltet wird</h3>${g.lasten.map((id) => zeile(id, false, geraet(z.S, id)!.t === 'socket' ? `<label class="chk"><input type="checkbox" id="halb${id}" data-schaltfeld="halb" data-id="${id}"${g.halb?.includes(id) ? ' checked' : ''}>Doppeldose, eine Hälfte immer an</label>` : '')).join('') || '<p class="note">Noch nichts</p>'}`
     + meldungen(p?.meldungen ?? [])
+    + (p && g.lasten.length && (g.stellen.length || g.art === 'uhr') ? `<h3>Stromlaufplan</h3>${stromlauf(p)}` : '')
     + '<div class="two" style="margin-top:14px"><button class="go" data-schalt="fertig">Fertig</button><button data-schalt="loeschen">Löschen</button></div></section>';
 }
 
@@ -110,7 +120,11 @@ export function schaltEingabe(el: HTMLInputElement | HTMLSelectElement) {
   if (!g) return;
   const v = parseFloat(el.value);
   aendern(() => {
-    if (k === 'art') { g.art = el.value as SchaltungsArt; if (g.art !== 'treppe') delete g.zeit; if (g.art !== 'jalousie') { delete g.zentral; delete g.waechter; } }
+    if (k === 'art') { g.art = el.value as SchaltungsArt; if (g.art !== 'treppe') delete g.zeit; if (g.art !== 'jalousie') { delete g.zentral; delete g.waechter; } if (g.art !== 'uhr') delete g.uhr; if (g.art === 'jalousie') { delete g.melder; delete g.dimmen; } if (!g.steuerung && mitTaster(g.art) && g.art !== 'stromstoss') delete g.dimmen; }
+    else if (k === 'dimmen') { if ((el as HTMLInputElement).checked) g.dimmen = true; else delete g.dimmen; }
+    else if (k === 'melder') { melderSetzen(g, +el.dataset.id!, (el as HTMLInputElement).checked); artAnpassen(g); }
+    else if (k === 'sonne') { if ((el as HTMLInputElement).checked) g.uhr = { sonne: true }; else delete g.uhr; }
+    else if (k === 'uhran' || k === 'uhraus') { const w = k === 'uhran' ? 'an' : 'aus', u = { ...g.uhr }; if (el.value) u[w] = el.value; else delete u[w]; g.uhr = u; }
     else if (k === 'steuerung') { if (el.value) g.steuerung = el.value as 'bus'; else umstellen([g]); }
     else if (k === 'zentral' || k === 'waechter') { if ((el as HTMLInputElement).checked) g[k] = true; else delete g[k]; }
     else if (k === 'zeit') { if (Number.isFinite(v)) g.zeit = Math.max(0.5, Math.min(60, v)); }

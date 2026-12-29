@@ -83,3 +83,16 @@ Dimmer, Bewegungs- und Präsenzmelder, Dämmerungs- und Zeitschaltung, Schütze,
 1. Welche Ströme dürfen Schalter, Stromstoß- und Zeitschalter bei Leuchten mit LED und bei Steckdosen schalten?
 2. Sollen Schalterdosen ohne besondere Auswahl einen Neutralleiter bekommen?
 3. Darf eine Schaltung auf zwei Leitungen nebeneinander verteilt sein?
+
+## Dimmer, Bewegungsmelder und Zeitschaltung
+
+- **Dimmer:** „Leuchten dimmbar“ macht aus dem ersten Schalter einen Dimmer. Mit Stromstoßschaltung, Bus oder Funk sitzt er im
+  Verteiler. Steckdosen lassen sich nicht dimmen. Ob Leuchtmittel und Dimmer zusammenpassen, sagt der Hersteller.
+- **Bewegungsmelder:** Haken an der Bedienstelle. Mehrere Melder schalten nebeneinander, jeder bekommt einen Neutralleiter. Melder
+  und Schalter zusammen gehen nur als Treppenlicht mit Tastern oder über Bus und Funk.
+- **Zeitschaltung:** Uhr im Verteiler, nach Uhrzeit oder nach Sonnenstand. Ein Taster ist möglich, aber nicht nötig.
+
+## Stromlaufplan
+
+Unter jeder Schaltung steht ihr Stromlaufplan, oben der Außenleiter, unten der Neutralleiter. In die Unterlagen kommt er mit dem Haken
+„Stromlaufpläne der Schaltungen“. Der Schutzleiter ist nicht gezeichnet, Klemmen stehen im [Kabelplan](kabel.md).

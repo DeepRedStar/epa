@@ -133,6 +133,7 @@ export function aufraeumen(S: Projekt) {
   for (const n of S.netz ?? []) if (n.w != null) klemmen(n as { w: number; s: number }, 0.05);
   const da = new Set([...S.devs, ...(S.netz ?? [])].map((x) => x.id));
   S.netzleitungen = S.netzleitungen?.filter((l) => da.has(l.a) && da.has(l.b));
+  for (const d of S.devs) if (d.t === 'big' && d.vorrang != null && geraet(S, d.vorrang)?.t !== 'big') delete d.vorrang;
   if (S.schutz?.spdUv) { S.schutz.spdUv = S.schutz.spdUv.filter((id) => geraet(S, id)); if (!S.schutz.spdUv.length) delete S.schutz.spdUv; }
   // Verschwundene Orte nehmen Kanäle und Einträge zu Durchführungen mit; 0 ist der vorgeschlagene Steigpunkt
   const orte = new Set([0, ...S.steig.map((s) => s.id), ...S.walls.map((w) => w.id), ...(S.trassen ?? []).map((t) => t.id)]);

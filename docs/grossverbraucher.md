@@ -54,3 +54,14 @@ Wiederanlauf und Not-Halt als abhakbare Prüfpunkte, gleichzeitiger Anlauf mehre
 1. Ist der Vergleich des Anlaufstroms mit einem Vielfachen je Kennlinie genau genug, oder zählt auch die Dauer?
 2. Welcher Spannungsfall ist beim Anlauf erlaubt?
 3. Soll bei gemischten FI-Typen die Automatik Geräte mit Typ B auf einen FI legen?
+
+## Zweiphasige Geräte
+
+Unter „Phasen“ gibt es für Großgeräte auch „Zweiphasig“, zum Beispiel für Kochfelder. Jeder der beiden Außenleiter trägt die halbe
+Leistung. Die Leitung braucht vier Adern, die Sicherung ist zweipolig.
+
+## Vorrangschaltung
+
+„Abschalten, solange ein anderes Gerät läuft“ verbindet zwei große Geräte, zum Beispiel Speicherheizung und Durchlauferhitzer. In der
+Leistungsbilanz zählt dann nur das größere. Voraussetzung: Das abgeschaltete Gerät hat einen eigenen Stromkreis und beide hängen
+am selben Verteiler. Sonst rechnet die App ohne Abzug und sagt, warum.

@@ -37,6 +37,9 @@
     "nennstromSchalter": 10,
     "nennstromRelais": 16,
     "teRelais": 1,
+    "teUhr": 2,
+    "teVorrang": 4,
+    "leistungDimmer": 250,
     "teBusversorgung": 5
   },
   "motoren": {

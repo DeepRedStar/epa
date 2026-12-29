@@ -13,7 +13,10 @@ import { schlimmste, type Meldung, type Stufe } from './stromkreis';
 export const aufschrift = (k: { In: number; kennlinie?: Kennlinie }) => `${k.kennlinie ?? ''}${String(k.In).replace('.', ',')}${k.kennlinie ? '' : ' A'}`;
 /** Platzbedarf in Teilungseinheiten */
 export const TE_FI = 4;
-export const teKreis = (k: { dreiphasig: boolean }) => (k.dreiphasig ? 3 : 1);
+export const teKreis = (k: { dreiphasig: boolean; zweiphasig?: true }) => (k.dreiphasig ? 3 : k.zweiphasig ? 2 : 1);
+/** Belegte Außenleiter; zweiphasig zählt der eingetragene und der nächste */
+export const aussenleiter = (k: { dreiphasig: boolean; zweiphasig?: true }, L: Aussenleiter = 1): Aussenleiter[] => (k.dreiphasig ? [1, 2, 3] : k.zweiphasig ? ([L, ((L % 3) + 1) as Aussenleiter].sort() as Aussenleiter[]) : [L]);
+export const leiterText = (k: Parameters<typeof aussenleiter>[0], L?: Aussenleiter, trenner = ', ') => aussenleiter(k, L).map((x) => 'L' + x).join(trenner);
 
 export interface VKreis {
   /** ID der ersten Leitung */
@@ -23,6 +26,7 @@ export interface VKreis {
   /** Nennstrom des Leitungsschutzschalters */
   In: number;
   dreiphasig: boolean;
+  zweiphasig?: true;
   arten: ('socket' | 'lamp' | 'big')[];
   /** Zuleitung zu einem Unterverteiler */
   zuleitung?: boolean;
@@ -67,14 +71,14 @@ export interface VerteilerErgebnis {
 const z = (v: number) => v.toFixed(1).replace('.', ',');
 
 export const vKreise = (kreise: KreisPruefung[]): VKreis[] => kreise.map((k) => ({
-  id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, arten: k.arten, ...(k.kennlinie ? { kennlinie: k.kennlinie } : {}), ...(k.fiArt ? { fiArt: k.fiArt } : {}),
+  id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, ...(k.zweiphasig ? { zweiphasig: true as const } : {}), arten: k.arten, ...(k.kennlinie ? { kennlinie: k.kennlinie } : {}), ...(k.fiArt ? { fiArt: k.fiArt } : {}),
   ...(k.strom ? { zuleitung: true, strom: k.strom } : {}), ...(k.quelle ? { quelle: k.quelle } : {}), ...(k.zurueck ? { zurueck: k.zurueck } : {}),
 }));
 
 function stroeme(kreise: VKreis[], leiter: Belegung['leiter']): Leiterstroeme {
   // Bezug und Einspeisung heben sich höchstens auf: Es zählt der größere Wert
   const s: Leiterstroeme = [0, 0, 0], q: Leiterstroeme = [0, 0, 0];
-  for (const k of kreise) for (const i of k.dreiphasig ? [0, 1, 2] : [(leiter[k.id] ?? 1) - 1]) {
+  for (const k of kreise) for (const i of aussenleiter(k, leiter[k.id]).map((x) => x - 1)) {
     if (k.quelle !== 'nur') s[i] += k.strom?.[i] ?? k.Ib;
     if (k.quelle) q[i] += k.Ib;
     if (k.zurueck) q[i] += k.zurueck[i];
@@ -90,9 +94,9 @@ function leiterVerteilen(kreise: VKreis[], fest: Belegung['leiter'] = {}, einpha
   for (const k of kreise) if (!k.dreiphasig && fest[k.id]) leiter[k.id] = fest[k.id];
   const s = stroeme(kreise.filter((k) => k.dreiphasig || leiter[k.id]), leiter);
   for (const k of kreise.filter((x) => !x.dreiphasig && !leiter[x.id]).sort((a, b) => b.Ib - a.Ib || a.nr - b.nr)) {
-    const i = s.indexOf(Math.min(...s));
-    leiter[k.id] = (i + 1) as Aussenleiter;
-    s[i] += k.Ib;
+    const moeglich = ([1, 2, 3] as const).map((L) => ({ L, max: Math.max(...aussenleiter(k, L).map((x) => s[x - 1])) })), { L } = moeglich.sort((x, y) => x.max - y.max || x.L - y.L)[0];
+    leiter[k.id] = L;
+    for (const x of aussenleiter(k, L)) s[x - 1] += k.Ib;
   }
   return leiter;
 }

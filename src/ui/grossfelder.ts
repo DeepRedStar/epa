@@ -24,6 +24,10 @@ const wahl = (k: string, titel: string, werte: [string, string][], wert = '') =>
   `<label>${titel}<select id="g-${k}" data-gross="${k}">${werte.map(([w, t]) => `<option value="${w}"${w === wert ? ' selected' : ''}>${t}</option>`).join('')}</select></label>`;
 const haken = (k: string, titel: string, an: boolean) => `<label class="chk"><input type="checkbox" id="g-${k}" data-gross="${k}"${an ? ' checked' : ''}>${titel}</label>`;
 
+const vorrangFeld = (d: WandGeraet) => {
+  const l = z.S.devs.filter((x): x is WandGeraet => x.t === 'big' && x !== d && !x.antrieb && x.status !== 'rueckbau');
+  return l.length && !d.antrieb ? wahl('vorrang', 'Abschalten, solange ein anderes Gerät läuft', [['', 'Nein'], ...l.map((x): [string, string] => [String(x.id), esc(geraetName(x))])], d.vorrang == null ? '' : String(d.vorrang)) : '';
+};
 export function grossFelder(d: WandGeraet): string {
   const m = d.motor, vorhanden = eigene(geraetName(d));
   return haken('eigen', 'Eigener Stromkreis', !!d.eigen) + haken('dauer', 'Läuft lange mit voller Leistung', !!d.dauer) + haken('steck', 'Anschluss über Steckdose', !!d.steck)
@@ -31,6 +35,7 @@ export function grossFelder(d: WandGeraet): string {
     + energieFelder(d)
     + wahl('antrieb', 'Antrieb am Fenster', [['', 'Nein'], ['rollladen', 'Rollladen'], ['jalousie', 'Jalousie'], ['markise', 'Markise']], d.antrieb?.art)
     + (d.antrieb ? haken('rettung', 'Fenster gehört zum Rettungsweg', !!d.antrieb.rettung) + (d.antrieb.rettung ? haken('hand', 'Öffnet auch bei Stromausfall, von Hand oder mit Akku', !!d.antrieb.hand) : '') + '<p class="note">Schalter und Antrieb verbinden Sie mit dem Werkzeug „Schaltung“.</p>' : '')
+    + vorrangFeld(d)
     + haken('motor', 'Motor mit Werten vom Typenschild', !!m)
     + (m ? '<h3>Motor</h3><div class="two">' + zahlFeld('eta', 'Wirkungsgrad η', m.eta, 0.05, 1, 0.01, 'zum Beispiel 0,85') + zahlFeld('I', 'Bemessungsstrom in A', m.I, 0.05, 1000, 0.01, 'falls bekannt') + '</div>'
       + zahlFeld('k', 'Anlaufstrom, Vielfaches vom Bemessungsstrom', m.k, 1, 20, 0.1, 'laut Typenschild oder Hersteller')
@@ -66,6 +71,7 @@ export function grossEingabe(el: HTMLInputElement | HTMLSelectElement) {
     else if (k === 'motor') { if (an) d.motor = {}; else delete d.motor; }
     else if (k === 'antrieb') { if (text) d.antrieb = { ...d.antrieb, art: text as 'rollladen' }; else delete d.antrieb; }
     else if ((k === 'rettung' || k === 'hand') && d.antrieb) { if (an) d.antrieb[k] = true; else delete d.antrieb[k]; }
+    else if (k === 'vorrang') { if (text) d.vorrang = +text; else delete d.vorrang; }
     else if (k === 'fi') { if (text) d.fi = text as FiArt; else delete d.fi; }
     else if (k === 'typ' || k === 'link') { if (text) d[k] = text; else delete d[k]; }
     else if (m && (k === 'eta' || k === 'I' || k === 'k')) { if (v == null) delete m[k]; else m[k] = v; }

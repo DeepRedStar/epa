@@ -55,7 +55,7 @@ export function anschlussPruefen(a: Hausanschluss, e: AnschlussEingabe, r: Regel
   const h = r.hausanschluss, ks = r.kurzschluss, einphasig = a.ph === 1, gleich = a.gleich ?? gleichVorschlag(a.wohnungen, r), dauer = e.dauer ?? [0, 0, 0];
   const voll = e.strom.map((i, L) => (i - dauer[L]) * gleich + dauer[L]) as Leiterstroeme, bedarf: Leiterstroeme = einphasig ? [voll[0] + voll[1] + voll[2], 0, 0] : voll, max = Math.max(...bedarf);
   if (!h) melde('pruefen', 'Die Regeldatei enthält keine Werte für den Hausanschluss. Gerechnet ohne Abzug für Gleichzeitigkeit.');
-  if (einphasig && e.dreiphasig) melde('unzulaessig', 'Der Anschluss ist einphasig, geplant sind aber dreiphasige Geräte oder Unterverteiler.');
+  if (einphasig && e.dreiphasig) melde('unzulaessig', 'Der Anschluss ist einphasig, geplant sind aber mehrphasige Geräte oder Unterverteiler.');
 
   // Leistungsbilanz
   const sicherungen = [a.In, a.sls].filter((x): x is number => x != null), grenze = sicherungen.length ? Math.min(...sicherungen) : undefined;

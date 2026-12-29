@@ -1,4 +1,5 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
+import { teKreis } from './verteiler';
 import { KANALARTEN, kanalLaenge } from '../modell/kabel';
 import { stromkreiseBilden } from '../modell/leitungswege';
 import { kabelPlanen, klemmenMaterial } from './kabel';
@@ -65,10 +66,10 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
 
   const anzahl = (t: string) => geraete.filter((d) => d.t === t).length;
   const halb = S.gruppen.reduce((s, g) => s + (g.halb?.filter((id) => neu.has(id)).length ?? 0), 0);
-  const gross = geraete.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && d.ph !== 3).length, cee = gross.filter((d) => d.steck && d.ph === 3).length;
+  const gross = geraete.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && (d.ph ?? 1) === 1).length, cee = gross.filter((d) => d.steck && (d.ph ?? 1) > 1).length;
   // Geräte mit besonderer Schutzart sind eigene Positionen
   const jeIp = (l: Geraet[]) => { const m = new Map<string, number>(); for (const d of l) { const ip = ipVon(d); if (ip) m.set(ip, (m.get(ip) ?? 0) + 1); } return [...m].sort(); };
-  const halbe = new Set(S.gruppen.flatMap((g) => g.halb ?? [])), dosen = jeIp(geraete.filter((d) => (d.t === 'socket' && !halbe.has(d.id)) || (d.t === 'big' && d.steck && d.ph !== 3)));
+  const halbe = new Set(S.gruppen.flatMap((g) => g.halb ?? [])), dosen = jeIp(geraete.filter((d) => (d.t === 'socket' && !halbe.has(d.id)) || (d.t === 'big' && d.steck && (d.ph ?? 1) === 1)));
   dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko - dosen.reduce((s, x) => s + x[1], 0));
   for (const [ip, n] of dosen) dazu(`steckdose-ip${ip}`, 'Geräte', `Schutzkontakt-Steckdose, IP${ip}`, n);
   dazu('steckdose-halb', 'Geräte', 'Doppelsteckdose, eine Hälfte geschaltet', halb);
@@ -82,6 +83,14 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   const pa = S.schutz ? Object.values(S.schutz.pa ?? {}).filter((x) => x === 'ja').length + S.labels.filter((l) => l.pa === 'ja').length : 0;
   dazu('pa-schiene', 'Verteiler', 'Haupterdungsschiene', pa ? 1 : 0);
   dazu('pa-anschluss', 'Verteiler', 'Anschlussklemme für Potentialausgleich', pa);
+  // Hauptleitung und Zählerplatz: im Bestand ist unklar, was davon neu wird
+  const ha = S.anschluss;
+  if (ha && !mitBestand(S)) {
+    if (ha.l && ha.A) dazu(`hauptleitung-${ha.ph === 1 ? 3 : 5}x${ha.A}`, 'Leitungen', `Hauptleitung ${ha.ph === 1 ? 3 : 5} × ${k(ha.A)} mm²`, Math.ceil(ha.l * (1 + S.waste / 100) - 1e-6), 'm');
+    dazu('zaehlerplatz', 'Verteiler', 'Zählerplatz', ha.zaehler ?? 1);
+    if (ha.sls) dazu(`sls-${ha.sls}`, 'Verteiler', `Schutzgerät vor dem Zähler ${k(ha.sls)} A, ${ha.ph === 1 ? 1 : 3}-polig`, ha.zaehler ?? 1);
+    if (!ha.l || !ha.A) hinweise.push('Die Hauptleitung fehlt, weil Länge oder Querschnitt nicht angegeben ist.');
+  } else if (ha) hinweise.push('Hauptleitung und Zählerplatz sind nicht enthalten. Im Bestand bitte selbst ergänzen, was erneuert wird.');
   // Klemmen und Kanäle
   const kabel = kabelPlanen(S, wege, stromkreiseBilden(S), p, r);
   for (const x of klemmenMaterial(kabel.klemmen.filter((s) => S.cables.some((c) => neu.has(c.id) && (c.a === s.id || c.b === s.id)))).values()) dazu(`klemme-${x.n}x${x.A}`, 'Geräte', `Verbindungsklemme, ${x.n} Leiter bis ${k(x.A)} mm²`, x.menge);
@@ -90,7 +99,7 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   dazu('leuchte', 'Geräte', 'Leuchtenanschluss', anzahl('lamp') - leuchten.reduce((s, x) => s + x[1], 0));
   for (const [ip, n] of leuchten) dazu(`leuchte-ip${ip}`, 'Geräte', `Leuchtenanschluss, Leuchte mit mindestens IP${ip}`, n);
   dazu('anschlussdose', 'Geräte', 'Anschlussdose für Großgeräte', gross.length - schuko - cee);
-  dazu('cee', 'Geräte', 'CEE-Steckdose, dreiphasig', cee);
+  dazu('cee', 'Geräte', 'CEE-Steckdose, mehrphasig', cee);
   for (const d of gross) if (d.motor?.schutz === 'schalter') {
     const I = d.motor.I == null && (d.p == null || d.cos == null || d.motor.eta == null) ? null : strom({ name: '', art: 'big', p: aufnahme(d, r), ph: d.ph, cos: d.cos }, r).toFixed(1).replace('.', ',');
     dazu(`motorschutz-${I ?? 'offen'}`, 'Geräte', I ? `Motorschutzschalter, einzustellen auf ${I} A` : 'Motorschutzschalter, Einstellung offen', 1);
@@ -115,10 +124,10 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   if (S.devs.some((d) => d.t === 'board')) {
     for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen && neu.has(v.id) ? 1 : 0);
     for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi && (neu.has(v.id) || g.kreise.some((x) => neu.has(x.id)))) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}`, 1);
-    for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.In - b.In)) {
+    for (const q of [...p.kreise].sort((a, b) => teKreis(a) - teKreis(b) || a.In - b.In)) {
       // In einem neuen Verteiler sind auch die Sicherungen neu
       if (!neu.has(q.kreis.wurzel) && !neu.has(q.kreis.verteiler)) continue;
-      const pole = q.dreiphasig ? 3 : 1;
+      const pole = teKreis(q);
       if (q.kreis.speist != null) dazu(`vorsicherung-${q.In}`, 'Verteiler', `Vorsicherung für Unterverteiler ${k(q.In)} A, 3-polig`, 1);
       else dazu(`ls-${pole}x${q.In}${q.kennlinie ? '-' + q.kennlinie : ''}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig${q.kennlinie ? ', Kennlinie ' + q.kennlinie : ''}`, 1);
     }

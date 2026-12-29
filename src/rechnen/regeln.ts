@@ -65,6 +65,10 @@ export interface Regeln {
     nennstromRelais: number;
     /** Platzbedarf im Verteiler in Teilungseinheiten */
     teRelais: number;
+    /** Zeitschaltuhr, Vorrangschaltung und größte Last eines Dimmers in W; fehlen vor Version 0.25 */
+    teUhr?: number;
+    teVorrang?: number;
+    leistungDimmer?: number;
   };
   /** Motoranlauf. Fehlt in Regeldateien, die älter als Version 0.14 sind. */
   motoren?: {
@@ -248,6 +252,7 @@ export function regelnPruefen(x: unknown): Regeln {
       for (const x of w as number[][]) if (zahl(x[1], 'hausanschluss.gleichzeitigkeitWohnungen') > 1) fehler('hausanschluss.gleichzeitigkeitWohnungen darf höchstens 1 sein');
     }
   }
+  for (const k of ['teUhr', 'teVorrang', 'leistungDimmer']) { const v = (r.schaltungen as Record<string, unknown> | undefined)?.[k]; if (v !== undefined && !Number.isInteger(zahl(v, 'schaltungen.' + k))) fehler(`schaltungen.${k} muss eine ganze Zahl sein`); }
   const teBus = r.schaltungen === undefined ? undefined : (r.schaltungen as Record<string, unknown>).teBusversorgung;
   if (teBus !== undefined && !Number.isInteger(zahl(teBus, 'schaltungen.teBusversorgung'))) fehler('schaltungen.teBusversorgung muss eine ganze Zahl sein');
   if (r.kurzschluss !== undefined) {

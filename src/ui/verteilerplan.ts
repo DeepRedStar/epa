@@ -2,7 +2,7 @@
 import type { Aussenleiter, Belegung, WandGeraet } from '../modell/typen';
 import { relaisWort } from '../rechnen/schaltungen';
 import { finden, geraet, geraetName, neueId } from '../modell/projekt';
-import { kreisVerschieben, aufschrift, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
+import { kreisVerschieben, aufschrift, leiterText, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
 import { $, esc, farbe, kurz, toast, zahl } from './hilfen';
 import { aendern, z, zeichnen } from './zustand';
 import { anschlussBild, HAK } from './anschluss';
@@ -44,7 +44,7 @@ export const automatik = () => aendern(() => { delete halter().belegung; });
 export const fiHinzufuegen = () => belegungAendern((b) => { b.fis.push({ id: neueId(z.S), In: z.regeln!.verteiler.fiMindestNennstrom, kreise: [] }); });
 
 function sicherung(k: VKreis) {
-  const leiter = k.dreiphasig ? 'L1 L2 L3' : 'L' + z.verteiler!.leiter[k.id], stufe = z.pruefung!.kreise[k.nr].stufe;
+  const leiter = leiterText(k, z.verteiler!.leiter[k.id], ' '), stufe = z.pruefung!.kreise[k.nr].stufe;
   return `<button class="ls" data-ls="${k.id}" style="--te:${teKreis(k)};--kreis:${farbe(k.nr, '')}" aria-pressed="${z.sel === k.id}" aria-label="Stromkreis ${k.nr + 1}, ${esc(kreisName(k))}, ${aufschrift(k)}, ${leiter}"><b>${k.nr + 1}</b><span class="hebel"></span><strong>${aufschrift(k)}</strong><small>${leiter}</small>${stufe === 'ok' ? '' : `<i class="stufe ${stufe}"></i>`}</button>`;
 }
 

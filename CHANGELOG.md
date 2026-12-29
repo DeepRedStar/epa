@@ -2,6 +2,22 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.25.0 – 2026-12-29
+
+Weitere Schaltungen und Stromlaufpläne. [Mehr dazu](docs/schaltungen.md)
+
+### Neu
+
+- Dimmer, Bewegungsmelder und Zeitschaltung mit Prüfung, Adern, Platz im Verteiler und Material
+- Stromlaufplan je Schaltung, am Bildschirm und in den Unterlagen
+- Zweiphasige Geräte, zum Beispiel Kochfelder
+- Vorrangschaltung: Ein großes Gerät ist aus, solange ein anderes läuft. In der Leistungsbilanz zählt dann nur das größere
+- Hauptleitung, Zählerplatz und Schutzgerät vor dem Zähler in der Materialliste
+
+### Geändert
+
+- Im Bestand steht ein Hinweis, dass Hauptleitung und Zählerplatz nicht enthalten sind
+
 ## 0.24.0 – 2026-12-29
 
 Erdung, Schutzgeräte und Ausstattung. [Mehr dazu](docs/schutz.md)

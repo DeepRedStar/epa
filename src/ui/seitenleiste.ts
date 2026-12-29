@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { leiterText } from '../rechnen/verteiler';
 import { ausstattungFelder, schutzEingabe, schutzFelderAnlage, schutzKlick, schutzZeile } from './schutz';
 import { brandFeld, durchfuehrungListe, kabelEingabe, kabelKlick, kabelLeiste, kabelToggle, kanalFelder, kanalTitel, nummerFeld, steigKanal } from './kabel';
 import { netzEingabe, netzFelder, netzKlick, netzleitungFelder, netzLeitungsliste, netzPruefliste, netzTitel, netzWahl, nutzungFeld } from './netz';
@@ -66,7 +67,7 @@ function geraetFelder(d: Geraet) {
     const annahme = z.regeln?.annahmeLeistung[d.t];
     h += '<h3>Anschluss</h3>' + zwei(
       feld('p', motor ? 'Leistung an der Welle in W' : 'Leistung in W', d.p, 1, 100000, 1, annahme ? `Annahme ${annahme}` : ''),
-      auswahl('ph', 'Phasen', [[1, 'Einphasig'], [3, 'Dreiphasig']], d.ph ?? 1),
+      auswahl('ph', 'Phasen', [[1, 'Einphasig'], ...(d.t === 'big' && !motor && !d.antrieb ? [[2, 'Zweiphasig'] as [number, string]] : []), [3, 'Dreiphasig']], d.ph ?? 1),
     ) + feld('cos', 'Leistungsfaktor cos φ', motor ? d.cos : d.cos ?? 1, 0.1, 1);
     if (d.t === 'big') h += grossFelder(d) + meldungen(z.pruefung?.geraete.get(d.id) ?? []);
   }
@@ -114,7 +115,7 @@ function einbauFelder() {
   const i = e.gruppen.findIndex((g) => g.kreise.includes(k));
   return notiz(esc(kreisName(k))) + zwei(
     auswahl('vfi', 'Schutz durch', [...e.gruppen.flatMap((g, j): [string, string][] => (g.fi ? [[String(j), `FI ${j + 1}`]] : [])), ['ohne', 'Ohne FI']], e.gruppen[i].fi ? String(i) : 'ohne'),
-    k.dreiphasig ? auswahl('', 'Außenleiter', [['', 'L1, L2, L3']], '') : auswahl('vleiter', 'Außenleiter', [[1, 'L1'], [2, 'L2'], [3, 'L3']], e.leiter[k.id]),
+    k.dreiphasig ? auswahl('', 'Außenleiter', [['', 'L1, L2, L3']], '') : auswahl('vleiter', 'Außenleiter', ([1, 2, 3] as const).map((L): [number, string] => [L, leiterText(k, L)]), e.leiter[k.id]),
   );
 }
 
@@ -293,7 +294,7 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
@@ -433,7 +434,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
       if (k === 'name') d.name = text;
       else if (k === 'p') { if (text) d.p = v; else delete d.p; }
       else if (k === 'cos') { if (text && (v < 1 || motorVon(d))) d.cos = v; else delete d.cos; }
-      else if (k === 'ph') d.ph = text === '3' ? 3 : 1;
+      else if (k === 'ph') d.ph = text === '3' ? 3 : text === '2' ? 2 : 1;
       else if (d.t !== 'lamp' && (k === 'h' || k === 's')) d[k] = v;
     }
   });

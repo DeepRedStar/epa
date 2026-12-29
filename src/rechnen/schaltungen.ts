@@ -1,11 +1,12 @@
 /** Prüft Schaltgruppen: Zusammensetzung, gemeinsamer Stromkreis und Belastung der Schalter. */
+import { vorrangRelais } from './vorrang';
 import { schutzgeraete } from './schutz';
 import { istNeu } from '../modell/bestand';
 import type { Projekt, Schaltgruppe } from '../modell/typen';
 import type { Stromkreise } from '../modell/leitungswege';
 import { antriebVon } from '../modell/grossgeraete';
 import { geraet, geraetName } from '../modell/projekt';
-import { kennung, mitTaster, ohneNetz, STEUERUNG, NACHLAUF, SCHALTUNGEN, schalterArt } from '../modell/schaltung';
+import { nurMelder, kennung, mitTaster, ohneNetz, STEUERUNG, NACHLAUF, SCHALTUNGEN, schalterArt } from '../modell/schaltung';
 import type { Regeln } from './regeln';
 import { passt, schlimmste, strom, zahlText, type Meldung, type Stufe, type Verbraucher } from './stromkreis';
 
@@ -21,34 +22,43 @@ export interface SchaltPruefung {
 }
 export interface Relais {
   /** Gehört zu mindestens einem neuen Gerät */
-  neu: boolean; key: 'stromstoss' | 'treppenlicht' | 'aktor' | 'antriebsaktor' | 'funkaktor' | 'funkantriebsaktor' | 'busversorgung' | 'spd-typ1' | 'spd-typ2' | 'afdd'; name: string; kennung: string; te: number }
+  neu: boolean; key: 'stromstoss' | 'treppenlicht' | 'aktor' | 'antriebsaktor' | 'funkaktor' | 'funkantriebsaktor' | 'busversorgung' | 'spd-typ1' | 'spd-typ2' | 'afdd' | 'uhr' | 'dimmrelais' | 'dimmaktor' | 'funkdimmaktor' | 'vorrang'; name: string; kennung: string; te: number }
 
 /** Kurzes Wort für die Aufschrift im Verteiler */
-export const relaisWort = (k: Relais['key']) => (k === 'treppenlicht' ? 'Zeit' : k === 'stromstoss' ? 'Stoß' : k === 'busversorgung' ? 'Netzteil' : k === 'afdd' ? 'Brand' : k.startsWith('spd') ? 'Ableiter' : 'Aktor');
+export const relaisWort = (k: Relais['key']) => (k === 'treppenlicht' ? 'Zeit' : k === 'uhr' ? 'Uhr' : k === 'vorrang' ? 'Vorrang' : k === 'dimmrelais' ? 'Dimmer' : k === 'stromstoss' ? 'Stoß' : k === 'busversorgung' ? 'Netzteil' : k === 'afdd' ? 'Brand' : k.startsWith('spd') ? 'Ableiter' : 'Aktor');
 
 export function relaisIn(S: Projekt, kreise: Stromkreise, verteiler: number, r: Regeln): Relais[] {
   // Der Bus braucht eine Spannungsversorgung, sie sitzt im Hauptverteiler
   const bus = S.gruppen.filter((g) => g.steuerung === 'bus'), haupt = S.devs.find((d) => d.id === verteiler)?.t === 'board';
   const versorgung: Relais[] = bus.length && haupt ? [{ key: 'busversorgung', name: 'Spannungsversorgung für den Bus', kennung: 'Bus', te: r.schaltungen?.teBusversorgung ?? 4, neu: bus.some((g) => relais(S, g, r).neu) }] : [];
-  return schutzgeraete(S, kreise, verteiler, r).concat(versorgung, S.gruppen.flatMap((g) => {
-    const nr = (g.steuerung ? g.lasten : g.stellen).map((id) => kreise.vonGeraet.get(id)).find((x) => x != null);
+  return schutzgeraete(S, kreise, verteiler, r).concat(vorrangRelais(S, kreise, verteiler, r), versorgung, S.gruppen.flatMap((g) => {
+    const nr = (g.steuerung ? g.lasten : g.art === 'uhr' ? [...g.stellen, ...g.lasten] : g.stellen).map((id) => kreise.vonGeraet.get(id)).find((x) => x != null);
     return (g.steuerung || mitTaster(g.art)) && nr != null && kreise.liste[nr].verteiler === verteiler ? [relais(S, g, r)] : [];
   }));
 }
 const relais = (S: Projekt, g: Schaltgruppe, r: Regeln): Relais => ({
-  ...(g.steuerung ? { key: `${g.steuerung === 'funk' ? 'funk' : ''}${g.art === 'jalousie' ? 'antriebsaktor' : 'aktor'}` as 'aktor', name: `${g.steuerung === 'funk' ? 'Funkaktor' : 'Aktor'}, ein Kanal ${g.art === 'jalousie' ? 'Auf und Ab' : 'Schalten'}` }
-    : g.art === 'treppe' ? { key: 'treppenlicht' as const, name: `Treppenlicht-Zeitschalter, ${zahlText(g.zeit ?? NACHLAUF, 1).replace(',0', '')} min` } : { key: 'stromstoss' as const, name: 'Stromstoßschalter' }),
-  neu: [...g.stellen, ...g.lasten].some((id) => { const d = S.devs.find((x) => x.id === id); return !!d && istNeu(d); }), kennung: kennung(S, g), te: r.schaltungen?.teRelais ?? 1,
+  ...(g.steuerung ? { key: `${g.steuerung === 'funk' ? 'funk' : ''}${g.art === 'jalousie' ? 'antriebsaktor' : g.dimmen ? 'dimmaktor' : 'aktor'}` as 'aktor', name: `${g.steuerung === 'funk' ? 'Funkaktor' : 'Aktor'}, ein Kanal ${g.art === 'jalousie' ? 'Auf und Ab' : g.dimmen ? 'Dimmen' : 'Schalten'}` }
+    : g.art === 'treppe' ? { key: 'treppenlicht' as const, name: `Treppenlicht-Zeitschalter, ${zahlText(g.zeit ?? NACHLAUF, 1).replace(',0', '')} min` } : g.art === 'uhr' ? { key: 'uhr' as const, name: 'Zeitschaltuhr' } : g.dimmen ? { key: 'dimmrelais' as const, name: 'Dimmer für den Verteiler, mit Tastern' } : { key: 'stromstoss' as const, name: 'Stromstoßschalter' }),
+  neu: [...g.stellen, ...g.lasten].some((id) => { const d = S.devs.find((x) => x.id === id); return !!d && istNeu(d); }), kennung: kennung(S, g), te: (g.art === 'uhr' ? r.schaltungen?.teUhr : undefined) ?? r.schaltungen?.teRelais ?? 1,
 });
 
 export function schaltungenPruefen(S: Projekt, kreise: Stromkreise, sicherung: (nr: number) => number, r: Regeln): SchaltPruefung[] {
   return S.gruppen.map((g) => {
     const meldungen: Meldung[] = [], melde = (stufe: Stufe, text: string) => void meldungen.push({ stufe, text });
     const n = g.stellen.length, { name, stellen } = SCHALTUNGEN[g.art];
-    if (!n) melde('pruefen', 'Es fehlt eine Bedienstelle. Bis dahin gilt alles als dauerhaft versorgt.');
+    if (g.art === 'uhr') { if (g.uhr?.sonne || (g.uhr?.an && g.uhr.aus)) melde('ok', g.uhr.sonne ? 'Schaltet nach Sonnenuntergang und Sonnenaufgang' : `Schaltet von ${g.uhr.an} bis ${g.uhr.aus} Uhr`); else melde('pruefen', 'Schaltzeiten fehlen.'); }
+    else if (!n) melde('pruefen', 'Es fehlt eine Bedienstelle. Bis dahin gilt alles als dauerhaft versorgt.');
     else if (g.steuerung) melde('ok', `Über ${STEUERUNG[g.steuerung]}, geschaltet im Verteiler`);
     else if (g.art === 'jalousie' && n !== 1) melde('unzulaessig', 'Mehrere Bedienstellen für einen Antrieb brauchen Bus oder Funk. Zwei Schalter nebeneinander könnten Auf und Ab zugleich einschalten.');
-    else if ((g.art === 'aus' && n !== 1) || (g.art === 'wechsel' && n !== 2) || (g.art === 'kreuz' && n < 3)) melde('unzulaessig', `${name} braucht ${stellen}, hier ${n === 1 ? 'ist es' : 'sind es'} ${n}.`);
+    else if ((g.art === 'aus' && n !== 1 && !nurMelder(g)) || (g.art === 'wechsel' && n !== 2) || (g.art === 'kreuz' && n < 3)) melde('unzulaessig', `${name} braucht ${stellen}, hier ${n === 1 ? 'ist es' : 'sind es'} ${n}.`);
+    if (g.melder?.length && !g.steuerung && !mitTaster(g.art) && !nurMelder(g)) melde('unzulaessig', 'Bewegungsmelder und Schalter vertragen sich so nicht. Mit „Treppenlicht“ und Tastern geht beides zusammen.');
+    if (g.dimmen) {
+      if (g.lasten.some((id) => geraet(S, id)?.t !== 'lamp')) melde('unzulaessig', 'Gedimmt werden dürfen nur Leuchten, keine Steckdosen oder Geräte.');
+      if (!g.steuerung && (g.art === 'treppe' || g.art === 'uhr' || g.art === 'jalousie' || g.melder?.length)) melde('unzulaessig', 'Diese Schaltung lässt sich nicht dimmen. Möglich sind Schalter, Stromstoßschaltung, Bus und Funk.');
+      const W = g.lasten.reduce((s, id) => s + (geraet(S, id)?.p ?? r.annahmeLeistung.lamp), 0), max = r.schaltungen?.leistungDimmer;
+      if (max != null) melde(W > max + 1e-9 ? 'unzulaessig' : 'ok', `Dimmer: ${zahlText(W, 0)} W von höchstens ${zahlText(max, 0)} W. Leuchtmittel und Dimmer müssen zusammenpassen.`);
+      else melde('pruefen', 'Die Regeldatei nennt keine Höchstlast für Dimmer.');
+    }
     if (!g.lasten.length) melde('pruefen', 'Es ist noch nichts zugeordnet, das geschaltet wird.');
     if (g.stellen.some((id) => schalterArt(S, id)?.unpassend)) melde('unzulaessig', 'Eine Bedienstelle gehört zu Schaltungen, die ein einzelnes Gerät nicht gemeinsam schalten kann. Bitte einen zweiten Schalter setzen.');
 
@@ -68,9 +78,9 @@ export function schaltungenPruefen(S: Projekt, kreise: Stromkreise, sicherung: (
     const kreis = angeschlossen.length === 1 ? angeschlossen[0] : null;
 
     const lasten = g.lasten.map((id) => geraet(S, id)!), I = lasten.reduce((s, d) => s + strom({ name: '', art: d.t as Verbraucher['art'], p: d.p, ph: d.ph, cos: d.cos }, r), 0);
-    if (lasten.some((d) => d.ph === 3)) melde('unzulaessig', 'Dreiphasige Geräte lassen sich so nicht schalten, dafür ist ein Schütz nötig.');
+    if (lasten.some((d) => (d.ph ?? 1) > 1)) melde('unzulaessig', 'Mehrphasige Geräte lassen sich so nicht schalten, dafür ist ein Schütz nötig.');
     if (!r.schaltungen) melde('pruefen', 'Die Regeldatei enthält keine Werte für Schalter, ihre Belastung ist nicht geprüft.');
-    else if (n && lasten.length) {
+    else if ((n || g.art === 'uhr') && lasten.length) {
       const taster = mitTaster(g.art) || !!g.steuerung, was = g.steuerung ? 'Der Aktor' : taster ? 'Das Schaltgerät im Verteiler' : 'Der Schalter', grenze = taster ? r.schaltungen.nennstromRelais : r.schaltungen.nennstromSchalter;
       const A = (v: number) => zahlText(v).replace(',0', '');
       if (!passt(I, grenze)) melde('unzulaessig', `${was} trägt höchstens ${A(grenze)} A, angeschlossen sind ${A(I)} A.`);

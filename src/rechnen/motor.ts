@@ -14,7 +14,7 @@ export const KENNLINIEN: Kennlinie[] = ['B', 'C', 'D'];
 export function aufnahme(d: Geraet, r: Regeln): number | undefined {
   const m = motorVon(d), stab = energieVon(d)?.heizstab ?? 0;
   if (!m) return d.p == null ? undefined : d.p + stab;
-  if (m.I != null) return (d.ph === 3 ? Math.sqrt(3) * r.spannung.dreiphasig : r.spannung.einphasig) * m.I * (d.cos ?? 1) + stab;
+  if (m.I != null) return (d.ph === 3 ? Math.sqrt(3) * r.spannung.dreiphasig : (d.ph ?? 1) * r.spannung.einphasig) * m.I * (d.cos ?? 1) + stab;
   return d.p == null ? undefined : d.p / (m.eta ?? 1) + stab;
 }
 

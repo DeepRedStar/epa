@@ -109,7 +109,7 @@ rechnet die App nicht und nennt den Fehler.
 | `annahmeLeistung` | Leistung in W für Geräte ohne Angabe |
 | `verteiler` | FI-Pflicht je Geräteart, FI-Nennströme, Höchst- und Mindestzahlen, Reihengröße, Reserve |
 | `unterverteiler` | Gleichzeitigkeit, Mindestwerte und Spannungsfallanteil der Zuleitung in %. Darf in älteren Dateien fehlen |
-| `schaltungen` | Höchststrom für Schalter und für Schaltgeräte im Verteiler in A, deren Platz in Teilungseinheiten. Darf in älteren Dateien fehlen |
+| `schaltungen` | Höchststrom für Schalter und für Schaltgeräte im Verteiler in A, deren Platz in Teilungseinheiten. Darf in älteren Dateien fehlen. Seit Version 0.25 auch Zeitschaltuhr, Vorrangschaltung und Dimmer |
 | `motoren` | Spannungsfall beim Anlauf in % und je Kennlinie das Vielfache des Nennstroms, bis zu dem die Sicherung hält. Darf in älteren Dateien fehlen |
 | `hausanschluss` | Auswahl der Sicherungen in A, Gleichzeitigkeit, dieselbe nach Wohnungen als Zeilen `[ab Anzahl, Faktor]`, Warnschwelle, Toleranz bei Überlast, Spannungsfall der Hauptleitung in %. Darf in älteren Dateien fehlen |
 | `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |

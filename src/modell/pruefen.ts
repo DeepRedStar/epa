@@ -45,7 +45,7 @@ const oeffnungLesen = (x: unknown): Oeffnung => {
 const reihenLesen = (v: unknown) => ganz(v, 'Reihen', 1, 100);
 const elektrischLesen = (o: Obj, was: string) => ({
   ...optional(o, 'name', (v) => text(v, was)), ...optional(o, 'p', (v) => zahl(v, was, 0, 1e6)),
-  ...optional(o, 'ph', (v) => einer(v, [1, 3] as const, was)), ...optional(o, 'cos', (v) => zahl(v, was, 0.01, 1)),
+  ...optional(o, 'ph', (v) => einer(v, [1, 2, 3] as const, was)), ...optional(o, 'cos', (v) => zahl(v, was, 0.01, 1)),
   ...optional(o, 'ip', (v) => (typeof v === 'string' && /^[0-6X][0-9X]$/.test(v) ? v : fehler('Schutzart'))), ...optional(o, 'sk', (v) => einer(v, [1, 2, 3] as const, was)),
 });
 const motorLesen = (x: unknown): Motor => {
@@ -92,6 +92,7 @@ const geraetLesen = (x: unknown): Geraet => {
   return {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch, ...statusLesen(o),
+    ...(o.t === 'big' ? optional(o, 'vorrang', (v) => ganz(v, was)) : {}),
     ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...(o.erdung === true ? { erdung: true as const } : {}) } : {}),
   };
 };
@@ -180,14 +181,18 @@ const belegungLesen = (x: unknown): Belegung => {
     leiter: Object.fromEntries(Object.entries(obj(o.leiter, was)).map(([k, v]) => [ganz(+k, was), einer<Aussenleiter>(v, [1, 2, 3], was)])),
   };
 };
+const uhrLesen = (x: unknown): NonNullable<Schaltgruppe['uhr']> => {
+  const o = obj(x, 'Schaltung'), zeit = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : fehler('Uhrzeit'));
+  return { ...optional(o, 'an', zeit), ...optional(o, 'aus', zeit), ...(o.sonne === true ? { sonne: true as const } : {}) };
+};
 const gruppeLesen = (x: unknown): Schaltgruppe => {
   const o = obj(x, 'Schaltung'), was = 'Schaltung', ids = (v: unknown) => {
     const l = liste(v, was, (y) => ganz(y, was), 500);
     return new Set(l).size === l.length ? l : fehler(was);
   };
   return {
-    id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe', 'jalousie'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
-    ...optional(o, 'halb', ids), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
+    id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe', 'uhr', 'jalousie'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
+    ...optional(o, 'halb', ids), ...optional(o, 'melder', ids), ...(o.dimmen === true ? { dimmen: true as const } : {}), ...optional(o, 'uhr', uhrLesen), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
     ...optional(o, 'steuerung', (v) => einer(v, ['bus', 'funk'] as const, was)), ...(o.zentral === true ? { zentral: true as const } : {}), ...(o.waechter === true ? { waechter: true as const } : {}),
   };
 };
@@ -272,7 +277,7 @@ export function projektLesen(x: unknown): Projekt {
   if (S.netzleitungen?.some((l) => !netz.has(l.a) || !netz.has(l.b) || l.a === l.b)) fehler('Netzgerät fehlt');
   if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');
   const art = new Map(S.devs.map((d) => [d.id, d.t]));
-  if (S.gruppen.some((g) => g.stellen.some((id) => art.get(id) !== 'switch') || g.lasten.some((id) => !['lamp', 'socket', 'big'].includes(art.get(id)!)) || g.halb?.some((id) => !g.lasten.includes(id)))) fehler('Schaltung');
+  if (S.gruppen.some((g) => g.stellen.some((id) => art.get(id) !== 'switch') || g.lasten.some((id) => !['lamp', 'socket', 'big'].includes(art.get(id)!)) || g.halb?.some((id) => !g.lasten.includes(id)) || g.melder?.some((id) => !g.stellen.includes(id)))) fehler('Schaltung');
   return S;
 }
 

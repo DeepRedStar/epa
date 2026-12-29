@@ -42,6 +42,9 @@ export const SCHALTER_SYMBOLE: Record<SchalterArt, string> = {
   doppeltaster: '<circle r=".1"/><circle r=".045"/><path d="M0 -.1V.1"/>',
   jalousie: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.16 -.02V.16M-.21 .02L-.16 -.04L-.11 .02M-.21 .12L-.16 .18L-.11 .12"/>',
   bustaster: '<path d="M-.12 -.12H.12V.12H-.12z"/><circle r=".045"/>',
+  dimmer: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.2 .16H-.04L-.2 .02z"/>',
+  melder: '<path d="M-.13 .1H.13L0 -.12z"/><path d="M.12 -.1A.1 .1 0 0 1 .12 .04M.19 -.15A.17 .17 0 0 1 .19 .08"/>',
+  busmelder: '<path d="M-.12 -.12H.12V.12H-.12z"/><path d="M-.07 .06H.07L0 -.07z"/>',
   funktaster: '<path d="M-.12 -.12H.12V.12H-.12z"/><path d="M-.05 .05A.07 .07 0 0 1 .05 .05M-.08 0A.12 .12 0 0 1 .08 0"/>',
 };
 export const ANTRIEB = '<path d="M-.2 -.12H.2V-.04H-.2zM-.16 .03H.16M-.16 .09H.16M-.16 .15H.16"/>';

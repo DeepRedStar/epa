@@ -13,7 +13,7 @@ export interface Verbraucher {
   art: 'socket' | 'lamp' | 'big' | 'switch';
   /** Leistung in W; fehlt sie, gilt die Annahme der Regeldatei */
   p?: number;
-  ph?: 1 | 3;
+  ph?: 1 | 2 | 3;
   cos?: number;
   /** Faktor aus der Höchstlast des Raums, sonst 1 */
   f?: number;
@@ -64,6 +64,8 @@ export interface KreisErgebnis {
   A: number;
   duMax: number;
   dreiphasig: boolean;
+  /** Liegt auf zwei Außenleitern, zum Beispiel ein Herd */
+  zweiphasig?: true;
   teile: TeilErgebnis[];
 }
 
@@ -82,12 +84,13 @@ export function leistung(v: Verbraucher, r: Regeln) {
 /** Betriebsstrom eines Verbrauchers in A */
 export function strom(v: Verbraucher, r: Regeln) {
   const p = leistung(v, r), cos = v.cos ?? 1;
-  return v.ph === 3 ? p / (Math.sqrt(3) * r.spannung.dreiphasig * cos) : p / (r.spannung.einphasig * cos);
+  // Zweiphasig: je Außenleiter die halbe Leistung gegen den Neutralleiter
+  return v.ph === 3 ? p / (Math.sqrt(3) * r.spannung.dreiphasig * cos) : v.ph === 2 ? p / (2 * r.spannung.einphasig * cos) : p / (r.spannung.einphasig * cos);
 }
 
 /**
  * Spannungsfall in % für einen Querschnitt von 1 mm².
- * Einphasig ΔU = 2·I·l·cosφ/(κ·A), dreiphasig ΔU = √3·I·l·cosφ/(κ·A).
+ * Einphasig und vorsichtig auch zweiphasig ΔU = 2·I·l·cosφ/(κ·A), dreiphasig ΔU = √3·I·l·cosφ/(κ·A).
  */
 export function spannungsfall(v: Verbraucher, l: number, r: Regeln) {
   const [k, u] = v.ph === 3 ? [Math.sqrt(3), r.spannung.dreiphasig] : [2, r.spannung.einphasig];
@@ -117,7 +120,7 @@ export function schutzMeldungen({ Ib, In, Iz, A }: { Ib: number; In: number; Iz:
 /** `vor`: Spannungsfall in %, der bis zum Verteiler schon entstanden ist; null, wenn unbekannt */
 export function kreisBerechnen(teile: Teilstueck[], b: Bedingungen, r: Regeln, vor: number | null = 0): KreisErgebnis {
   const meldungen: Meldung[] = [], melde = (stufe: Stufe, text: string) => void meldungen.push({ stufe, text });
-  const lasten = teile.map((t) => t.last), dreiphasig = lasten.some((v) => v.ph === 3 && leistung(v, r) > 0);
+  const lasten = teile.map((t) => t.last), dreiphasig = lasten.some((v) => v.ph === 3 && leistung(v, r) > 0), zweiphasig = !dreiphasig && lasten.some((v) => v.ph === 2 && leistung(v, r) > 0);
 
   // Ströme und Spannungsfall je Teilstück: jedes trägt alles, was dahinter hängt
   const I = teile.map(() => 0), du1 = teile.map(() => 0);
@@ -143,7 +146,7 @@ export function kreisBerechnen(teile: Teilstueck[], b: Bedingungen, r: Regeln, v
   const Ib = lasten.reduce((s, v) => s + strom(v, r), 0) * b.gleich;
 
   // Belastbarkeit
-  const izVon = belastbarkeit(b, dreiphasig, r, melde), grenze = r.spannungsfall.grenzeProzent, duVor = vor ?? 0;
+  const izVon = belastbarkeit(b, dreiphasig || zweiphasig, r, melde), grenze = r.spannungsfall.grenzeProzent, duVor = vor ?? 0;
 
   // Sicherung und Querschnitt: Vorgabe des Nutzers oder kleinster passender Wert
   const mindest = r.mindestNennstrom[lasten.some((v) => v.art === 'socket' || v.steck) ? 'mitSteckdose' : 'sonst'];
@@ -161,8 +164,8 @@ export function kreisBerechnen(teile: Teilstueck[], b: Bedingungen, r: Regeln, v
   for (const v of lasten) {
     if (v.art === 'big' && v.p == null) melde('pruefen', `Leistung von „${v.name}“ fehlt, gerechnet mit ${z(leistung(v, r), 0)} W.`);
   }
-  if (dreiphasig && lasten.some((v) => v.ph !== 3 && leistung(v, r) > 0)) {
-    melde('pruefen', 'Ein- und dreiphasige Verbraucher gemischt: gerechnet, als lägen alle auf demselben Außenleiter.');
+  if (new Set(lasten.filter((v) => leistung(v, r) > 0).map((v) => v.ph ?? 1)).size > 1) {
+    melde('pruefen', 'Ein- und mehrphasige Verbraucher gemischt: gerechnet, als lägen alle auf demselben Außenleiter.');
   }
   schutzMeldungen({ Ib, In, Iz, A }, r, melde);
   if (vor == null) melde('pruefen', 'Die Zuleitung zum Unterverteiler hat keinen Weg, ihr Spannungsfall fehlt in der Rechnung.');
@@ -178,7 +181,7 @@ export function kreisBerechnen(teile: Teilstueck[], b: Bedingungen, r: Regeln, v
   const kreisweit = [...meldungen];
   meldungen.push(duMeldung(duMax));
   return {
-    stufe: schlimmste(meldungen.map((m) => m.stufe)), meldungen, Ib, In, Iz, A, duMax, dreiphasig,
+    stufe: schlimmste(meldungen.map((m) => m.stufe)), meldungen, Ib, In, Iz, A, duMax, dreiphasig, ...(zweiphasig ? { zweiphasig } : {}),
     teile: teile.map((t, i) => {
       const eigene: Meldung = unbekannt[i]
         ? { stufe: 'pruefen', text: 'Länge unbekannt, Spannungsfall nicht berechenbar.' }
