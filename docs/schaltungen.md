@@ -15,6 +15,7 @@ Kennbuchstaben, der im Plan an den Geräten steht.
 | Kreuzschaltung | ab 3 | außen Wechselschalter, dazwischen Kreuzschalter |
 | Stromstoßschaltung | beliebig viele | Taster, Stromstoßschalter im Verteiler |
 | Treppenlicht | beliebig viele | Taster, Zeitschalter im Verteiler, voreingestellt 3 Minuten |
+| Auf und Ab, verriegelt | 1 | Jalousieschalter; nur für Antriebe am Fenster |
 
 - Gehört ein Schalter zu zwei Schaltungen, wird er zum Serien-, Doppelwechsel- oder Doppeltaster. Ein Kreuzschalter lässt sich
   so nicht kombinieren.
@@ -33,12 +34,35 @@ Ein Leiter liegt in jeder Leitung, auf deren beiden Seiten er gebraucht wird:
 | Korrespondierende, je zwei | zwischen zwei aufeinanderfolgenden Schaltern |
 | Geschalteter Leiter | letzter Schalter und Lasten; bei Tastern Verteiler und Lasten |
 | Tasterleiter | Verteiler und alle Taster |
+| Auf und Ab | Schalter und Antrieb, zwei Leiter statt des Außenleiters |
 
 Verlegt werden Mantelleitungen mit 3, 4, 5 oder 7 Adern, 7 nur bis 2,5 mm². Reicht eine Leitung nicht, nimmt die App mehrere
 und meldet „Prüfen“. Jede hat einen eigenen Schutzleiter.
 
 Liegt der Schalter nicht auf dem direkten Weg zur Last, läuft der Strom über den Schalter und zurück. Der Spannungsfall
 rechnet mit dem Mittel aus der Länge des Außenleiters und des Neutralleiters.
+
+
+## Rollladen, Jalousie, Markise
+
+Ein Antrieb ist ein Großgerät mit der Angabe „Antrieb am Fenster“. Die App prüft:
+
+- Zwei Schalter für einen Antrieb sind nicht zulässig, dafür braucht es Bus oder Funk.
+- Mehrere Antriebe an einem Schalter: „Prüfen“, nur mit Trennrelais oder Erlaubnis des Herstellers.
+- Jalousie und Markise ohne Wind- oder Sonnenwächter: „Prüfen“.
+- Fenster im Rettungsweg muss sich ohne Strom öffnen lassen.
+
+## Bus und Funk
+
+Je Schaltung lässt sich wählen, ob der Schalter selbst schaltet oder über Bus oder Funk nur sendet. Dann schaltet ein Aktor
+im Verteiler. Der Taster braucht keine Leitung aus dem Stromkreis, die Last bekommt ihren geschalteten Leiter direkt vom
+Verteiler. Beim Bus kommt eine Spannungsversorgung in den Hauptverteiler.
+
+„Varianten vergleichen“ verlegt das Projekt auf einer Kopie einmal mit Schaltern und einmal mit Bus und stellt Leitung,
+Stromkreise, Platz im Verteiler und Preis gegenüber.
+
+Vereinfacht: Jede Leitung vom Verteiler zählt als eigener Stromkreis, auch wenn mehrere Aktorkanäle an einer Sicherung hängen
+könnten. Auch Funkaktoren sitzen im Verteiler, nicht in der Dose. Programmierung ist nicht vorgesehen.
 
 ## Klemmstellen
 

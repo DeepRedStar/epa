@@ -115,6 +115,7 @@ rechnet die App nicht und nennt den Fehler.
 | `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |
 | `pruefung` | Sollwerte im Prüfprotokoll: Schutzleiterwiderstand in Ω, Isolationswiderstand in MΩ, FI-Auslösezeit in ms, Vorschlag für die nächste Prüfung in Jahren. Darf in älteren Dateien fehlen |
 | `umgebung` | Schutzart je Raumart, Raumarten mit FI-Pflicht, Maße und Regeln der Schutzbereiche, Mindesttiefe für Erdkabel in m. Darf in älteren Dateien fehlen |
+| `schaltungen.teBusversorgung` | Platzbedarf der Bus-Spannungsversorgung in TE. Darf in älteren Dateien fehlen |
 | `energie` | Grenzen für Spannungsanhebung in % und Schieflast der Einspeisung in VA. Darf in älteren Dateien fehlen |
 | `anmeldung` | Schwellen für Anmeldungen aus Gesetz und Verordnung, mit Quelle und Stand. Keine Platzhalter. Darf in älteren Dateien fehlen |
 

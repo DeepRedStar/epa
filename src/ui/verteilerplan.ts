@@ -1,5 +1,6 @@
 /** Ansicht des Verteilers: Reiheneinbaugeräte je FI, verschiebbar mit Maus, Finger oder über die Seitenleiste. */
 import type { Aussenleiter, Belegung, WandGeraet } from '../modell/typen';
+import { relaisWort } from '../rechnen/schaltungen';
 import { finden, geraet, geraetName, neueId } from '../modell/projekt';
 import { kreisVerschieben, aufschrift, teKreis, type GruppenErgebnis, type VKreis } from '../rechnen/verteiler';
 import { $, esc, farbe, kurz, toast, zahl } from './hilfen';
@@ -72,7 +73,7 @@ export function verteilerZeichnen() {
   const fokus = flaeche.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ls : undefined;
   flaeche.innerHTML = reiter() + `<div class="leiter" aria-label="Belastung der Außenleiter">${e.strom.map((s, i) => `<span>L${i + 1}</span><i><i style="width:${(s / max) * 100}%"></i></i><b>${zahl(s, 1)} A</b>`).join('')}</div>`
     + e.gruppen.map(gruppe).join('')
-    + (e.relais.length ? `<section class="gruppe"><header><h3>Schaltgeräte</h3></header><div class="schiene">${e.relais.map((x) => `<div class="fi" style="--te:${Math.max(2, x.te)}"><b>${x.kennung}</b><strong>${x.key === 'treppenlicht' ? 'Zeit' : 'Stoß'}</strong></div>`).join('')}</div>${e.relais.map((x) => `<p class="note">${x.kennung}: ${esc(x.name)}</p>`).join('')}</section>` : '') + '<button data-fi-neu>FI hinzufügen</button>';
+    + (e.relais.length ? `<section class="gruppe"><header><h3>Schaltgeräte</h3></header><div class="schiene">${e.relais.map((x) => `<div class="fi" style="--te:${Math.max(2, x.te)}"><b>${x.kennung}</b><strong>${relaisWort(x.key)}</strong></div>`).join('')}</div>${e.relais.map((x) => `<p class="note">${x.kennung}: ${esc(x.name)}</p>`).join('')}</section>` : '') + '<button data-fi-neu>FI hinzufügen</button>';
   if (z.nurLesen) for (const x of flaeche.querySelectorAll<HTMLButtonElement>('select,[data-fi-weg],[data-fi-neu]')) x.disabled = true;
   if (fokus) flaeche.querySelector<HTMLElement>(`[data-ls="${fokus}"]`)?.focus({ preventScroll: true });
 }

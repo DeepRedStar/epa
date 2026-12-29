@@ -3,6 +3,7 @@ import type { Geraet, Projekt, Punkt, WandGeraet } from './typen';
 import { abstand, anStelle } from './geometrie';
 import { geschoss, geschossVon } from './geschosse';
 import { geraet, istVerteiler, naechsteWand, neueId, verbunden, verteiler, wand } from './projekt';
+import { ohneNetz } from './schaltung';
 import { raumVon } from './raeume';
 
 /** Abzweigdosen sitzen in der oberen Installationszone */
@@ -14,7 +15,7 @@ const leitung = (S: Projekt, a: number, b: number) => { if (!verbunden(S, a, b))
 
 /** Geräte, die über gemeinsame Schalter zusammenhängen, in der Reihenfolge der Leitung: erst Bedienstellen, dann Lasten */
 function zusammen(S: Projekt): number[][] {
-  const offen = new Set(S.gruppen), r: number[][] = [];
+  const offen = new Set(S.gruppen.filter((g) => !g.steuerung)), r: number[][] = S.gruppen.filter((g) => g.steuerung && g.lasten.length).map((g) => [...g.lasten]);
   for (const start of S.gruppen) {
     if (!offen.delete(start)) continue;
     const teil = [start];
@@ -74,8 +75,13 @@ export function offeneAnschliessen(S: Projekt) {
     const nah = orte.filter((o) => geschossVon(S, o) === g).sort((x, y) => entfernung(S, x, d) - entfernung(S, y, d))[0];
     leitung(S, nah?.id ?? b.id, id);
   };
+  const rollladen = new Map<number, number>(), vonHand = new Set(S.gruppen.filter((g) => g.art === 'jalousie' && !g.steuerung).flatMap((g) => g.stellen));
   for (const ids of zusammen(S)) {
     if (ids.every((id) => verbunden(S, b.id, id))) continue;
+    // Antriebe brauchen wenig Strom: Ihre Schalter hängen je Geschoss hintereinander an einem Stromkreis
+    const g = geschossVon(S, geraet(S, ids[0])!), vor = vonHand.has(ids[0]) && !dosen ? rollladen.get(g) : undefined;
+    if (vonHand.has(ids[0])) rollladen.set(g, ids[0]);
+    if (vor != null) { leitung(S, vor, ids[0]); ids.forEach((id, i) => { if (i) leitung(S, ids[i - 1], id); }); continue; }
     if (dosen && ids.length > 1) {
       const erste = S.devs.length;
       ueberDosen(S, ids);
@@ -83,7 +89,7 @@ export function offeneAnschliessen(S: Projekt) {
       speisen(S.devs[erste]?.id ?? ids[0]);
     } else { ids.forEach((id, i) => { if (i) leitung(S, ids[i - 1], id); }); speisen(ids[0]); }
   }
-  for (const d of [...S.devs]) if (!istVerteiler(d)) speisen(d.id);
+  for (const d of [...S.devs]) if (!istVerteiler(d) && !ohneNetz(S, d)) speisen(d.id);
 }
 
 /** Verwirft alle Leitungen und Abzweigdosen und schließt neu an, zum Beispiel nach dem Wechsel der Klemmstelle. */

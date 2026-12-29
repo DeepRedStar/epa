@@ -1,6 +1,7 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
 import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
+import { ohneNetz } from '../modell/schaltung';
 import { raumVon } from '../modell/raeume';
 import { dosenHoehe } from '../modell/anschliessen';
 import { anStelle, laenge, oeffnungHoehe, type Projektion } from '../modell/geometrie';
@@ -73,7 +74,7 @@ export function geschossWaehlen(g: number) {
   zeichnen();
 }
 
-export const offeneGeraete = () => z.E.devs.filter((d) => d.t !== 'board' && !z.kreise.vonGeraet.has(d.id));
+export const offeneGeraete = () => z.E.devs.filter((d) => d.t !== 'board' && !ohneNetz(z.E, d) && !z.kreise.vonGeraet.has(d.id));
 
 const verteilerOk = () => !!z.pruefung?.verteiler.every((v) => v.stufe === 'ok');
 

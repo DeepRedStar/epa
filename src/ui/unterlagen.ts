@@ -5,10 +5,11 @@ import { bestandInhalt } from './bestand';
 import { geschossSicht, steigpunkte } from '../modell/geschosse';
 import { dicke } from '../modell/geometrie';
 import { GERAETE } from '../modell/projekt';
-import { gruppenVon, kennung, NACHLAUF, SCHALTER, schalterArt, SCHALTUNGEN, type SchalterArt } from '../modell/schaltung';
+import { gruppenVon, kennung, NACHLAUF, SCHALTER, schalterArt, SCHALTUNGEN, STEUERUNG, type SchalterArt } from '../modell/schaltung';
 import { betrag, type Materialliste, type Position } from '../rechnen/material';
 import type { VerteilerPruefung } from '../rechnen/pruefung';
 import { aufnahme } from '../rechnen/motor';
+import { relaisWort } from '../rechnen/schaltungen';
 import { strom } from '../rechnen/stromkreis';
 import { ENERGIE, nurErzeuger } from '../modell/energie';
 import { ANLAUF, MOTORSCHUTZ } from '../modell/grossgeraete';
@@ -17,7 +18,7 @@ import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { energieInhalt, hatEnergie } from './energie';
 import { anschlussTabellen } from './anschluss';
 import { geraetOrtName } from './schaltleiste';
-import { statusZeichen, geraetSvg, GESCHALTET, QUELLEN, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
+import { statusZeichen, geraetSvg, GESCHALTET, ANTRIEB, QUELLEN, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
 import { z } from './zustand';
 
@@ -74,7 +75,8 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
   const eintrag = (bild: string, name: string, h: number) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${bild}</svg>${name}${h ? `, ${meter(h)}` : ''}</span>`;
   const schalter = new Set(S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus'));
   const quellen = (['pv', 'speicher'] as const).filter((a) => S.devs.some((d) => d.t === 'big' && d.energie?.art === a)).map((a) => eintrag(QUELLEN[a]!, ENERGIE[a], 0)).join('');
-  const legende = quellen + arten.map((t) => (t === 'switch'
+  const antrieb = S.devs.some((d) => d.t === 'big' && d.antrieb) ? eintrag(ANTRIEB, 'Antrieb für Rollladen oder Sonnenschutz', 0) : '';
+  const legende = quellen + antrieb + arten.map((t) => (t === 'switch'
     ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], GERAETE.switch.hoehe)).join('')
     : eintrag(SYMBOLE[t], GERAETE[t].name, GERAETE[t].hoehe) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
     + (mehrere && steigpunkte(z.S).length ? `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true"><circle r=".17"/>${STEIG}</svg>Steigpunkt in andere Geschosse</span>` : '');
@@ -96,7 +98,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
       ...g.kreise.map((k) => ({ te: teKreis(k), oben: String(k.nr + 1), unten: aufschrift(k), farbe: farbe(k.nr, '') })),
     ];
   });
-  teile.push(...e.relais.map((x) => ({ te: x.te, oben: x.kennung, unten: x.key === 'treppenlicht' ? 'Zeit' : 'Stoß', farbe: 'var(--mute)' })));
+  teile.push(...e.relais.map((x) => ({ te: x.te, oben: x.kennung, unten: relaisWort(x.key), farbe: 'var(--mute)' })));
   const plaetze = platzieren(teile.map((t) => t.te), proReihe), reihen = Math.max(e.reihen, ...plaetze.map((p) => p.reihe + 1));
   const ansicht = `<svg class="schrank" viewBox="0 0 ${proReihe * 10 + 2} ${reihen * 27 + 1}" role="img" aria-label="Ansicht des Verteilers">${Array.from({ length: reihen }, (_, i) =>
     `<rect x="1" y="${i * 27 + 1}" width="${proReihe * 10}" height="24" fill="none" stroke="var(--line)" stroke-width=".4"/>`).join('')}${teile.map((t, i) => {
@@ -120,7 +122,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
 function schaltungsblatt(): Blatt {
   const p = z.pruefung!, name = (ids: number[]) => ids.map((id) => esc(geraetOrtName(id))).join('<br>') || 'fehlt';
   const zeilen = p.schaltungen.map((x) => {
-    const g = x.gruppe, zusatz = [g.art === 'treppe' ? `Nachlauf ${kurz(g.zeit ?? NACHLAUF)} min` : '', g.halb?.length ? 'Doppeldosen: eine Hälfte immer an' : '', ...x.meldungen.filter((m) => m.stufe !== 'ok').map((m) => m.text)].filter(Boolean);
+    const g = x.gruppe, zusatz = [g.steuerung ? `über ${STEUERUNG[g.steuerung]}` : '', g.zentral ? 'mit Zentralsteuerung' : '', g.waechter ? 'mit Wind- oder Sonnenwächter' : '', g.art === 'treppe' ? `Nachlauf ${kurz(g.zeit ?? NACHLAUF)} min` : '', g.halb?.length ? 'Doppeldosen: eine Hälfte immer an' : '', ...x.meldungen.filter((m) => m.stufe !== 'ok').map((m) => m.text)].filter(Boolean);
     return `<tr><td>${x.kennung}</td><td>${SCHALTUNGEN[g.art].name}</td><td>${name(g.stellen)}</td><td>${name(g.lasten)}</td><td>${x.kreis == null ? 'offen' : x.kreis + 1}</td><td>${zusatz.map(esc).join('<br>')}</td></tr>`;
   }).join('');
   return {

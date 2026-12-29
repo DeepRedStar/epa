@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.21.0 – 2026-12-29
+
+Rollladen, Sonnenschutz und Smart-Home (Paket H, Teil 1). [Mehr dazu](docs/schaltungen.md)
+
+### Neu
+
+- Antriebe für Rollladen, Jalousie und Markise, geschaltet mit „Auf und Ab, verriegelt“
+- Prüfung von Windschutz, Rettungsweg, Zentralsteuerung und mehreren Antrieben an einem Schalter
+- Schaltungen über Bus oder Funk: Taster ohne Stromkreis, Aktoren und Bus-Spannungsversorgung im Verteiler
+- Vergleich von Schaltern und Bus nach Leitung, Stromkreisen, Platz und Preis
+
+### Geändert
+
+- Schalter mehrerer Antriebe teilen sich beim automatischen Anschließen je Geschoss einen Stromkreis
+
 ## 0.20.0 – 2026-12-29
 
 Energietechnik (Paket G aus dem Erweiterungskonzept). [Mehr dazu](docs/energie.md)

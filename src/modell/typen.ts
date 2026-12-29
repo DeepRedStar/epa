@@ -62,6 +62,15 @@ interface Elektrisch {
 
 export type FiArt = 'A' | 'F' | 'B';
 
+/** Antrieb am Fenster: fährt auf und ab */
+export interface Antrieb {
+  art: 'rollladen' | 'jalousie' | 'markise';
+  /** Das Fenster gehört zum Rettungsweg */
+  rettung?: true;
+  /** Lässt sich bei Stromausfall von Hand oder mit Akku öffnen */
+  hand?: true;
+}
+
 export type EnergieArt = 'wallbox' | 'waermepumpe' | 'klima' | 'pv' | 'speicher';
 export interface Energie {
   art: EnergieArt;
@@ -124,6 +133,7 @@ export interface Geraetewerte extends Elektrisch {
   fi?: FiArt;
   motor?: Motor;
   energie?: Energie;
+  antrieb?: Antrieb;
 }
 /** Vorlage für einen Großverbraucher, aus dem Katalog oder von der Firma */
 export interface GeraeteVorlage extends Geraetewerte { id: string; name: string; h?: number }
@@ -209,7 +219,7 @@ export interface Leitung {
   kreis?: KreisVorgaben;
 }
 
-export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe';
+export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe' | 'jalousie';
 
 /** Bedienstellen und was sie schalten, unabhängig vom Verlauf der Leitungen */
 export interface Schaltgruppe {
@@ -217,12 +227,17 @@ export interface Schaltgruppe {
   art: SchaltungsArt;
   /** Schalter oder Taster; bei Wechsel- und Kreuzschaltung zählt die Reihenfolge */
   stellen: number[];
-  /** Leuchten und Steckdosen */
+  /** Leuchten, Steckdosen und Antriebe */
   lasten: number[];
   /** Doppelsteckdosen, bei denen eine Hälfte dauerhaft versorgt bleibt */
   halb?: number[];
   /** Nur Treppenlicht: Nachlaufzeit in Minuten */
   zeit?: number;
+  /** Smart-Home: Die Bedienstelle sendet, geschaltet wird im Verteiler. Fehlt es, schaltet der Schalter selbst. */
+  steuerung?: 'bus' | 'funk';
+  /** Nur Antriebe: gehört zur Zentralsteuerung, wird von einem Wind- oder Sonnenwächter geschützt */
+  zentral?: true;
+  waechter?: true;
 }
 
 export type Raumart = 'bad' | 'feucht' | 'keller' | 'garage' | 'werkstatt' | 'technik' | 'aussen' | 'sauna' | 'schwimmbad';

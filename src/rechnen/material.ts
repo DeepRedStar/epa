@@ -2,7 +2,7 @@
 import type { Geraet, Projekt, WandGeraet } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
-import { SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
+import { ohneNetz, SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
 import { istNeu, mitBestand } from '../modell/bestand';
 import { aufnahme } from './motor';
 import type { Regeln } from './regeln';
@@ -107,7 +107,7 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
     for (const v of p.verteiler) for (const x of v.relais) if (x.neu || neu.has(v.id)) dazu(x.key, 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
   }
 
-  const positionen = [...mengen.values()], offen = S.devs.filter((d) => d.t !== 'board').length - new Set(p.kreise.flatMap((q) => q.kreis.abschnitte.map((a) => a.nach))).size;
+  const positionen = [...mengen.values()], offen = S.devs.filter((d) => d.t !== 'board' && !ohneNetz(S, d)).length - new Set(p.kreise.flatMap((q) => q.kreis.abschnitte.map((a) => a.nach))).size;
   if (offen) hinweise.push(`${offen} ${offen === 1 ? 'Gerät ist' : 'Geräte sind'} nicht angeschlossen, die Leitung dafür fehlt in der Liste.`);
   if (p.verteiler.some((v) => v.id && !neu.has(v.id) && v.gruppen.some((g) => g.fi && g.kreise.some((x) => neu.has(x.id))))) hinweise.push('Im vorhandenen Verteiler zählt je Gruppe mit neuem Stromkreis ein neuer FI. Bitte streichen, wenn ein vorhandener weiterverwendet wird.');
   if (ohneWeg) hinweise.push(`${ohneWeg} ${ohneWeg === 1 ? 'Leitung hat' : 'Leitungen haben'} keinen Weg und fehlen in der Liste.`);

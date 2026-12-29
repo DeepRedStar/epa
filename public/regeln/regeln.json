@@ -36,7 +36,8 @@
   "schaltungen": {
     "nennstromSchalter": 10,
     "nennstromRelais": 16,
-    "teRelais": 1
+    "teRelais": 1,
+    "teBusversorgung": 5
   },
   "motoren": {
     "anlaufSpannungsfallProzent": 6,

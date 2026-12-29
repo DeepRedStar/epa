@@ -4,7 +4,8 @@ import { geschoss, geschossVon } from '../modell/geschosse';
 import { geraet, geraetName, neueId } from '../modell/projekt';
 import { raumVon } from '../modell/raeume';
 import { gruppenVon, halbEntfernen, istSchaltbar, kennung, mitgliedUmschalten, NACHLAUF, SCHALTER, schalterArt, SCHALTUNGEN, schaltungenVorschlagen } from '../modell/schaltung';
-import { esc, toast } from './hilfen';
+import { umstellen, variantenVergleichen, type Variante } from '../rechnen/varianten';
+import { esc, euro, toast } from './hilfen';
 import { werkzeugWaehlen } from './werkzeuge';
 import { aendern, z, zeichnen } from './zustand';
 
@@ -13,7 +14,7 @@ export const offeneGruppe = () => (z.tool === 'schalt' ? z.S.gruppen.find((g) =>
 
 /** Ein Gerät antippen: in die offene Schaltung aufnehmen oder herausnehmen, sonst seine Schaltung öffnen oder eine neue beginnen */
 export function schalten(d?: Geraet) {
-  if (!d || !istSchaltbar(d)) return toast(d ? 'Schaltbar sind Leuchten und Steckdosen.' : 'Bitte einen Schalter, eine Leuchte oder eine Steckdose antippen.');
+  if (!d || !istSchaltbar(d)) return toast(d ? 'Schaltbar sind Leuchten, Steckdosen und Antriebe am Fenster.' : 'Bitte einen Schalter, eine Leuchte oder eine Steckdose antippen.');
   const g = offeneGruppe(), da = gruppenVon(z.S, d.id);
   if (!g && da.length) return gruppeOeffnen(da[0].id);
   const vorher = d.t !== 'switch' && da.find((x) => x !== g);
@@ -45,19 +46,32 @@ export function gruppenListe() {
 
 const zeile = (id: number, auf: boolean, mehr = '') => `<div class="row"><span>${esc(geraetOrtName(id))}${mehr}</span><b>${auf ? `<button data-schalt="vor" data-id="${id}" aria-label="Weiter nach vorn">↑</button> ` : ''}<button data-schalt="raus" data-id="${id}" aria-label="Aus der Schaltung nehmen">×</button></b></div>`;
 
+const hakenFeld = (k: string, t: string, an?: boolean) => `<label class="chk"><input type="checkbox" id="f-${k}" data-schaltfeld="${k}"${an ? ' checked' : ''}>${t}</label>`;
+/** Ergebnis des letzten Vergleichs; jede Änderung am Projekt macht es ungültig */
+let vergleich: { stand: string; l: Variante[] } | null = null;
+const stand = () => JSON.stringify([z.S.devs, z.S.cables, z.S.gruppen, z.S.walls, z.S.preise, z.S.klemmen]);
+function variantenBereich() {
+  if (!z.S.gruppen.length || !z.regeln) return '';
+  const l = vergleich?.stand === stand() ? vergleich.l : null, zeile = (t: string, f: (v: Variante) => string) => `<tr><td>${t}</td>${l!.map((v) => `<td class="r">${f(v)}</td>`).join('')}</tr>`;
+  return '<h3>Schalter oder Smart-Home</h3>' + (l ? `<table><thead><tr><th></th>${l.map((v) => `<th class="r">${v.name}</th>`).join('')}</tr></thead><tbody>${zeile('Leitung', (v) => `${v.leitung} m`)}${zeile('Stromkreise', (v) => String(v.kreise))}${zeile('Platz im Verteiler', (v) => `${v.te} TE`)}${zeile('Schalter und Taster', (v) => String(v.schalter))}${zeile('Aktorkanäle', (v) => String(v.aktoren))}${zeile('Material netto', (v) => (v.summe ? euro(v.summe) : 'offen') + (v.ohnePreis ? '<br><small>Preise fehlen</small>' : ''))}</tbody></table><p class="note">Beide Varianten sind dafür frisch verlegt, Ihr Plan bleibt unverändert. Buslinie und Programmierung sind nicht enthalten.</p><div class="two"><button data-schalt="alle" data-wert="">Alle über Schalter</button><button data-schalt="alle" data-wert="bus">Alle über Bus</button></div>`
+    : '<button class="wide" data-schalt="vergleich">Varianten vergleichen</button>');
+}
 /** Bereich in der Seitenleiste, solange das Werkzeug „Schaltung“ gewählt ist */
 export function schaltungFelder(meldungen: (m: { stufe: 'ok' | 'pruefen' | 'unzulaessig'; text: string }[]) => string): string {
   const g = offeneGruppe();
   if (!g) {
     const frei = (t: 'switch' | 'lamp') => z.S.devs.some((d) => d.t === t && !gruppenVon(z.S, d.id).length);
-    return '<section><h2>Schaltungen</h2><p>Tippen Sie nacheinander alle Schalter und Leuchten an, die zusammengehören. Auch Steckdosen lassen sich schalten.</p>'
+    return '<section><h2>Schaltungen</h2><p>Tippen Sie nacheinander alle Schalter und Leuchten an, die zusammengehören. Auch Steckdosen und Rollläden lassen sich schalten.</p>'
       + (frei('switch') && frei('lamp') ? '<button class="go" data-schalt="vorschlagen">Je Raum vorschlagen</button><p class="note">Alle freien Schalter eines Raums schalten dessen freie Leuchten.</p>' : '')
-      + gruppenListe() + meldungen(z.pruefung?.ohneSchaltung ?? []) + '</section>';
+      + gruppenListe() + meldungen(z.pruefung?.ohneSchaltung ?? []) + variantenBereich() + '</section>';
   }
   const p = z.pruefung?.schaltungen.find((x) => x.gruppe === g), wahl = (Object.keys(SCHALTUNGEN) as SchaltungsArt[]).map((a) => `<option value="${a}"${a === g.art ? ' selected' : ''}>${SCHALTUNGEN[a].name}, ${SCHALTUNGEN[a].stellen}</option>`).join('');
   return `<section><h2>Schaltung ${kennung(z.S, g)}</h2><p>Weitere Schalter, Leuchten oder Steckdosen antippen. Noch einmal antippen nimmt sie wieder heraus.</p>`
     + `<label>Art<select id="f-schaltart" data-schaltfeld="art">${wahl}</select></label>`
     + (g.art === 'treppe' ? `<label>Nachlaufzeit in Minuten<input id="f-schaltzeit" data-schaltfeld="zeit" type="number" inputmode="decimal" min=".5" max="60" step=".5" value="${g.zeit ?? NACHLAUF}"></label>` : '')
+    + `<label>Geschaltet wird<select id="f-steuerung" data-schaltfeld="steuerung"><option value="">am Schalter oder Schaltgerät</option><option value="bus"${g.steuerung === 'bus' ? ' selected' : ''}>über Bus, zum Beispiel KNX</option><option value="funk"${g.steuerung === 'funk' ? ' selected' : ''}>über Funk</option></select></label>`
+    + (g.steuerung ? `<p class="note">Der ${g.steuerung === 'bus' ? 'Bustaster' : 'Funktaster'} sendet, der Aktor im Verteiler schaltet. Die Taster brauchen keine Leitung aus dem Stromkreis.</p>` : '')
+    + (g.art === 'jalousie' ? hakenFeld('zentral', 'Gehört zur Zentralsteuerung', g.zentral) + hakenFeld('waechter', 'Wind- oder Sonnenwächter vorhanden', g.waechter) : '')
     + `<h3>Bedienstellen</h3>${g.stellen.map((id, i) => zeile(id, i > 0 && (g.art === 'wechsel' || g.art === 'kreuz'))).join('') || '<p class="note">Noch keine</p>'}`
     + (g.art === 'kreuz' || g.art === 'wechsel' ? '<p class="note">Von oben nach unten so, wie die Leitung läuft. Der Strom kommt am ersten Schalter an.</p>' : '')
     + `<h3>Geschaltet wird</h3>${g.lasten.map((id) => zeile(id, false, geraet(z.S, id)!.t === 'socket' ? `<label class="chk"><input type="checkbox" id="halb${id}" data-schaltfeld="halb" data-id="${id}"${g.halb?.includes(id) ? ' checked' : ''}>Doppeldose, eine Hälfte immer an</label>` : '')).join('') || '<p class="note">Noch nichts</p>'}`
@@ -82,6 +96,8 @@ export function schaltKlick(b: HTMLButtonElement) {
     aendern(() => { n = schaltungenVorschlagen(z.S); });
     return toast(n ? `${n} ${n === 1 ? 'Schaltung' : 'Schaltungen'} angelegt. Bitte prüfen.` : 'In keinem Raum gibt es freie Schalter und Leuchten zusammen.');
   }
+  if (was === 'vergleich') { vergleich = { stand: stand(), l: variantenVergleichen(z.E, z.regeln!) }; return zeichnen(); }
+  if (was === 'alle') { aendern(() => umstellen(z.S.gruppen, (b.dataset.wert || undefined) as Schaltgruppe['steuerung'])); return toast('Umgestellt. Leitungen bleiben, bis Sie sie im Schritt „Leitungen“ neu verlegen.', 6000); }
   if (!g) return;
   aendern(() => {
     if (was === 'loeschen') { z.S.gruppen = z.S.gruppen.filter((x) => x !== g); z.gruppe = null; }
@@ -94,7 +110,9 @@ export function schaltEingabe(el: HTMLInputElement | HTMLSelectElement) {
   if (!g) return;
   const v = parseFloat(el.value);
   aendern(() => {
-    if (k === 'art') { g.art = el.value as SchaltungsArt; if (g.art !== 'treppe') delete g.zeit; }
+    if (k === 'art') { g.art = el.value as SchaltungsArt; if (g.art !== 'treppe') delete g.zeit; if (g.art !== 'jalousie') { delete g.zentral; delete g.waechter; } }
+    else if (k === 'steuerung') { if (el.value) g.steuerung = el.value as 'bus'; else umstellen([g]); }
+    else if (k === 'zentral' || k === 'waechter') { if ((el as HTMLInputElement).checked) g[k] = true; else delete g[k]; }
     else if (k === 'zeit') { if (Number.isFinite(v)) g.zeit = Math.max(0.5, Math.min(60, v)); }
     else if (k === 'halb') { const id = +el.dataset.id!; if ((el as HTMLInputElement).checked) (g.halb ??= []).push(id); else halbEntfernen(g, id); }
   });

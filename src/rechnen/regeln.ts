@@ -57,6 +57,8 @@ export interface Regeln {
   };
   /** Schalter und Schaltgeräte. Fehlt in Regeldateien, die älter als Version 0.13 sind. */
   schaltungen?: {
+    /** Platzbedarf der Spannungsversorgung für den Bus; fehlt vor Version 0.21 */
+    teBusversorgung?: number;
     /** Strom in A, den ein Schalter in der Wand schalten darf */
     nennstromSchalter: number;
     /** Dasselbe für Stromstoßschalter und Treppenlicht-Zeitschalter */
@@ -222,6 +224,8 @@ export function regelnPruefen(x: unknown): Regeln {
       for (const x of w as number[][]) if (zahl(x[1], 'hausanschluss.gleichzeitigkeitWohnungen') > 1) fehler('hausanschluss.gleichzeitigkeitWohnungen darf höchstens 1 sein');
     }
   }
+  const teBus = r.schaltungen === undefined ? undefined : (r.schaltungen as Record<string, unknown>).teBusversorgung;
+  if (teBus !== undefined && !Number.isInteger(zahl(teBus, 'schaltungen.teBusversorgung'))) fehler('schaltungen.teBusversorgung muss eine ganze Zahl sein');
   if (r.kurzschluss !== undefined) {
     const ks = objekt(r.kurzschluss, 'kurzschluss'), af = objekt(ks.ausloesefaktor, 'kurzschluss.ausloesefaktor'), de = ks.durchlassenergie;
     for (const k of ['erwaermungsfaktor', 'ausloesefaktorSicherung', 'schaltvermoegenKa', 'materialbeiwert', 'selektivFaktor', 'fiFehlerstrom', 'beruehrspannung']) zahl(ks[k], 'kurzschluss.' + k);

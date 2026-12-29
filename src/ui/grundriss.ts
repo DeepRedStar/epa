@@ -38,7 +38,11 @@ export const SCHALTER_SYMBOLE: Record<SchalterArt, string> = {
   kreuz: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.05 -.05L-.17 -.2L-.24 -.15M-.05 .05L-.17 .2L-.24 .15M.05 -.05L.17 -.2L.24 -.15"/>',
   taster: '<circle r=".1"/><circle r=".045"/>',
   doppeltaster: '<circle r=".1"/><circle r=".045"/><path d="M0 -.1V.1"/>',
+  jalousie: '<circle r=".07"/><path d="M.05 .05L.17 .2L.24 .15M-.16 -.02V.16M-.21 .02L-.16 -.04L-.11 .02M-.21 .12L-.16 .18L-.11 .12"/>',
+  bustaster: '<path d="M-.12 -.12H.12V.12H-.12z"/><circle r=".045"/>',
+  funktaster: '<path d="M-.12 -.12H.12V.12H-.12z"/><path d="M-.05 .05A.07 .07 0 0 1 .05 .05M-.08 0A.12 .12 0 0 1 .08 0"/>',
 };
+export const ANTRIEB = '<path d="M-.2 -.12H.2V-.04H-.2zM-.16 .03H.16M-.16 .09H.16M-.16 .15H.16"/>';
 /** Erzeuger und Speicher heben sich von Verbrauchern ab */
 export const QUELLEN: Partial<Record<EnergieArt, string>> = {
   pv: '<path d="M-.2 -.1H.2V.16H-.2zM-.2 .16L.2 -.1M-.14 0H-.04M.04 .1Q.07 .05 .1 .1T.16 .1"/>',
@@ -47,7 +51,7 @@ export const QUELLEN: Partial<Record<EnergieArt, string>> = {
 /** Zusatz an einer geschalteten Steckdose */
 export const GESCHALTET = '<path d="M.04 .06L.2 -.1L.25 -.05"/>';
 const symbol = (S: Projekt, d: Geraet) => (d.t === 'switch' ? SCHALTER_SYMBOLE[schalterArt(S, d.id)?.art ?? 'aus']
-  : d.t === 'big' && d.energie && QUELLEN[d.energie.art] ? QUELLEN[d.energie.art]! : SYMBOLE[d.t] + (d.t === 'socket' && gruppenVon(S, d.id).length ? GESCHALTET : ''));
+  : d.t === 'big' && d.antrieb ? ANTRIEB : d.t === 'big' && d.energie && QUELLEN[d.energie.art] ? QUELLEN[d.energie.art]! : SYMBOLE[d.t] + (d.t === 'socket' && gruppenVon(S, d.id).length ? GESCHALTET : ''));
 
 /** Was zusammengehört, gestrichelt verbunden und mit Kennbuchstaben. `S` darf nur ein Geschoss enthalten. */
 export const schaltungenSvg = (S: Projekt, offen?: Schaltgruppe) => S.gruppen.map((g) => {

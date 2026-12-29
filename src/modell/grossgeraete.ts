@@ -23,11 +23,12 @@ export const KATALOG: { titel: string; geraete: Eintrag[] }[] = [
   ] },
   { titel: 'Dreiphasig', geraete: [fest('Herd', 11000, 3), fest('Durchlauferhitzer', 21000, 3), fest('Sauna', 9000, 3), fest('CEE-Steckdose', 11000, 3, { steck: true, h: 1.15 })] },
   { titel: 'Ein- oder dreiphasig', geraete: [fest('Kochfeld', 7400, 3), fest('Wallbox', 11000, 3, { h: 1.15, dauer: true, energie: { art: 'wallbox' } }), fest('Wärmepumpe', 5000, 3, { dauer: true, energie: { art: 'waermepumpe' } }), fest('Klimaanlage', 2000, 1, { energie: { art: 'klima' } })] },
+  { titel: 'Rollladen und Sonnenschutz', geraete: ([['Rollladen', 'rollladen'], ['Jalousie', 'jalousie'], ['Markise', 'markise']] as const).map(([name, art]): Eintrag => ({ name, p: art === 'markise' ? 300 : 200, ph: 1, h: 2.2, antrieb: { art } })) },
   { titel: 'Erzeuger und Speicher', geraete: [fest('PV-Wechselrichter', 8000, 3, { h: 1.4, energie: { art: 'pv' } }), fest('Batteriespeicher', 5000, 3, { h: 1.15, dauer: true, energie: { art: 'speicher' } })] },
   { titel: 'Motor', geraete: [motor('Pumpe', 1), motor('Lüftung', 1), motor('Torantrieb', 1), motor('Werkstattmaschine', 3), motor('Aufzug', 3)] },
 ];
 
-const WERTE = ['name', 'p', 'ph', 'cos', 'typ', 'link', 'eigen', 'dauer', 'steck', 'fi', 'motor', 'energie', 'ip', 'sk'] as const satisfies readonly (keyof Geraetewerte)[];
+const WERTE = ['name', 'p', 'ph', 'cos', 'typ', 'link', 'eigen', 'dauer', 'steck', 'fi', 'motor', 'energie', 'antrieb', 'ip', 'sk'] as const satisfies readonly (keyof Geraetewerte)[];
 
 /** Übernimmt alle Angaben einer Vorlage; was sie nicht nennt, wird entfernt. */
 export function vorlageAnwenden(d: WandGeraet, v: Eintrag, hMax: number) {
@@ -41,5 +42,6 @@ export function alsVorlage(d: WandGeraet, name: string): Eintrag {
 
 export const motorVon = (d: Geraet): Motor | undefined => (d.t === 'big' ? d.motor : undefined);
 export const fiArtVon = (d: Geraet): FiArt | undefined => (d.t === 'big' ? d.fi : undefined);
+export const antriebVon = (d?: Geraet) => (d?.t === 'big' ? d.antrieb : undefined);
 /** Nur Webadressen; andere Schemata könnten beim Antippen etwas ausführen */
 export const istLink = (v: string) => /^https?:\/\/[^\s"'<>]+$/.test(v);

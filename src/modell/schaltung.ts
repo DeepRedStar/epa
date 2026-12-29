@@ -1,5 +1,5 @@
 /** Schaltgruppen: Bezeichnungen, Zusammenstellen und welche Leiter dadurch in jeder Leitung liegen. */
-import { motorVon } from './grossgeraete';
+import { antriebVon, motorVon } from './grossgeraete';
 import type { Geraet, Projekt, Schaltgruppe, SchaltungsArt } from './typen';
 import type { Stromkreis, Weg } from './leitungswege';
 import { hatFlaeche, geraet, istVerteiler, neueId } from './projekt';
@@ -11,9 +11,13 @@ export const SCHALTUNGEN: Record<SchaltungsArt, { name: string; stellen: string 
   kreuz: { name: 'Kreuzschaltung', stellen: 'ab drei Bedienstellen' },
   stromstoss: { name: 'Stromstoßschaltung', stellen: 'beliebig viele Taster' },
   treppe: { name: 'Treppenlicht', stellen: 'beliebig viele Taster' },
+  jalousie: { name: 'Auf und Ab, verriegelt', stellen: 'eine Bedienstelle' },
 };
 /** Nachlaufzeit in Minuten ohne eigene Angabe */
 export const NACHLAUF = 3;
+export const STEUERUNG: Record<NonNullable<Schaltgruppe['steuerung']>, string> = { bus: 'Bus', funk: 'Funk' };
+/** Bustaster und Funktaster brauchen keine Leitung aus dem Stromkreis */
+export const ohneNetz = (S: Projekt, d: Geraet) => { const l = d.t === 'switch' ? S.gruppen.filter((g) => g.stellen.includes(d.id)) : []; return l.length > 0 && l.every((g) => g.steuerung); };
 export const mitTaster = (a: SchaltungsArt) => a === 'stromstoss' || a === 'treppe';
 export const artVorschlag = (n: number): SchaltungsArt => (n < 2 ? 'aus' : n === 2 ? 'wechsel' : 'kreuz');
 
@@ -25,12 +29,14 @@ export const kennung = (S: Projekt, g: Schaltgruppe) => {
 };
 export const gruppenVon = (S: Projekt, id: number) => S.gruppen.filter((g) => g.stellen.includes(id) || g.lasten.includes(id));
 
-export type SchalterArt = 'aus' | 'serie' | 'wechsel' | 'doppelwechsel' | 'kreuz' | 'taster' | 'doppeltaster';
+export type SchalterArt = 'aus' | 'serie' | 'wechsel' | 'doppelwechsel' | 'kreuz' | 'taster' | 'doppeltaster' | 'jalousie' | 'bustaster' | 'funktaster';
 export const SCHALTER: Record<SchalterArt, string> = {
   aus: 'Ausschalter', serie: 'Serienschalter', wechsel: 'Wechselschalter', doppelwechsel: 'Doppelwechselschalter',
-  kreuz: 'Kreuzschalter', taster: 'Taster', doppeltaster: 'Doppeltaster',
+  kreuz: 'Kreuzschalter', taster: 'Taster', doppeltaster: 'Doppeltaster', jalousie: 'Jalousieschalter, verriegelt', bustaster: 'Bustaster', funktaster: 'Funktaster',
 };
-const einzelArt = (g: Schaltgruppe, id: number): 'aus' | 'wechsel' | 'kreuz' | 'taster' => {
+const einzelArt = (g: Schaltgruppe, id: number): 'aus' | 'wechsel' | 'kreuz' | 'taster' | 'jalousie' | 'bustaster' | 'funktaster' => {
+  if (g.steuerung) return g.steuerung === 'bus' ? 'bustaster' : 'funktaster';
+  if (g.art === 'jalousie') return 'jalousie';
   if (mitTaster(g.art)) return 'taster';
   if (g.art === 'aus') return 'aus';
   const i = g.stellen.indexOf(id);
@@ -41,6 +47,9 @@ export function schalterArt(S: Projekt, id: number): { art: SchalterArt; unpasse
   const l = S.gruppen.filter((g) => g.stellen.includes(id)).map((g) => einzelArt(g, id));
   if (!l.length) return null;
   if (l.length === 1) return { art: l[0] };
+  // Ein Tastsensor bedient mehrere Schaltungen, Antriebe brauchen ihren eigenen Schalter
+  if (l.every((x) => x === l[0]) && (l[0] === 'bustaster' || l[0] === 'funktaster')) return { art: l[0] };
+  if (l.some((x) => ['bustaster', 'funktaster', 'jalousie'].includes(x))) return { art: l[0], unpassend: true };
   const taster = l.filter((x) => x === 'taster').length, unpassend = l.length > 2 || l.includes('kreuz') || (taster > 0 && taster < l.length);
   return { art: unpassend ? l[0] : taster ? 'doppeltaster' : l.includes('wechsel') ? 'doppelwechsel' : 'serie', ...(unpassend ? { unpassend } : {}) };
 }
@@ -51,13 +60,14 @@ export function mitgliedUmschalten(S: Projekt, g: Schaltgruppe, d: Geraet) {
   if (k === 'lasten') for (const x of S.gruppen) { x.lasten = x.lasten.filter((id) => id !== d.id); halbEntfernen(x, d.id); }
   if (drin) g[k] = g[k].filter((id) => id !== d.id);
   else g[k].push(d.id);
-  if (k === 'stellen' && !mitTaster(g.art)) g.art = artVorschlag(g.stellen.length);
+  if (antriebVon(d) && g.lasten.every((id) => antriebVon(geraet(S, id)))) g.art = 'jalousie';
+  if (k === 'stellen' && !mitTaster(g.art) && g.art !== 'jalousie') g.art = artVorschlag(g.stellen.length);
 }
 export function halbEntfernen(g: Schaltgruppe, id: number) {
   g.halb = g.halb?.filter((x) => x !== id);
   if (!g.halb?.length) delete g.halb;
 }
-export const istSchaltbar = (d: Geraet) => d.t === 'switch' || d.t === 'lamp' || d.t === 'socket';
+export const istSchaltbar = (d: Geraet) => d.t === 'switch' || d.t === 'lamp' || d.t === 'socket' || !!antriebVon(d);
 
 /** Je Raum eine Schaltung aus noch freien Schaltern und Leuchten. Gibt die Anzahl zurück. */
 export function schaltungenVorschlagen(S: Projekt): number {
@@ -78,7 +88,7 @@ export function gruppenAufraeumen(S: Projekt) {
   const da = new Map(S.devs.map((d) => [d.id, d]));
   for (const g of S.gruppen) {
     g.stellen = g.stellen.filter((id) => da.get(id)?.t === 'switch');
-    g.lasten = g.lasten.filter((id) => ['lamp', 'socket'].includes(da.get(id)?.t ?? ''));
+    g.lasten = g.lasten.filter((id) => ['lamp', 'socket'].includes(da.get(id)?.t ?? '') || !!antriebVon(da.get(id)));
     for (const id of g.halb ?? []) if (!g.lasten.includes(id)) halbEntfernen(g, id);
   }
   S.gruppen = S.gruppen.filter((g) => g.stellen.length || g.lasten.length);
@@ -104,18 +114,21 @@ const imKreis = (S: Projekt, k: Stromkreis) => {
  * genügt es, je Leitung die Anschlussstellen dahinter zu zählen.
  */
 export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
-  const V = k.verteiler, geraete = k.abschnitte.map((a) => geraet(S, a.nach)!), gruppen = imKreis(S, k).filter((x) => x.stellen.length);
-  const geschaltet = new Set(gruppen.flatMap(({ g, lasten }) => lasten.filter((id) => !g.halb?.includes(id)))), folgende = new Set(gruppen.flatMap(({ g, stellen }) => (mitTaster(g.art) ? [] : stellen.slice(1))));
-  const erste = new Set(gruppen.flatMap(({ g, stellen }) => (mitTaster(g.art) ? stellen : stellen.slice(0, 1))));
+  const V = k.verteiler, geraete = k.abschnitte.map((a) => geraet(S, a.nach)!), gruppen = imKreis(S, k).filter((x) => x.g.steuerung ? x.lasten.length : x.stellen.length), selbst = gruppen.filter((x) => !x.g.steuerung);
+  const geschaltet = new Set(gruppen.flatMap(({ g, lasten }) => lasten.filter((id) => !g.halb?.includes(id)))), folgende = new Set(selbst.flatMap(({ g, stellen }) => (mitTaster(g.art) ? [] : stellen.slice(1))));
+  const erste = new Set(selbst.flatMap(({ g, stellen }) => (mitTaster(g.art) ? stellen : stellen.slice(0, 1))));
   // Mit dem Anlasser im Verteiler führen beide Enden jeder Wicklung zum Motor
+  const sender = new Set(geraete.filter((d) => ohneNetz(S, d)).map((d) => d.id));
   const sechs = new Set(geraete.filter((d) => d.ph === 3 && motorVon(d)?.start === 'sternv').map((d) => d.id));
   const drei = geraete.filter((d) => (d.ph === 3 && !sechs.has(d.id)) || istVerteiler(d)).map((d) => d.id), leiter: [string, number[]][] = [];
   const braucht = (name: string, ids: number[]) => { if (ids.length) leiter.push([name, ids]); };
-  braucht(drei.length ? 'L1' : 'L', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && !geschaltet.has(d.id) && (d.t !== 'switch' || erste.has(d.id) || !folgende.has(d.id))).map((d) => d.id)]);
+  braucht(drei.length ? 'L1' : 'L', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && !sender.has(d.id) && !geschaltet.has(d.id) && (d.t !== 'switch' || erste.has(d.id) || !folgende.has(d.id))).map((d) => d.id)]);
   if (drei.length) for (const l of ['L2', 'L3']) braucht(l, [V, ...drei]);
   for (const { g, stellen, lasten } of gruppen) {
     const n = kennung(S, g);
-    if (mitTaster(g.art)) {
+    if (g.art === 'jalousie') for (const r of ['auf', 'ab']) braucht(`${r} ${n}`, lasten.length ? [...(g.steuerung ? [V] : stellen), ...lasten] : []);
+    else if (g.steuerung) braucht(`geschaltet ${n}`, [V, ...lasten]);
+    else if (mitTaster(g.art)) {
       braucht(`Taster ${n}`, [V, ...stellen]);
       braucht(`geschaltet ${n}`, lasten.length ? [V, ...lasten] : []);
     } else {
@@ -125,7 +138,7 @@ export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
   }
   const mehrere = sechs.size > 1;
   [...sechs].forEach((id, i) => { for (const l of ['U1', 'V1', 'W1', 'U2', 'V2', 'W2']) braucht(mehrere ? `${l} Motor ${i + 1}` : l, [V, id]); });
-  braucht('N', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && (d.t !== 'switch' || S.nSchalter)).map((d) => d.id)]);
+  braucht('N', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && (d.t !== 'switch' || (S.nSchalter && !sender.has(d.id)))).map((d) => d.id)]);
 
   const stelle = new Map(k.abschnitte.map((a, i) => [a.nach, i])), r = k.abschnitte.map((): string[] => []);
   for (const [name, ids] of leiter) {
@@ -163,7 +176,7 @@ export function umwege(S: Projekt, k: Stromkreis, wege: Map<number, Weg | null>)
   const strecke = (a: number, b: number) => { const A = zurWurzel(a), B = zurWurzel(b); return [...A.filter((i) => !B.includes(i)), ...B.filter((i) => !A.includes(i))]; };
   const lang = (l: number[]) => l.reduce((s, i) => s + (wege.get(k.abschnitte[i].leitung)?.l ?? 0), 0);
   for (const { g, stellen, lasten } of imKreis(S, k)) {
-    if (mitTaster(g.art) || !stellen.length) continue;
+    if (g.steuerung || mitTaster(g.art) || !stellen.length) continue;
     for (const x of lasten) {
       const orte = [k.verteiler, ...stellen, x], hin = orte.slice(1).flatMap((o, i) => strecke(orte[i], o)), direkt = zurWurzel(x);
       const l = (lang(hin) - lang(direkt)) / 2, ueber = [...new Set(hin)].filter((i) => !direkt.includes(i));

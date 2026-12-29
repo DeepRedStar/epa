@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { AnmeldeStand, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
 import { istLink } from './grossgeraete';
@@ -62,6 +62,10 @@ const energieLesen = (x: unknown): Energie => {
     ...optional(o, 'richtung', (v) => text(v, was, 80)), ...optional(o, 'kwh', z(10000)), ...(o.ersatz === true ? { ersatz: true as const } : {}), ...optional(o, 'geklaert', (v) => liste(v, was, (y) => text(y, was, 20), 20)),
   };
 };
+const antriebLesen = (x: unknown): Antrieb => {
+  const o = obj(x, 'Antrieb');
+  return { art: einer(o.art, ['rollladen', 'jalousie', 'markise'] as const, 'Antrieb'), ...(o.rettung === true ? { rettung: true as const } : {}), ...(o.hand === true ? { hand: true as const } : {}) };
+};
 const anmeldungenLesen = (x: unknown): Record<string, Anmeldung> => Object.fromEntries(Object.entries(obj(x, 'Anmeldungen')).slice(0, 50).map(([k, v]) => {
   const o = obj(v, 'Anmeldung'), was = 'Anmeldung';
   return [/^[A-Za-z]{1,20}$/.test(k) ? k : fehler(was), {
@@ -73,7 +77,7 @@ const werteLesen = (o: Obj, was: string): Geraetewerte => ({
   ...elektrischLesen(o, was), ...optional(o, 'typ', (v) => text(v, was)),
   ...optional(o, 'link', (v) => { const l = text(v, was, 500); return istLink(l) ? l : fehler('Webadresse'); }),
   ...(o.eigen === true ? { eigen: true as const } : {}), ...(o.dauer === true ? { dauer: true as const } : {}), ...(o.steck === true ? { steck: true as const } : {}),
-  ...optional(o, 'fi', (v) => einer(v, ['A', 'F', 'B'] as const, was)), ...optional(o, 'motor', motorLesen), ...optional(o, 'energie', energieLesen),
+  ...optional(o, 'fi', (v) => einer(v, ['A', 'F', 'B'] as const, was)), ...optional(o, 'motor', motorLesen), ...optional(o, 'energie', energieLesen), ...optional(o, 'antrieb', antriebLesen),
 });
 /** Vorlage einer Firma, die ID vergibt die Ablage */
 export function geraeteVorlageLesen(x: unknown): Omit<GeraeteVorlage, 'id'> {
@@ -151,8 +155,9 @@ const gruppeLesen = (x: unknown): Schaltgruppe => {
     return new Set(l).size === l.length ? l : fehler(was);
   };
   return {
-    id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
+    id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe', 'jalousie'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
     ...optional(o, 'halb', ids), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
+    ...optional(o, 'steuerung', (v) => einer(v, ['bus', 'funk'] as const, was)), ...(o.zentral === true ? { zentral: true as const } : {}), ...(o.waechter === true ? { waechter: true as const } : {}),
   };
 };
 const anschlussLesen = (x: unknown): Hausanschluss => {
@@ -230,7 +235,7 @@ export function projektLesen(x: unknown): Projekt {
   if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w))) fehler('Wand fehlt');
   if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');
   const art = new Map(S.devs.map((d) => [d.id, d.t]));
-  if (S.gruppen.some((g) => g.stellen.some((id) => art.get(id) !== 'switch') || g.lasten.some((id) => art.get(id) !== 'lamp' && art.get(id) !== 'socket') || g.halb?.some((id) => !g.lasten.includes(id)))) fehler('Schaltung');
+  if (S.gruppen.some((g) => g.stellen.some((id) => art.get(id) !== 'switch') || g.lasten.some((id) => !['lamp', 'socket', 'big'].includes(art.get(id)!)) || g.halb?.some((id) => !g.lasten.includes(id)))) fehler('Schaltung');
   return S;
 }
 
