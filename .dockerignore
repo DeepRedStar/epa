@@ -3,5 +3,8 @@
 node_modules
 dist
 dist-server
+desktop/node_modules
+desktop/server
+desktop/ausgabe
 *.lokal.json
 .env

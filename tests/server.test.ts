@@ -2,7 +2,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiErstellen } from '../server/api';
 import { smtpAdresse } from '../server/post';
-import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
+import { schemaAktualisieren } from '../server/datenbank';
+import { ausPglite } from '../server/lokal';
 import { readFileSync } from 'node:fs';
 import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt } from '../src/modell/projekt';
@@ -16,11 +17,7 @@ let regeln = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 
 const briefe: { an: string; text: string }[] = [];
 const post = { senden: async (an: string, _: string, text: string) => { briefe.push({ an, text }); }, url: 'https://app.test', registrierung: true };
 const pg = new PGlite();
-const db: Datenbank = {
-  q: async (sql, w) => (await pg.query(sql, w as unknown[])).rows as Record<string, unknown>[],
-  tx: (f) => pg.transaction((t) => f({ q: async (sql, w) => (await t.query(sql, w as unknown[])).rows as Record<string, unknown>[] })) as never,
-  ende: () => pg.close(),
-};
+const db = ausPglite(pg);
 let app: ReturnType<typeof apiErstellen>;
 beforeAll(async () => {
   await schemaAktualisieren(db);

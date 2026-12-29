@@ -65,9 +65,11 @@ export async function kontoStarten(): Promise<boolean> {
 export const hatServer = () => status.server;
 
 const zurAnmeldung = '<button data-k="anmelden">Zur Anmeldung</button>';
-const einrichtenSeite = () => seite('Elektroplaner einrichten', 'Sie legen das erste Konto an und verwalten damit den Server.',
-  '<p>Den Einrichtungscode zeigt der Server beim Start in seinem Protokoll:</p><p><code>docker compose logs elektroplaner</code></p>'
-  + form('einrichten', feld('code', 'Einrichtungscode', 'text', 'off') + feld('firma', 'Name Ihrer Firma', 'text', 'organization') + person(), 'Server einrichten'));
+/** Das Windows-Programm gibt den Code selbst mit */
+const mitCode = () => new URLSearchParams(location.hash.slice(1)).get('code') ?? '';
+const einrichtenSeite = () => seite('Elektroplaner einrichten', mitCode() ? 'Legen Sie Ihr Konto an. Es gilt nur auf diesem Computer.' : 'Sie legen das erste Konto an und verwalten damit den Server.',
+  (mitCode() ? '' : '<p>Den Einrichtungscode zeigt der Server beim Start in seinem Protokoll:</p><p><code>docker compose logs elektroplaner</code></p>')
+  + form('einrichten', (mitCode() ? '' : feld('code', 'Einrichtungscode', 'text', 'off')) + feld('firma', 'Name Ihrer Firma', 'text', 'organization') + person() + (mitCode() ? `<input type="hidden" name="code" value="${esc(mitCode())}">` : ''), mitCode() ? 'Konto anlegen' : 'Server einrichten'));
 
 export const anmeldeSeite = () => seite('Elektroplaner', 'Vom Grundriss zur fertigen Leitungsplanung, Schritt für Schritt.',
   form('anmelden', feld('email', 'E-Mail-Adresse', 'email', 'username') + feld('passwort', 'Passwort', 'password', 'current-password'), 'Anmelden')

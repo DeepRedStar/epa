@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.37.0 – 2026-12-29
+
+Windows-Programm
+
+### Neu
+
+- [Elektroplaner für Windows](docs/windows.md): Installer ohne Docker und ohne Administratorrechte, mit Konten, eigenen Grenzwerten und abgeschlossenen Protokollen auf einem PC
+- Sicherung speichern und zurückspielen über das Menü, dazu eine automatische Sicherung vor jeder neuen Version
+- GitHub baut den Installer, installiert und startet ihn zur Probe und hängt ihn an das Release
+
+### Geändert
+
+- Docker und Windows-Programm starten denselben Server (`server/start.ts`). Am Betrieb mit Docker ändert sich nichts.
+
 ## 0.36.0 – 2026-12-29
 
 Ohne Installation testen

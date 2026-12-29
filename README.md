@@ -5,7 +5,8 @@
 | Weg | Für wen | Installation | Umfang |
 | --- | --- | --- | --- |
 | [Im Browser](https://deepredstar.github.io/epa/) | alle, zum Ausprobieren | keine, auf Wunsch [als App](docs/testen.md#als-app-installieren) | Planung, Unterlagen, Protokolle als Entwurf |
-| [Mit Docker](#selbst-hosten) | Betriebe mit eigenem Server | Docker | dazu Konten, Teilen, Kundenlinks, eigene Grenzwerte, abgeschlossene Protokolle |
+| [Windows-Programm](docs/windows.md) | einzelne Betriebe mit einem PC | Setup öffnen | dazu Konten, eigene Grenzwerte, abgeschlossene Protokolle |
+| [Mit Docker](#selbst-hosten) | Betriebe mit eigenem Server | Docker | dazu Teilen und Kundenlinks, für mehrere Personen und Geräte |
 
 Tester sind willkommen: [So können Sie helfen](docs/testen.md).
 
@@ -42,6 +43,7 @@ npm run dev
 | `npm run dev` | Entwicklungsserver |
 | `npm test` | automatische Tests |
 | `npm run build` | Typprüfung, fertige App in `dist/` und Server in `dist-server/` |
+| `npm run build:desktop` | zusätzlich den Server für das Windows-Programm |
 | `npm start` | gebauten Server starten, mit `DATABASE_URL` samt Anmeldung |
 | `npm run preview` | fertige App lokal ansehen |
 
@@ -78,6 +80,7 @@ npm run dev
 | 27 | [Datennetz mit Kupfer, Glasfaser und Patchfeldern](docs/datennetz.md#leitungen-dosen-und-patchfelder) | fertig, mit Platzhalterwerten |
 | 28 | [Messprotokoll für Datenleitungen](docs/protokolle.md#messprotokoll-datennetz) | fertig, Abschluss erst mit echten Regelwerten |
 | 29 | [Projektdatei, Installation als App, Rückmeldung](docs/testen.md) | fertig |
+| 30 | [Windows-Programm](docs/windows.md) | fertig, auf Büro-PCs noch nicht erprobt |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
@@ -91,6 +94,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 | `src/rechnen` | Rechenkern und Aufbau der Regeldatei |
 | `src/import` | IFC, DXF, PDF, Bilder, Wanderkennung |
 | `server` | Schnittstelle, Datenbank und Auslieferung |
+| `desktop` | Windows-Programm |
 | `src/ui` | Plan, 3D-Ansicht, Seitenleiste, Startseite |
 | `public/regeln` | austauschbare Regeldatei mit den Grenzwerten |
 | `tests` | automatische Tests |
@@ -119,6 +123,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Unterlagen](docs/unterlagen.md)
 - [Etappe 5: Entscheidungen und Plan](docs/etappe-5.md)
 - [Etappe 6: Entscheidungen und Plan](docs/etappe-6.md)
+- [Windows-Programm](docs/windows.md)
 - [Selbst hosten mit Docker](docs/selbst-hosten.md)
 
 ## Lizenz

@@ -225,6 +225,9 @@ const SCHRITTE: (string | string[])[] = [
   ],
 ];
 
+/** Stand, den diese Version der App versteht */
+export const SCHEMA_STAND = SCHRITTE.length;
+
 export async function schemaAktualisieren(db: Datenbank) {
   await db.tx(async (a) => {
     // Nur ein Server darf gleichzeitig umbauen

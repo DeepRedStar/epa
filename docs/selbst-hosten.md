@@ -1,5 +1,7 @@
 # Selbst hosten mit Docker
 
+Für einen einzelnen Windows-PC geht es einfacher mit dem [Windows-Programm](windows.md).
+
 Benötigt Docker mit Compose. Das Image läuft auf PCs und Servern (amd64) sowie auf ARM-Geräten wie dem Raspberry Pi mit 64 Bit.
 
 ## Starten
@@ -108,5 +110,5 @@ Repos unter „Pages“ als Quelle „GitHub Actions“ wählen. Die Demo hat ke
 
 1. Version in `package.json` und `CHANGELOG.md` eintragen.
 2. Den Stand mit `v` und Versionsnummer markieren, zum Beispiel `v0.3.0`, und die Markierung hochladen.
-3. GitHub testet, baut und veröffentlicht das Image (`.github/workflows/docker.yml`).
+3. GitHub testet, baut und veröffentlicht das Image (`.github/workflows/docker.yml`) und hängt den Windows-Installer an das Release (`.github/workflows/windows.yml`).
 4. Beim ersten Mal das Paket in den Paketeinstellungen auf GitHub auf „Public“ stellen, falls es privat angelegt wurde.

@@ -1,0 +1,46 @@
+{
+  "name": "elektroplaner-desktop",
+  "productName": "Elektroplaner",
+  "version": "0.37.0",
+  "description": "Elektroinstallation planen",
+  "author": "DeepRedStar",
+  "license": "AGPL-3.0-only",
+  "repository": { "type": "git", "url": "https://github.com/DeepRedStar/epa.git" },
+  "private": true,
+  "type": "module",
+  "main": "haupt.mjs",
+  "scripts": {
+    "start": "electron .",
+    "ordner": "electron-builder --dir",
+    "windows": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.deepredstar.epa",
+    "productName": "Elektroplaner",
+    "directories": { "output": "ausgabe" },
+    "files": ["haupt.mjs", "server/**", "package.json", "!**/*.map"],
+    "extraResources": [
+      { "from": "../dist", "to": "dist" },
+      { "from": "../LICENSE", "to": "dist/LICENSE.txt" }
+    ],
+    "asarUnpack": ["node_modules/@electric-sql/pglite/**"],
+    "electronLanguages": ["de", "en-US"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": ["de_DE"],
+      "language": "1031",
+      "artifactName": "Elektroplaner-Setup-${version}.${ext}"
+    }
+  }
+}

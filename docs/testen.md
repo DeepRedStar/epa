@@ -38,4 +38,4 @@ Danach startet die App auch ohne Netz.
 
 ## Was nur mit eigenem Server geht
 
-Konten für mehrere Personen, Teilen, Kundenlinks, eigene Grenzwerte und das Abschließen von Protokollen. Siehe [Selbst hosten](selbst-hosten.md).
+Teilen, Kundenlinks und Arbeiten mit mehreren Geräten. Siehe [Selbst hosten](selbst-hosten.md). Eigene Grenzwerte und abgeschlossene Protokolle gibt es auch im [Windows-Programm](windows.md).

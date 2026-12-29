@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-server/
+desktop/server/
+desktop/ausgabe/
 *.log
 .DS_Store
 # Echte Normwerte sind urheberrechtlich geschützt und dürfen nie ins Repo
