@@ -107,6 +107,8 @@ export interface Befund {
   an?: number;
   /** JJJJ-MM-TT */
   frist?: string;
+  /** Dateien am Projekt */
+  fotos?: string[];
   /** Entscheidung mit Begründung, und wer sie getroffen hat */
   entscheidung?: string;
   wer?: string;
@@ -284,6 +286,8 @@ export interface Projekt {
   /** Es wird gerade der Bestand erfasst: Was dazukommt, gilt als vorhanden */
   aufnahme?: true;
   befunde?: Befund[];
+  /** Abgehakte Punkte der Bestandsaufnahme, siehe `rundgang.ts` */
+  rundgang?: string[];
   /** Fehlt, solange der Hausanschluss nicht erfasst ist */
   anschluss?: Hausanschluss;
   /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */

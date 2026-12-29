@@ -5,6 +5,7 @@ import '@fontsource/barlow/latin-700.css';
 import './ui/stil.css';
 import { regelnPruefen } from './rechnen/regeln';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from './ui/ansicht3d';
+import { netz } from './ui/ablage';
 import { $ } from './ui/hilfen';
 import { kontoHoerer, kontoStarten } from './ui/konto';
 import { kundenansicht } from './ui/kunde';
@@ -57,7 +58,7 @@ document.querySelector('header .seg')!.addEventListener('click', (e) => {
   if (v) ansichtWaehlen(v as typeof z.view);
 });
 $('back').onclick = () => startseite({ lokal: z.ablage.art === 'browser' });
-addEventListener('beforeunload', (e) => { if (z.ablage.offen()) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (z.ablage.offen() && !(netz.ohne && netz.lokal)) e.preventDefault(); });
 $('undo').onclick = rueck;
 $('redo').onclick = vor;
 $('pname').onchange = (e) => aendern(() => { z.S.name = (e.target as HTMLInputElement).value.trim() || 'Ohne Namen'; });
@@ -108,3 +109,12 @@ try {
   z.regelFehler = e instanceof SyntaxError ? 'Regeldatei: kein gültiges JSON.' : (e as Error).message;
 }
 if (z.P) zeichnen();
+
+// Für Starts ohne Netz. Braucht HTTPS oder localhost; ohne bleibt nur die offene Seite benutzbar.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  try {
+    await navigator.serviceWorker.register('sw.js');
+    const { active } = await navigator.serviceWorker.ready;
+    active?.postMessage({ dateien: [new URL('./', location.href).href, ...performance.getEntriesByType('resource').map((r) => r.name)] });
+  } catch { /* z. B. gesperrt im privaten Fenster */ }
+}

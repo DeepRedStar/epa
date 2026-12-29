@@ -1,8 +1,9 @@
 /** Wer bearbeitet gerade? Hinweisleiste, Bearbeitungssperre und der Dialog zum Teilen. Nur mit Server. */
-import { geladeneVersion, ruf, sperreRufen, ServerFehler, type Sperre } from './ablage';
+import { fensterMerken, geladeneVersion, netz, ruf, sperreAuffrischen, sperreHolen, sperreRufen, wiederVerbunden, ServerFehler, type Sperre } from './ablage';
 import { $, esc, toast } from './hilfen';
 import { finden } from '../modell/projekt';
 import { startseite } from './startseite';
+import { istNeuesProjekt, projektHolen } from './unterwegs';
 import { schrittWaehlen } from './werkzeuge';
 import { vorlagenHolen, z } from './zustand';
 
@@ -34,14 +35,25 @@ function anwenden(s: Sperre | null) {
 /** Beim Öffnen: bearbeiten, falls frei, sonst zusehen */
 export async function zugangHolen(id: string) {
   letzteEingabe = Date.now();
-  anwenden(await sperreRufen(id, 'holen'));
+  let s: Sperre;
+  const lokal = (bearbeiten: boolean, version: number): Sperre => ({ meine: bearbeiten, frei: true, von: null, eigen: false, sofort: false, bearbeiten, verwalten: false, version });
+  if (istNeuesProjekt(id)) s = lokal(true, 0);
+  else {
+    try { s = await sperreHolen(id); } catch (e) {
+      const m = (e as ServerFehler).status === 0 ? await projektHolen(id) : undefined;
+      if (!m) throw e;
+      netz.ohne = true;
+      s = lokal(m.bearbeiten, m.version);
+    }
+  }
+  anwenden(s);
   clearInterval(uhr);
   uhr = setInterval(takt, TAKT);
 }
 export function zugangEnde() {
   clearInterval(uhr);
   const id = z.P?.id;
-  if (id && stand?.meine) void sperreRufen(id, 'freigeben').catch(() => {});
+  if (id && stand?.meine && !istNeuesProjekt(id)) void sperreRufen(id, 'freigeben').catch(() => {});
   anwenden(null);
 }
 
@@ -61,11 +73,13 @@ async function neuLaden(id: string) {
 
 async function takt() {
   const id = z.P?.id;
-  if (!id || !stand || laeuft) return;
+  if (!id || !stand || laeuft || istNeuesProjekt(id)) return;
   laeuft = true;
   try {
     const vorher = stand, version = geladeneVersion();
-    const s = await sperreRufen(id, vorher.meine ? 'halten' : 'schauen', (Date.now() - letzteEingabe) / 1000);
+    const s = netz.ohne && vorher.meine ? await sperreAuffrischen(id) : await sperreRufen(id, vorher.meine ? 'halten' : 'schauen', (Date.now() - letzteEingabe) / 1000);
+    netz.ohne = false;
+    wiederVerbunden();
     if (z.P?.id !== id || stand !== vorher) return;
     if (vorher.meine && !s.meine) {
       // Noch nicht Gespeichertes landet dabei als Kopie in einem eigenen Projekt
@@ -80,6 +94,7 @@ async function takt() {
     // Eigene Speichervorgänge erhöhen die Version auch, sie zählen nicht als fremde Änderung
     if (s.version > version && geladeneVersion() === version && !z.ablage.offen()) await neuLaden(id);
   } catch (e) {
+    if ((e as ServerFehler).status === 0) netz.ohne = true;
     if ((e as ServerFehler).status === 404 && z.P?.id === id) {
       await z.ablage.sichern();
       if (z.P?.id !== id) return;
@@ -124,7 +139,7 @@ export function teilenStarten() {
     }, { capture: true, passive: true });
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void takt(); });
-  addEventListener('pagehide', () => { if (z.P && stand?.meine) void sperreRufen(z.P.id, 'freigeben', 0, true).catch(() => {}); });
+  addEventListener('pagehide', () => { fensterMerken(); if (z.P && stand?.meine) void sperreRufen(z.P.id, 'freigeben', 0, true).catch(() => {}); });
   $('zugang').addEventListener('click', async (e) => {
     const b = (e.target as Element).closest('button');
     if (!b) return;

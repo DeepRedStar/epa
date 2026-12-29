@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.17.0 – 2026-12-29
+
+Bestandsaufnahme, zweiter Teil: Fotos, Rundgang und Arbeiten ohne Netz.
+
+### Neu
+
+- Fotos an Befunden, Geräten, Leitungen und Räumen, am Handy direkt mit der Kamera. Sie werden verkleinert, Angaben der
+  Kamera wie der Standort fallen dabei weg
+- Rundgang: Liste vom Hausanschluss über die Verteiler durch jeden Raum, zum Abhaken
+- Arbeiten ohne Netz auf dem Server: Geöffnete Projekte liegen auch auf dem Gerät. Änderungen, Fotos und neue Projekte werden
+  übertragen, sobald die Verbindung wieder da ist
+- Hat inzwischen jemand anderes geändert, wird der eigene Stand als Kopie gesichert, nichts wird überschrieben
+- Mit HTTPS startet die App auch ohne Verbindung, im Browser-Modus und in der Demo ebenso
+- `SPEICHER_JE_FIRMA_MB` begrenzt auf dem Server den Platz für Pläne und Fotos je Firma
+
+### Geändert
+
+- Pläne und Fotos liegen im Browser-Modus in einem größeren Speicher (IndexedDB), ältere bleiben lesbar
+- Datenbankschritt 6. Vor dem Aktualisieren sichern, der Weg zurück auf eine ältere Version geht nicht
+
 ## 0.16.0 – 2026-12-29
 
 Bestandsaufnahme, erster Teil (Paket D aus dem Erweiterungskonzept), und Rückmeldungen zum Hausanschluss.

@@ -2,9 +2,11 @@
 import type { GeraeteVorlage, Projekt, Wand } from '../modell/typen';
 import { aufNeuenStand } from '../modell/geschosse';
 import { $, toast } from './hilfen';
+import * as speicher from './speicher';
+import { aufraeumen, dateiHolen, dateienVon, dateiMerken, istNeuesProjekt, mitgenommene, neueProjektId, offeneDateien, projektHolen, projektMerken, projektVergessen, type Mitgenommen } from './unterwegs';
 import type { Schritt, VorlagenDatei } from './zustand';
 
-export interface ProjektInfo { id: string; name: string; walls: Wand[]; raeume: number; t: number; besitzer?: string; geteilt?: boolean; bearbeiter?: string | null; nurAnsehen?: boolean; loeschbar?: boolean }
+export interface ProjektInfo { id: string; name: string; walls: Wand[]; raeume: number; t: number; besitzer?: string; geteilt?: boolean; bearbeiter?: string | null; nurAnsehen?: boolean; loeschbar?: boolean; /** Änderungen liegen noch nur auf diesem Gerät */ unterwegs?: boolean }
 
 export interface Ablage {
   art: 'browser' | 'server';
@@ -15,6 +17,8 @@ export interface Ablage {
   speichern(id: string, S: Projekt, step: Schritt): void;
   /** Wartet auf ausstehende Änderungen; false, wenn etwas offen bleibt */
   sichern(): Promise<boolean>;
+  /** Vor dem Schließen des Projekts: Wie `sichern`, ohne Netz genügt aber die Kopie auf dem Gerät */
+  loslassen(): Promise<boolean>;
   offen(): boolean;
   loeschen(id: string): Promise<void>;
   vorlageLaden(projekt: string, id: string): Promise<VorlagenDatei | null>;
@@ -76,19 +80,23 @@ export const browserAblage: Ablage = {
     if (p) { Object.assign(p, { S, step, t: Date.now() }); dbSpeichern(); }
   },
   sichern: async () => true,
+  loslassen: async () => true,
   offen: () => false,
   async loeschen(id) {
     const p = finden(id);
-    for (const { bg } of p?.S.geschosse ?? []) if (bg) localStorage.removeItem(dateiKey(bg.id));
+    for (const d of p ? dateienVon(p.S) : []) { localStorage.removeItem(dateiKey(d)); await speicher.vergessen(dateiKey(d)).catch(() => {}); }
     db.projects = db.projects.filter((q) => q !== p);
     dbSpeichern();
   },
   async vorlageLaden(_, id) {
-    try { return JSON.parse(localStorage.getItem(dateiKey(id)) ?? 'null'); } catch { return null; }
+    // Bis Version 0.16 lagen Vorlagen im kleineren localStorage
+    try { return (await speicher.holen<VorlagenDatei>(dateiKey(id)).catch(() => undefined)) ?? JSON.parse(localStorage.getItem(dateiKey(id)) ?? 'null'); } catch { return null; }
   },
   async vorlageSpeichern(_, id, d) {
-    try { localStorage.setItem(dateiKey(id), JSON.stringify(d)); } catch {
-      toast('Die Vorlage ist zu groß für den Browserspeicher und bleibt nur bis zum Schließen sichtbar.');
+    try { await speicher.merken(dateiKey(id), d); } catch {
+      try { localStorage.setItem(dateiKey(id), JSON.stringify(d)); } catch {
+        toast('Die Datei ist zu groß für den Browserspeicher und bleibt nur bis zum Schließen sichtbar.');
+      }
     }
   },
   geraeteVorlagen: async () => [...(db.geraete ?? [])].sort((a, b) => a.name.localeCompare(b.name, 'de')),
@@ -110,8 +118,11 @@ export class ServerFehler extends Error {
 /** Status 0 heißt: Server nicht erreichbar */
 export async function ruf<T = unknown>(methode: string, pfad: string, daten?: unknown, keepalive = false): Promise<T> {
   let r: Response;
+  const body = daten === undefined ? undefined : JSON.stringify(daten);
   try {
-    r = await fetch('api/' + pfad, { method: methode, keepalive, ...(daten === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten) }) });
+    // Bei schlechtem Empfang hängen Anfragen sonst minutenlang. Mit Zeitgrenze bräche der Browser sie aber beim Schließen des Fensters ab.
+    r = await fetch('api/' + pfad, { method: methode, keepalive, signal: keepalive ? undefined : AbortSignal.timeout((body?.length ?? 0) > 200_000 || /vorlagen/.test(pfad) ? 120_000 : 20_000), ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body }) });
+    if ([502, 503, 504].includes(r.status)) throw Error('Zwischenstation ohne Server');
   } catch { throw new ServerFehler(0, 'Der Server ist nicht erreichbar.'); }
   const d = await r.json().catch(() => null);
   if (!r.ok) throw new ServerFehler(r.status, d?.fehler ?? 'Der Server antwortet nicht wie erwartet.');
@@ -131,6 +142,18 @@ export interface Sperre {
 }
 /** Unterscheidet mehrere Fenster desselben Nutzers. randomUUID gibt es nur mit HTTPS. */
 const fenster = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+/** Kennung vor dem Neuladen; nicht jeder Browser schickt die Freigabe beim Schließen noch ab */
+const ALT = 'elektroplaner-fenster';
+export const fensterMerken = () => { try { sessionStorage.setItem(ALT, fenster); } catch { /* gesperrt */ } };
+let vorher: string | null = null;
+try { vorher = sessionStorage.getItem(ALT); sessionStorage.removeItem(ALT); } catch { /* gesperrt */ }
+/** Holt die Sperre und gibt dafür die eigene von vor dem Neuladen frei */
+export async function sperreHolen(id: string) {
+  const s = await sperreRufen(id, 'holen');
+  if (!s.eigen || !vorher) return s;
+  await ruf('POST', `projekte/${id}/sperre`, { art: 'freigeben', fenster: vorher, ruhe: 0 });
+  return sperreRufen(id, 'holen');
+}
 export const sperreRufen = (id: string, art: 'schauen' | 'holen' | 'halten' | 'uebernehmen' | 'freigeben', ruhe = 0, keepalive = false) =>
   ruf<Sperre>('POST', `projekte/${id}/sperre`, { art, fenster, ruhe }, keepalive);
 
@@ -140,9 +163,89 @@ let ausstehend: { id: string; text: string } | null = null, uhr: ReturnType<type
 /** Version, auf der die Anzeige beruht */
 export const geladeneVersion = () => stand?.version ?? 0;
 /** Wird gerufen, wenn ein Projekt wegen eines Konflikts als Kopie weiterlebt */
-let umzug: (alt: string, neu: string, name: string) => Promise<void> = async () => {};
+let umzug: (alt: string, neu: string, name: string, kopie: boolean) => Promise<void> = async () => {};
 export const umzugSetzen = (f: typeof umzug) => { umzug = f; };
 
+/** Angemeldetes Konto; ohne wird nichts auf dem Gerät abgelegt */
+let email = '';
+export const kontoSetzen = (e: string) => { email = e; };
+/** Seit der letzten Antwort des Servers ist die Verbindung abgerissen */
+export const netz = { ohne: false, /** Offene Änderungen liegen auf dem Gerät */ lokal: false };
+/** Nach einer Unterbrechung, wenn nichts mehr offen ist */
+export const wiederVerbunden = () => { if ($('stand').textContent === OHNE_NETZ && !ausstehend) anzeigen(''); };
+const merkenLokal = (id: string, text: string, version: number, offen: boolean, bearbeiten = true) => (email ? projektMerken({ id, email, text, version, offen, bearbeiten, t: Date.now() }) : Promise.resolve(false));
+
+/** Nach einer Unterbrechung: Sperre erneuern, auch eine eigene aus der Zeit vor dem Neuladen */
+export async function sperreAuffrischen(id: string) {
+  let s = await sperreRufen(id, 'holen');
+  if (!s.meine && s.eigen) s = await sperreRufen(id, 'uebernehmen');
+  netz.ohne = false;
+  return s;
+}
+/** Nimmt Pläne und Fotos in ein anderes Projekt mit; übertragen werden sie danach wie jede offene Datei */
+async function dateienUmziehen(alt: string, neu: string, S: Projekt) {
+  for (const d of new Set(dateienVon(S))) {
+    const v = (await dateiHolen(alt, d)) ?? (istNeuesProjekt(alt) ? null : await ruf<VorlagenDatei>('GET', `projekte/${alt}/vorlagen/${d}`).catch(() => null));
+    if (v) await dateiMerken(neu, d, v, true);
+  }
+  await projektVergessen(alt);
+}
+async function dateienNachreichen(id: string) {
+  for (const { id: d, d: v } of await offeneDateien(id)) {
+    await ruf('PUT', `projekte/${id}/vorlagen/${d}`, v);
+    await dateiMerken(id, d, v, false);
+  }
+}
+const KONFLIKT = [403, 404, 409, 423];
+
+interface Nachgeholt { fertig: number; kopien: string[]; offen: number; umgezogen?: string }
+let reihe: Promise<unknown> = Promise.resolve();
+/**
+ * Überträgt, was ohne Netz liegen geblieben ist. Hat inzwischen jemand anderes geändert, entsteht eine Kopie.
+ * `nur` beschränkt auf ein Projekt; das gerade offene speichert selbst. Läuft nie doppelt.
+ */
+export function nachholen(nur?: string): Promise<Nachgeholt> {
+  const p = reihe.then(async () => {
+    const r: Nachgeholt = { fertig: 0, kopien: [], offen: 0 };
+    for (const m of await mitgenommene(email)) {
+      if (!m.offen || (nur && m.id !== nur) || m.id === stand?.id) continue;
+      try { r.umgezogen = await einesNachholen(m, r.kopien); r.fertig++; } catch (e) {
+        r.offen++;
+        const s = (e as ServerFehler).status;
+        if (s === 0) netz.ohne = true;
+        if (s === 0 || s === 401) break;
+        toast((e as Error).message, 7000);
+      }
+    }
+    return r;
+  });
+  reihe = p.catch(() => {});
+  return p;
+}
+const alsKopie = (S: Projekt) => { S.name = S.name.slice(0, 180) + ' (Kopie)'; return S.name; };
+async function einesNachholen(m: Mitgenommen, kopien: string[]): Promise<string> {
+  const inhalt = JSON.parse(m.text) as { daten: Projekt; schritt: Schritt };
+  if (!istNeuesProjekt(m.id)) {
+    try {
+      if ((await sperreAuffrischen(m.id)).meine) {
+        await dateienNachreichen(m.id);
+        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + m.id, { ...inhalt, version: m.version, fenster });
+        await merkenLokal(m.id, m.text, version, false);
+        void sperreRufen(m.id, 'freigeben').catch(() => {});
+        return m.id;
+      }
+    } catch (e) { if (!KONFLIKT.includes((e as ServerFehler).status)) throw e; }
+    kopien.push(alsKopie(inhalt.daten));
+  }
+  const { id, version } = await ruf<{ id: string; version: number }>('POST', 'projekte', inhalt);
+  // Ab hier gilt das neue Projekt als offen; ein zweiter Versuch legt deshalb kein weiteres an
+  const neu: Mitgenommen = { ...m, id, version, text: JSON.stringify(inhalt) };
+  await projektMerken(neu);
+  await dateienUmziehen(m.id, id, inhalt.daten);
+  return einesNachholen(neu, []);
+}
+
+const OHNE_NETZ = 'Ohne Netz: auf diesem Gerät gespeichert';
 const anzeigen = (t: string, warnung = false) => { $('stand').textContent = t; $('stand').className = warnung ? 'warn' : ''; };
 const packen = (S: Projekt, step: Schritt) => JSON.stringify({ daten: S, schritt: step });
 
@@ -150,33 +253,47 @@ function senden(): Promise<void> {
   return (laeuft ??= (async () => {
     clearTimeout(uhr);
     while (ausstehend && stand && ausstehend.id === stand.id) {
-      const { id, text } = ausstehend, inhalt = JSON.parse(text);
-      if (text === stand.text) { ausstehend = null; break; }
-      anzeigen('Wird gespeichert …');
+      const { id, text } = ausstehend, inhalt = JSON.parse(text) as { daten: Projekt; schritt: Schritt };
+      if (text === stand.text) { ausstehend = null; await merkenLokal(id, text, stand.version, false); break; }
+      netz.lokal = await merkenLokal(id, text, stand.version, true);
+      if (!netz.ohne) anzeigen('Wird gespeichert …');
+      /** Lebt unter neuer Kennung weiter; der nächste Durchlauf überträgt Dateien und spätere Änderungen */
+      const umziehen = async (kopie: boolean) => {
+        const neu = await ruf<{ id: string; version: number }>('POST', 'projekte', inhalt), spaeter = ausstehend?.text;
+        stand = { id: neu.id, version: neu.version, text: '' };
+        let weiter = JSON.stringify(inhalt);
+        if (spaeter && spaeter !== text) {
+          const s = JSON.parse(spaeter);
+          s.daten.name = inhalt.daten.name;
+          weiter = JSON.stringify(s);
+        }
+        ausstehend = { id: neu.id, text: weiter };
+        await merkenLokal(neu.id, weiter, neu.version, true);
+        await dateienUmziehen(id, neu.id, inhalt.daten);
+        await umzug(id, neu.id, inhalt.daten.name, kopie);
+      };
       try {
+        if (istNeuesProjekt(id)) { await umziehen(false); netz.ohne = false; continue; }
+        if (netz.ohne) await sperreAuffrischen(id);
+        await dateienNachreichen(id);
         const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + id, { ...inhalt, version: stand.version, fenster });
         stand = { id, version, text };
-        if (ausstehend?.text === text) ausstehend = null;
+        if (ausstehend?.text === text) { ausstehend = null; await merkenLokal(id, text, version, false); }
         anzeigen('Gespeichert');
       } catch (e) {
-        const s = (e as ServerFehler).status;
-        if (s === 409 || s === 404 || s === 403 || s === 423) {
+        let s = (e as ServerFehler).status;
+        if (KONFLIKT.includes(s) && !istNeuesProjekt(id)) {
           // Fremde Änderungen nie überschreiben: den eigenen Stand als neues Projekt sichern
-          try {
-            inhalt.daten.name = inhalt.daten.name.slice(0, 180) + ' (Kopie)';
-            const neu = await ruf<{ id: string; version: number }>('POST', 'projekte', inhalt);
-            stand = { id: neu.id, version: neu.version, text: JSON.stringify(inhalt) };
-            ausstehend = null;
-            await umzug(id, neu.id, inhalt.daten.name);
-            anzeigen('Als Kopie gespeichert');
-            continue;
-          } catch { /* weiter unten erneut versuchen */ }
-        } else if (s === 400 || s === 413) {
+          alsKopie(inhalt.daten);
+          try { await umziehen(true); continue; } catch (x) { s = (x as ServerFehler).status; }
+        }
+        if (s === 400 || s === 413) {
           anzeigen('Nicht gespeichert', true);
           toast((e as Error).message, 7000);
           return;
         }
-        anzeigen(s === 401 ? 'Nicht gespeichert: Sitzung abgelaufen, bitte in einem neuen Tab anmelden' : 'Nicht gespeichert, neuer Versuch läuft', true);
+        if (s === 0) netz.ohne = true;
+        anzeigen(s === 0 && netz.lokal ? OHNE_NETZ : s === 401 ? 'Nicht gespeichert: Sitzung abgelaufen, bitte in einem neuen Tab anmelden' : 'Nicht gespeichert, neuer Versuch läuft', true);
         uhr = setTimeout(senden, 5000);
         return;
       }
@@ -184,19 +301,72 @@ function senden(): Promise<void> {
   })().finally(() => { laeuft = null; }));
 }
 
+const vomServer = async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean; verwalten: boolean; bearbeiten: boolean; geteilt: boolean; bearbeiter: string | null }[]>('GET', 'projekte'))
+    .map((p): ProjektInfo => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer, geteilt: p.geteilt, bearbeiter: p.bearbeiter, nurAnsehen: !p.bearbeiten, loeschbar: p.verwalten }));
+
+const eintrag = (m: Mitgenommen): ProjektInfo => {
+  const S = (JSON.parse(m.text) as { daten: Projekt }).daten;
+  return { id: m.id, name: S.name, walls: S.walls, raeume: S.labels.length, t: m.t, nurAnsehen: !m.bearbeiten, loeschbar: istNeuesProjekt(m.id), unterwegs: m.offen };
+};
+
 export const serverAblage: Ablage = {
   art: 'server',
-  liste: async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean; verwalten: boolean; bearbeiten: boolean; geteilt: boolean; bearbeiter: string | null }[]>('GET', 'projekte'))
-    .map((p) => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer, geteilt: p.geteilt, bearbeiter: p.bearbeiter, nurAnsehen: !p.bearbeiten, loeschbar: p.verwalten })),
+  liste: async () => {
+    try {
+      const l = await vomServer();
+      netz.ohne = false;
+      // Noch nicht Übertragenes nie verstecken, auch wenn der Server es nicht (mehr) kennt
+      for (const m of await mitgenommene(email)) {
+        if (!m.offen) continue;
+        const p = l.find((x) => x.id === m.id);
+        if (p) p.unterwegs = true; else l.unshift(eintrag(m));
+      }
+      return l;
+    } catch (e) {
+      if ((e as ServerFehler).status !== 0) throw e;
+      netz.ohne = true;
+      return (await mitgenommene(email)).map(eintrag);
+    }
+  },
   async laden(id) {
-    const p = await ruf<{ daten: Projekt; schritt: Schritt; version: number }>('GET', 'projekte/' + id), S = aufNeuenStand(p.daten);
-    stand = { id, version: p.version, text: packen(S, p.schritt) };
-    ausstehend = null;
-    anzeigen('');
-    return { S, step: p.schritt };
+    const m = await projektHolen(id), lokal = () => {
+      const { daten, schritt } = JSON.parse(m!.text) as { daten: Projekt; schritt: Schritt }, S = aufNeuenStand(daten);
+      stand = { id, version: m!.version, text: m!.offen ? '' : packen(S, schritt) };
+      ausstehend = m!.offen ? { id, text: m!.text } : null;
+      netz.lokal = true;
+      anzeigen(OHNE_NETZ);
+      if (ausstehend) uhr = setTimeout(senden, 1000);
+      return { S, step: schritt };
+    };
+    const meins = m?.email === email;
+    // Was noch nicht übertragen ist, darf der Stand vom Server nicht überdecken
+    if (meins && m.offen) return lokal();
+    try {
+      const p = await ruf<{ daten: Projekt; schritt: Schritt; version: number; bearbeiten: boolean }>('GET', 'projekte/' + id), S = aufNeuenStand(p.daten);
+      stand = { id, version: p.version, text: packen(S, p.schritt) };
+      ausstehend = null;
+      anzeigen('');
+      void merkenLokal(id, stand.text, p.version, false, p.bearbeiten).then(() => aufraeumen(email, id));
+      return { S, step: p.schritt };
+    } catch (e) {
+      if ((e as ServerFehler).status !== 0 || !meins) throw e;
+      netz.ohne = true;
+      return lokal();
+    }
   },
   async anlegen(S, step) {
-    const p = await ruf<{ id: string; version: number }>('POST', 'projekte', { daten: S, schritt: step });
+    let p: { id: string; version: number };
+    try { p = await ruf('POST', 'projekte', { daten: S, schritt: step }); } catch (e) {
+      const id = neueProjektId(), text = packen(S, step);
+      if ((e as ServerFehler).status !== 0 || !(await merkenLokal(id, text, 0, true))) throw e;
+      netz.ohne = true;
+      stand = { id, version: 0, text: '' };
+      ausstehend = { id, text };
+      anzeigen(OHNE_NETZ);
+      uhr = setTimeout(senden, 5000);
+      return id;
+    }
+    void merkenLokal(p.id, packen(S, step), p.version, false);
     stand = { id: p.id, version: p.version, text: packen(S, step) };
     ausstehend = null;
     anzeigen('');
@@ -208,21 +378,49 @@ export const serverAblage: Ablage = {
     ausstehend = { id, text };
     clearTimeout(uhr);
     uhr = setTimeout(senden, 700);
+    // Gleich auf dem Gerät sichern, falls der Akku leer ist, bevor der Server antwortet
+    void merkenLokal(id, text, stand.version, true);
   },
   async sichern() {
     await laeuft;
     await senden();
     return !ausstehend;
   },
+  async loslassen() {
+    if ((await serverAblage.sichern()) || !ausstehend) return true;
+    // Ohne Netz genügt die Kopie auf dem Gerät; `nachholen` überträgt sie später
+    const m = netz.ohne ? await projektHolen(ausstehend.id) : undefined;
+    if (!m?.offen || m.text !== ausstehend.text) return false;
+    clearTimeout(uhr);
+    ausstehend = stand = null;
+    anzeigen('');
+    return true;
+  },
   offen: () => !!ausstehend,
-  loeschen: async (id) => { await ruf('DELETE', 'projekte/' + id); },
+  loeschen: async (id) => { if (!istNeuesProjekt(id)) await ruf('DELETE', 'projekte/' + id); await projektVergessen(id); },
   async vorlageLaden(projekt, id) {
-    try { return await ruf<VorlagenDatei>('GET', `projekte/${projekt}/vorlagen/${id}`); } catch (e) {
-      if ((e as ServerFehler).status === 404) return null;
+    // Dateien ändern sich unter ihrer Kennung nicht, die Kopie auf dem Gerät gilt also immer
+    const da = await dateiHolen(projekt, id);
+    if (da) return da;
+    try {
+      const d = await ruf<VorlagenDatei>('GET', `projekte/${projekt}/vorlagen/${id}`);
+      if (email) void dateiMerken(projekt, id, d, false);
+      return d;
+    } catch (e) {
+      if ([0, 404].includes((e as ServerFehler).status)) return null;
       throw e;
     }
   },
-  vorlageSpeichern: async (projekt, id, d) => { await ruf('PUT', `projekte/${projekt}/vorlagen/${id}`, d); },
+  async vorlageSpeichern(projekt, id, d) {
+    if (istNeuesProjekt(projekt)) { await dateiMerken(projekt, id, d, true); return; }
+    try {
+      await ruf('PUT', `projekte/${projekt}/vorlagen/${id}`, d);
+      if (email) void dateiMerken(projekt, id, d, false);
+    } catch (e) {
+      if ((e as ServerFehler).status !== 0 || !(await dateiMerken(projekt, id, d, true))) throw e;
+      netz.ohne = true;
+    }
+  },
   geraeteVorlagen: () => ruf<GeraeteVorlage[]>('GET', 'geraetevorlagen'),
   geraeteVorlageSpeichern: async (v) => { await ruf('POST', 'geraetevorlagen', v); },
   geraeteVorlageLoeschen: async (id) => { await ruf('DELETE', 'geraetevorlagen/' + id); },
@@ -238,9 +436,9 @@ export async function lokaleUebernehmen() {
   for (const p of nurLokal()) {
     try {
       const { id } = await ruf<{ id: string }>('POST', 'projekte', { daten: p.S, schritt: p.step });
-      for (const { bg } of p.S.geschosse) {
-        const v = bg && (await browserAblage.vorlageLaden(p.id, bg.id));
-        if (v) await ruf('PUT', `projekte/${id}/vorlagen/${bg.id}`, v);
+      for (const d of dateienVon(p.S)) {
+        const v = await browserAblage.vorlageLaden(p.id, d);
+        if (v) await ruf('PUT', `projekte/${id}/vorlagen/${d}`, v);
       }
       p.uebernommen = true;
       n++;

@@ -62,6 +62,7 @@ DATENSCHUTZ_URL=https://example.org/datenschutz
 | `REGISTRIERUNG` | `offen`: Jeder darf eine eigene Firma anlegen. Leer: nur auf Einladung |
 | `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL` | Links auf Anmeldeseite, Startseite und Kundenansicht |
+| `SPEICHER_JE_FIRMA_MB` | Höchstmenge an Plänen und Fotos je Firma in Megabyte, zum Beispiel `2000`. Leer: unbegrenzt |
 
 `APP_URL`, `SMTP_URL` und `MAIL_ABSENDER` gehören zusammen. Damit gibt es auch „Passwort vergessen“. Ob der
 Versand klappt, steht nach dem Start im Protokoll.
@@ -88,6 +89,7 @@ docker compose exec -T datenbank psql -U elektroplaner elektroplaner < sicherung
 ## Was Sie wissen sollten
 
 - **HTTPS:** Außerhalb des eigenen Netzes gehört ein Reverse-Proxy mit HTTPS davor, sonst laufen Passwörter unverschlüsselt. Er muss `Host` unverändert und `X-Forwarded-Proto` weitergeben. Setzen Sie dann auch `HINTER_PROXY=ja`.
+- **Arbeiten ohne Netz:** Starten ohne Verbindung geht nur mit HTTPS, das verlangen die Browser. Ohne HTTPS überbrückt die App Unterbrechungen nur, solange die Seite offen bleibt. Projekte liegen dafür unverschlüsselt im Browser des Geräts, bis man sich abmeldet; Geräte sollten deshalb gesperrt sein.
 - **Datenbank-Passwort:** Die Datenbank ist nur für die App erreichbar. Ein eigenes Passwort setzen Sie vor dem ersten Start als `DB_PASSWORT` in einer Datei `.env` (nur Buchstaben und Ziffern). Später müsste es auch in der Datenbank geändert werden.
 - **Einrichtungscode:** lässt sich mit `EINRICHTUNGSCODE` in `.env` vorgeben.
 - **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor.

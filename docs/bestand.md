@@ -32,8 +32,30 @@ Ein Element ohne Status ist neu. Wände, Türen und Fenster haben keinen Status.
 Kunden sehen die Anlage nach den Arbeiten, ohne Status und ohne Befunde. Offene Befunde mit Gefahr oder Mangel erscheinen
 vor der Freigabe als Hinweis für den Betrieb.
 
+## Fotos und Rundgang
+
+- Ein Foto gehört zu einem Befund. „Foto festhalten“ legt dafür einen Befund „Unauffällig“ an.
+- Bilder werden auf 1600 Pixel verkleinert und neu geschrieben; Standort und Kameradaten gehen dabei verloren.
+- Sie liegen neben den Plänen in der Tabelle `vorlage`, nicht im Projekt. Entfernte Fotos bleiben dort, weil Rückgängig und
+  freigegebene Versionen sie noch brauchen.
+- Der Rundgang (`src/modell/rundgang.ts`) ergibt sich aus dem Projekt; gespeichert wird nur, was abgehakt ist.
+
+## Arbeiten ohne Netz
+
+Code: `src/ui/ablage.ts`, `src/ui/unterwegs.ts`, `public/sw.js`.
+
+1. Jedes geöffnete Projekt liegt auch in IndexedDB, die letzten 15 bleiben dort.
+2. Eine Änderung wird zuerst auf dem Gerät als „offen“ abgelegt, dann an den Server geschickt.
+3. Ist er nicht erreichbar, geht es auf dem Gerät weiter, auch nach Neuladen. Neue Projekte bekommen eine vorläufige Kennung.
+4. Danach überträgt die App erst Fotos und Pläne, dann das Projekt mit der Fassung, auf der es beruht.
+5. Passt die Fassung nicht mehr oder bearbeitet gerade jemand anderes, entsteht ein neues Projekt „… (Kopie)“.
+
+- Die Bearbeitungssperre läuft nach zweieinhalb Minuten ohne Verbindung ab. Andere können dann übernehmen, siehe Punkt 5.
+- Offenes gehört zum Konto. Es bleibt beim Abmelden liegen und erscheint nur, wenn sich dasselbe Konto wieder anmeldet.
+- Der Service Worker hält nur die Oberfläche und die Regeldatei bereit, nie Antworten von `api/`.
+- PDF- und IFC-Import brauchen Verbindung, wenn sie in dieser Version noch nie benutzt wurden.
+
 ## Noch nicht enthalten
 
-Fotos, Aufnahme ohne Netz auf dem Server, eingefrorener Bestand mit Datum, Messwerte des Bestands, geführter Ablauf vor Ort,
 Status für Wände. Ändert sich an einem Gerät nur die Leistung, zeigt der Vergleich am Hausanschluss für beide Stände den
-neuen Wert.
+neuen Wert. Messwerte und ein eingefrorener Bestand mit Datum gehören zu den Protokollen.

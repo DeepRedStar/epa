@@ -415,3 +415,27 @@ it('verlangt für SMTP-Zugangsdaten eine verschlüsselte Verbindung', () => {
   expect(smtpAdresse('smtp://mail.test:25')).not.toContain('requireTLS');
   expect(() => smtpAdresse('https://mail.test')).toThrow();
 });
+
+describe('Aufnahme ohne Netz', () => {
+  const foto = { src: 'data:image/jpeg;base64,AAAA' };
+  it('Platz für Pläne und Fotos je Firma ist begrenzt, Ersetzen zählt nur einmal', async () => {
+    const eng = apiErstellen(db, { version: 'test', einrichtungscode: 'geheim', adresse: () => '1.2.3.4', regeln: () => regeln, speicherMb: 0.0002 });
+    const { d: p } = await chef.ruf('POST', '/projekte', { daten: { ...beispielProjekt(), name: 'Platz' }, schritt: 'rooms' });
+    const legen = (id: string, src = foto.src) => eng.request(`/projekte/${p.id}/vorlagen/${id}`, { method: 'PUT', body: JSON.stringify({ src }), headers: { host: 'app.test', cookie: chef.keks, 'content-type': 'application/json' } });
+    await db.q('DELETE FROM vorlage');
+    expect((await legen('a', foto.src + 'A'.repeat(120))).status).toBe(200);
+    expect((await legen('a', foto.src + 'A'.repeat(124))).status).toBe(200);
+    expect((await legen('b', foto.src + 'A'.repeat(40))).status).toBe(413);
+    await chef.ruf('DELETE', '/projekte/' + p.id);
+  });
+  it('eine abgelaufene fremde Sperre hindert nicht am Nachreichen, eine fremde Änderung schon', async () => {
+    const { d: p } = await chef.ruf('POST', '/projekte', { daten: { ...beispielProjekt(), name: 'Nachreichen' }, schritt: 'rooms' });
+    const legen = (version: number) => chef.ruf('PUT', '/projekte/' + p.id, { daten: { ...beispielProjekt(), name: 'Offline' }, schritt: 'rooms', version, fenster: F2 });
+    await chef.ruf('POST', `/projekte/${p.id}/sperre`, { art: 'holen', fenster: F1 });
+    expect((await legen(1)).status).toBe(423);
+    await db.q("UPDATE sperre SET gesehen = now() - interval '3 minutes'");
+    expect((await legen(1)).status).toBe(200);
+    expect((await legen(1)).status).toBe(409);
+    await chef.ruf('DELETE', '/projekte/' + p.id);
+  });
+});

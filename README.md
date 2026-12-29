@@ -52,7 +52,7 @@ npm run dev
 | 8 | [Schaltungen](docs/schaltungen.md) und Adernzahl | fertig, mit Platzhalterwerten |
 | 9 | [Großverbraucher und Motoren](docs/grossverbraucher.md), eigene Vorlagen | fertig, mit Platzhalterwerten |
 | 10 | [Hausanschluss](docs/hausanschluss.md), Leistungsbilanz, Abschaltung, Kurzschluss | fertig, mit Platzhalterwerten |
-| 11 | [Bestandsaufnahme](docs/bestand.md), Umbau, Befunde | Teil 1 fertig, es fehlen Fotos und Aufnahme ohne Netz |
+| 11 | [Bestandsaufnahme](docs/bestand.md), Umbau, Befunde, Fotos, Arbeiten ohne Netz | fertig |
 | ab 12 | [Erweiterungen](docs/erweiterungskonzept.md): Protokolle, Energie, Gebäudetechnik | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

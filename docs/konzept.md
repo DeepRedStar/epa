@@ -66,6 +66,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Zunächst nur Ein- und Mehrfamilienhäuser; Protokolle mit Unterschrift auf dem Bildschirm; Bestandsaufnahme auch ohne Netz | siehe [Erweiterungskonzept](erweiterungskonzept.md#entschieden-2026-12-28) |
 | 2026-12-28 | Sicherungen und Zuleitungen richten sich nach der höchsten gleichzeitigen Last je Raum | übliches Vorgehen in der Praxis; die App schlägt die Summe der Geräte vor, der Wert ist änderbar |
 | 2026-12-28 | Die App soll auch Bestand, Änderungen und Teilneubauten abdecken, mit Protokollen und revisionssicherer Ablage | im Alltag überwiegen oft Arbeiten an bestehenden Anlagen, siehe [Erweiterungskonzept](erweiterungskonzept.md) |
+| 2026-12-29 | Ohne Netz geändert wird auf dem Gerät, beim Abgleich gewinnt nie jemand still: Bei Konflikt entsteht eine Kopie | verträgt sich mit „einer bearbeitet“, kein Zusammenführen mit ungewissem Ergebnis |
 | 2026-12-28 | Unterverteiler hängen immer direkt am Hauptverteiler | deckt Wohngebäude ab, Zuleitung und Spannungsfall bleiben nachvollziehbar |
 | 2026-12-28 | Server mit Hono und PostgreSQL, ein Image für Betrieb mit und ohne Datenbank | wenige Bausteine; ohne `DATABASE_URL` bleibt der Browser-Modus |
 | 2026-12-28 | Demo auf GitHub Pages | der Browser-Modus braucht keinen Server |

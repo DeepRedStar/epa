@@ -146,3 +146,8 @@ html,body{height:auto;overflow:visible;background:#fff}
 }
 
 .befund{padding:4px 0 10px 12px;border-left:3px solid var(--line);margin-bottom:10px}
+.fotos{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.fotos figure{position:relative;margin:0}.fotos img,.ohnebild{width:112px;height:84px;object-fit:cover;border-radius:6px;display:block}
+.fotos button{position:absolute;top:2px;right:2px;min-height:28px;width:28px;padding:0}.ohnebild{font-size:12px;border:1px dashed var(--line);display:grid;place-items:center;text-align:center;padding:4px;box-sizing:border-box}
+.fotoblatt{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fotoblatt figure{margin:0;break-inside:avoid}.fotoblatt img,.fotoblatt .ohnebild{width:100%;height:auto;max-height:80mm;object-fit:contain}.fotoblatt figcaption{font-size:11px}
+.rundgang{display:flex;align-items:center;gap:8px;justify-content:space-between}.rundgang small{display:block}
+#home .open small.warn{display:block}

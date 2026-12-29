@@ -143,6 +143,7 @@ const befundLesen = (x: unknown): Befund => {
   return {
     id: ganz(o.id, was), stufe: einer(o.stufe, ['gefahr', 'mangel', 'empfehlung', 'ok'] as const, was), text: text(o.text, was, 500), ...optional(o, 'an', (v) => ganz(v, was)),
     ...optional(o, 'frist', (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : fehler(was))), ...optional(o, 'entscheidung', (v) => text(v, was, 1000)), ...optional(o, 'wer', (v) => text(v, was)),
+    ...optional(o, 'fotos', (v) => liste(v, was, vorlagenId, 20)),
     ...(o.erledigt === true ? { erledigt: true as const } : {}),
   };
 };
@@ -155,6 +156,7 @@ export function projektLesen(x: unknown): Projekt {
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
+    ...optional(o, 'rundgang', (v) => liste(v, 'Rundgang', (x) => text(x, 'Rundgang', 20), 1000)),
     ...optional(o, 'befunde', (v) => liste(v, 'Befunde', befundLesen, 2000)),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),

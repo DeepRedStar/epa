@@ -15,7 +15,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Fehler, dessen Text der Nutzer sehen darf */
 class ApiFehler extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 423 | 429, text: string) { super(text); }
+  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 423 | 429, text: string) { super(text); }
 }
 const nein = (status: ApiFehler['status'], text: string): never => { throw new ApiFehler(status, text); };
 
@@ -31,6 +31,8 @@ export interface ApiOptionen {
   regeln: () => Regeln;
   /** Nur mit eingerichtetem E-Mail-Versand. `url` ist die feste Adresse der App: Der Host einer Anfrage ließe sich fälschen. */
   post?: { senden: Senden; url: string; registrierung: boolean };
+  /** Höchstmenge an Plänen und Fotos je Firma in Megabyte; ohne Angabe unbegrenzt */
+  speicherMb?: number;
   /** Impressum und Datenschutz des Betreibers */
   rechtliches?: { impressum?: string; datenschutz?: string };
 }
@@ -363,7 +365,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     (SELECT b.name FROM sperre s JOIN nutzer b ON b.id = s.nutzer_id WHERE s.projekt_id = p.id AND s.nutzer_id <> $2 AND NOT ${FREI}) AS bearbeiter
     FROM projekt p JOIN nutzer n ON n.id = p.besitzer_id WHERE ${SEHEN} ORDER BY p.geaendert DESC`, wer(c))));
   app.get('/projekte/:id', async (c) => {
-    const p = (await db.q(`SELECT p.id, p.daten, p.schritt, p.version FROM projekt p WHERE ${SEHEN} AND p.id = $4`, [...wer(c), kennung(c)]))[0];
+    const p = (await db.q(`SELECT p.id, p.daten, p.schritt, p.version, ${BEARBEITEN} AS bearbeiten FROM projekt p WHERE ${SEHEN} AND p.id = $4`, [...wer(c), kennung(c)]))[0];
     return c.json(p ?? nein(404, FEHLT));
   });
   app.post('/projekte', async (c) => {
@@ -376,7 +378,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json(await db.tx(async (a) => {
       const { p, s } = await festhalten(a, c, id);
       if (!p.bearbeiten) nein(403, 'Sie dürfen dieses Projekt nur ansehen.');
-      if (s && (s.nutzer_id !== c.var.ich.id || s.fenster !== f)) nein(423, `${s.name} hat das Projekt übernommen.`);
+      if (s && !s.frei && (s.nutzer_id !== c.var.ich.id || s.fenster !== f)) nein(423, `${s.name} hat das Projekt übernommen.`);
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen an anderer Stelle geändert.');
       await sperreSetzen(a, c, id, f, 0);
       return (await a.q('UPDATE projekt SET name = $2, schritt = $3, daten = $4, version = version + 1, geaendert = now() WHERE id = $1 RETURNING version', [id, S.name, schritt(b.schritt), JSON.stringify(S)]))[0];
@@ -495,7 +497,12 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.put('/projekte/:id/vorlagen/:vorlage', async (c) => {
     const id = kennung(c), daten = vorlagenDateiLesen(await koerper(c));
     if (!(await db.q(`SELECT 1 FROM projekt p WHERE ${BEARBEITEN} AND p.id = $4`, [...wer(c), id])).length) nein(404, FEHLT);
-    await db.q('INSERT INTO vorlage VALUES ($1,$2,$3) ON CONFLICT (projekt_id, id) DO UPDATE SET daten = excluded.daten', [id, vorlagenId(c.req.param('vorlage')), JSON.stringify(daten)]);
+    const inhalt = JSON.stringify(daten), datei = vorlagenId(c.req.param('vorlage')), groesse = Buffer.byteLength(inhalt);
+    if (o.speicherMb) {
+      const belegt = (await db.q('SELECT coalesce(sum(v.groesse), 0)::float8 AS n FROM vorlage v JOIN projekt p ON p.id = v.projekt_id WHERE p.firma_id = $1 AND NOT (v.projekt_id = $2 AND v.id = $3)', [c.var.ich.firma_id, id, datei]))[0].n;
+      if (belegt + groesse > o.speicherMb * 1e6) nein(413, `Der Speicherplatz Ihrer Firma für Pläne und Fotos ist voll (${o.speicherMb} MB).`);
+    }
+    await db.q('INSERT INTO vorlage (projekt_id, id, daten, groesse) VALUES ($1,$2,$3,$4) ON CONFLICT (projekt_id, id) DO UPDATE SET daten = excluded.daten, groesse = excluded.groesse', [id, datei, inhalt, groesse]);
     return c.json({ ok: true });
   });
   return app;

@@ -1,7 +1,8 @@
 /** Seiten für Einrichtung, Anmeldung, Einladungen, Konto und Firma. */
-import { ruf } from './ablage';
+import { kontoSetzen, nachholen, netz, ruf } from './ablage';
 import { $, esc, toast } from './hilfen';
 import { startseite } from './startseite';
+import { allesVergessen, kontoHolen, kontoMerken } from './unterwegs';
 import { z, type Konto } from './zustand';
 
 export interface Status { server: boolean; einrichten?: boolean; registrierung?: boolean; post?: boolean; rechtliches?: { impressum?: string; datenschutz?: string }; nutzer?: Konto | null }
@@ -38,12 +39,20 @@ const form = (art: string, inhalt: string, knopf: string) => `<form data-form="$
 /** Fragt den Server und zeigt die passende erste Seite. false: kein Server, Projekte bleiben im Browser. */
 export async function kontoStarten(): Promise<boolean> {
   try {
-    const r = await fetch('api/status', { cache: 'no-store' });
+    const r = await fetch('api/status', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if ([502, 503, 504].includes(r.status)) throw Error('nicht erreichbar');
     status = r.ok && r.headers.get('content-type')?.includes('json') ? await r.json() : { server: false };
-  } catch { status = { server: false }; }
+  } catch {
+    // Ohne Netz: mit dem zuletzt angemeldeten Konto weiterarbeiten
+    const k = await kontoHolen();
+    status = { server: !!k, nutzer: k ?? null };
+    netz.ohne = !!k;
+  }
   if (!status.server) return false;
   einladung = new URLSearchParams(location.hash.slice(1)).get('einladung') ?? '';
   z.konto = status.nutzer ?? null;
+  kontoSetzen(z.konto?.email ?? '');
+  if (z.konto) void kontoMerken(z.konto);
   if (status.einrichten) einrichtenSeite();
   else if (einladung) await einladungSeite();
   else if (z.konto) startseite();
@@ -124,7 +133,13 @@ const AKTIONEN: Record<string, (id: string) => unknown> = {
   zurueck: () => startseite(),
   konto: () => kontoSeite(),
   firma: () => firmaSeite(),
-  async abmelden() { await ruf('POST', 'abmelden', {}); await kontoStarten(); },
+  async abmelden() {
+    const { offen } = await nachholen();
+    await ruf('POST', 'abmelden', {});
+    await allesVergessen();
+    await kontoStarten();
+    if (offen) toast('Noch nicht übertragene Änderungen bleiben auf diesem Gerät, bis Sie sich wieder anmelden.', 7000);
+  },
   async pwlink(id) { await firmaSeite(link((await ruf<{ token: string }>('POST', `nutzer/${id}/passwortlink`, {})).token)); },
   async sperren(id) { await ruf('PATCH', 'nutzer/' + id, { aktiv: false }); await firmaSeite(); },
   async entsperren(id) { await ruf('PATCH', 'nutzer/' + id, { aktiv: true }); await firmaSeite(); },

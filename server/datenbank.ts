@@ -111,6 +111,9 @@ const SCHRITTE = [
      daten jsonb NOT NULL,
      UNIQUE (firma_id, name)
    );`,
+  // 6: Größe der Pläne und Fotos, damit sich der Platz je Firma begrenzen lässt
+  `ALTER TABLE vorlage ADD COLUMN groesse integer NOT NULL DEFAULT 0;
+   UPDATE vorlage SET groesse = octet_length(daten::text);`,
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {
