@@ -1,3 +1,5 @@
+import { kanonisch } from './rechnen/protokoll';
+import { sha256 } from './modell/summe';
 import { ebenenStarten, ebenenZeichnen } from './ui/ebenen';
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
@@ -111,6 +113,7 @@ try {
   const antwort = await fetch('regeln/regeln.json', { cache: 'no-cache' });
   if (!antwort.ok) throw Error(`Regeldatei nicht gefunden (${antwort.status}).`);
   z.regeln = regelnPruefen(await antwort.json());
+  z.regelSumme = sha256(JSON.stringify(kanonisch(z.regeln)));
 } catch (e) {
   z.regelFehler = e instanceof SyntaxError ? 'Regeldatei: kein gültiges JSON.' : (e as Error).message;
 }

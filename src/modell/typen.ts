@@ -27,6 +27,8 @@ export interface Wand {
   b: Punkt;
   /** Wanddicke, sonst gilt WANDDICKE */
   t?: number;
+  /** Beim Umbau: neue Wand oder Abbruch. Ohne Angabe bleibt sie, wie sie ist. */
+  bau?: 'neu' | 'abbruch';
   /** Brandwand oder Wohnungstrennwand: Durchführungen brauchen ein Brandschott */
   brand?: true;
 }
@@ -396,7 +398,7 @@ export interface Hausanschluss {
   netzbetreiber?: string;
 }
 
-export type ProtokollArt = 'pruefung' | 'abnahme' | 'uebergabe' | 'bestand';
+export type ProtokollArt = 'pruefung' | 'wiederholung' | 'arbeit' | 'abnahme' | 'uebergabe' | 'bestand';
 export interface Unterschrift {
   /** Rolle, siehe `UNTERSCHRIFTEN` */
   k: string;
@@ -505,6 +507,8 @@ export interface Projekt {
   rundgang?: string[];
   /** Entwürfe; Abgeschlossenes liegt auf dem Server */
   protokolle?: Protokoll[];
+  /** Fassung der freigegebenen Regeldatei, mit der zuletzt bewusst gerechnet wurde */
+  regelstand?: { summe: string; stand: string; seit: string };
   /** Fehlt, solange der Hausanschluss nicht erfasst ist */
   anschluss?: Hausanschluss;
   /** Zugesicherte Obergrenze des Lastmanagements je Außenleiter in A */

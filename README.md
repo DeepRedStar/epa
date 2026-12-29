@@ -61,7 +61,8 @@ npm run dev
 | 17 | [Erdung, Schutzgeräte, Ausstattung, Ebenen](docs/schutz.md) | fertig, mit Platzhalterwerten |
 | 18 | [Dimmer, Melder, Zeitschaltung, Stromlaufpläne](docs/schaltungen.md), [Vorrangschaltung](docs/grossverbraucher.md) | fertig, mit Platzhalterwerten |
 | 19 | [Wohnungen, Zähler und Hausanschluss im Plan](docs/hausanschluss.md) | fertig, mit Platzhalterwerten |
-| ab 20 | [Erweiterungen](docs/erweiterungskonzept.md): weitere Aspekte | Konzept |
+| 20 | [Wiederkehrende Prüfung, Checkliste vor Arbeitsbeginn, Kundenmappe](docs/protokolle.md), [Wände im Umbau](docs/bestand.md), [freigegebene Regeldatei](docs/rechenkern.md#regeldatei) | fertig |
+| offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).

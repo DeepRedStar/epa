@@ -1,8 +1,9 @@
 /** Schritt „Protokolle“: Entwürfe ausfüllen, unterschreiben, abschließen und Abgeschlossenes ansehen. */
 import type { Protokoll, ProtokollArt } from '../modell/typen';
-import { DREHFELD, ERGEBNISSE, FELDER, MESSUNGEN, PROTOKOLLE, protokollAnlegen, UNTERSCHRIFTEN, type FeldInfo, type Messgroesse } from '../modell/protokoll';
+import { DREHFELD, ERGEBNISSE, FELDER, istPruefung, MESSUNGEN, PROTOKOLLE, protokollAnlegen, UNTERSCHRIFTEN, type FeldInfo, type Messgroesse } from '../modell/protokoll';
 import { dokumentHtml, tagText, zeitText } from '../rechnen/dokument';
 import { inhaltSumme, kreiszeilen, messfelder, protokollPruefen, umfangVorschlag, type ProtokollStand } from '../rechnen/protokoll';
+import { regelSperre } from '../rechnen/regeln';
 import { fensterId, geladeneVersion, ruf } from './ablage';
 import { $, esc, toast } from './hilfen';
 import { neuLaden } from './teilen';
@@ -10,8 +11,8 @@ import { drucken, vorschauAnpassen, warntext } from './unterlagen';
 import { unterschreiben } from './unterschrift';
 import { aendern, z, zeichnen, type Messgeraet } from './zustand';
 
-interface Info { id: string; nr: number; art: ProtokollArt; datum: string; erstellt: string; ersteller: string; summe: string; ersetzt_durch: number | null; naechste: string | null; aufbewahren_bis: string | null; leer: boolean; abgelaufen: boolean; gestempelt: boolean }
-interface Dokument { blatt: string; protokoll: Protokoll; zeit: string; wer: string; firma: string; summe: string; fotos: Record<string, string> }
+export interface Info { id: string; nr: number; art: ProtokollArt; datum: string; erstellt: string; ersteller: string; summe: string; ersetzt_durch: number | null; naechste: string | null; aufbewahren_bis: string | null; leer: boolean; abgelaufen: boolean; gestempelt: boolean }
+export interface Dokument { blatt: string; protokoll: Protokoll; zeit: string; wer: string; firma: string; summe: string; fotos: Record<string, string> }
 
 let projekt = '', liste: Info[] = [], geraete: Messgeraet[] = [], offen: number | null = null, dokument: (Dokument & { info: Info }) | null = null, kreisAuf: number | null = null, sicher = '';
 const entwurf = () => z.S.protokolle?.find((x) => x.id === offen);
@@ -69,18 +70,18 @@ function entwurfFelder(x: Protokoll): string {
     const e = x.punkte[q.k];
     return `<div class="pruefpunkt"><span id="pt-${q.k}">${esc(q.text)}</span><div class="seg" role="group" aria-labelledby="pt-${q.k}">${Object.entries(ERGEBNISSE).map(([w, t]) => `<button data-protact="punkt" data-id="${q.k}" data-wert="${w}" aria-pressed="${e?.e === w}">${t}</button>`).join('')}</div>${e && e.e !== 'ok' ? eingabe('q-' + q.k, 'Begründung', e.text, 'maxlength="500"') : ''}</div>`;
   }).join('')).join('');
-  const maengel = x.art === 'pruefung' || x.art === 'abnahme' ? '<h3>Mängel</h3>' + (x.maengel ?? []).map((m, i) => `<div class="befund">${eingabe(`mt-${i}`, 'Beschreibung', m.text, 'maxlength="500"')}${datum(`mf-${i}`, 'Zu beheben bis', m.frist)}${knopf('mangelweg', 'Mangel entfernen', `data-id="${i}"`)}</div>`).join('') + knopf('mangel', 'Mangel eintragen') + (z.S.befunde?.some((b) => b.stufe === 'mangel' && !b.erledigt) ? knopf('ausbefunden', 'Offene Mängel aus den Befunden übernehmen') : '') : '';
+  const maengel = istPruefung(x.art) || x.art === 'abnahme' ? '<h3>Mängel</h3>' + (x.maengel ?? []).map((m, i) => `<div class="befund">${eingabe(`mt-${i}`, 'Beschreibung', m.text, 'maxlength="500"')}${datum(`mf-${i}`, 'Zu beheben bis', m.frist)}${knopf('mangelweg', 'Mangel entfernen', `data-id="${i}"`)}</div>`).join('') + knopf('mangel', 'Mangel eintragen') + (z.S.befunde?.some((b) => b.stufe === 'mangel' && !b.erledigt) ? knopf('ausbefunden', 'Offene Mängel aus den Befunden übernehmen') : '') : '';
   const unterschriften = '<h3>Unterschriften</h3>' + UNTERSCHRIFTEN[x.art].map((u) => {
     const v = x.unterschriften?.find((y) => y.k === u.k), alt = stand.ungueltig.includes(u.k);
     return `<div class="row"><span>${esc(u.name)}<small>${v ? (alt ? '<span class="warn">gilt nicht mehr, der Inhalt wurde geändert</span>' : `${esc(v.name)}, ${zeitText(v.zeit)}`) : 'fehlt'}</small></span><button data-protact="unterschrift" data-id="${u.k}">${v ? 'Neu unterschreiben' : 'Unterschreiben'}</button></div>`;
   }).join('') + '<p class="note">Zuerst alles ausfüllen. Jede spätere Änderung am Protokoll oder am Projekt macht Unterschriften ungültig.</p>';
-  const platzhalter = x.art === 'pruefung' && z.regeln!.platzhalter, darf = x.art === 'pruefung' ? z.konto?.pruefer : z.konto?.rolle !== 'mitarbeiter' || z.konto?.pruefer;
+  const sperre = istPruefung(x.art) ? regelSperre(z.regeln!) : null, darf = istPruefung(x.art) ? z.konto?.pruefer : x.art === 'arbeit' || z.konto?.rolle !== 'mitarbeiter' || z.konto?.pruefer;
   const abschluss = !server() ? '<p class="note">Ohne Server gibt es nur Entwürfe. Sie lassen sich drucken, aber nicht unveränderlich ablegen.</p>'
-    : platzhalter ? '<p class="warn">Die Regeldatei enthält erfundene Platzhalterwerte. Damit lässt sich kein Prüfprotokoll abschließen.</p>'
-    : !darf ? `<p class="note">${x.art === 'pruefung' ? 'Abschließen können nur Personen, die ein Admin unter „Nutzer verwalten“ als Prüfer eingetragen hat.' : 'Abschließen können Meister, Admins und Prüfer.'}</p>`
+    : sperre ? `<p class="warn">${esc(sperre)}</p>`
+    : !darf ? `<p class="note">${istPruefung(x.art) ? 'Abschließen können nur Personen, die ein Admin unter „Nutzer verwalten“ als Prüfer eingetragen hat.' : 'Abschließen können Meister, Admins und Prüfer.'}</p>`
     : knopf('abschliessen', sicher === 'abschliessen' ? 'Endgültig abschließen? Danach ist nichts mehr änderbar' : 'Protokoll abschließen', stand.fehlt.length ? 'disabled' : '', 'go');
   return `${knopf('zurueck', '‹ Alle Protokolle')}<h3>${PROTOKOLLE[x.art].name}, Entwurf</h3>` + (x.korrektur ? eingabe('korrektur', `Berichtigt Nr. ${x.korrektur.nr}. Grund`, x.korrektur.grund, 'maxlength="500"') : '')
-    + datum('datum', 'Datum', x.datum) + kopf.map((f) => feld(x, f)).join('') + punkte + (x.art === 'pruefung' ? messen(x, stand) + messgeraeteFelder(x) : '') + maengel + (ende.length ? '<h3>Ergebnis</h3>' + ende.map((f) => feld(x, f)).join('') : '')
+    + datum('datum', 'Datum', x.datum) + kopf.map((f) => feld(x, f)).join('') + punkte + (istPruefung(x.art) ? messen(x, stand) + messgeraeteFelder(x) : '') + maengel + (ende.length ? '<h3>Ergebnis</h3>' + ende.map((f) => feld(x, f)).join('') : '')
     + unterschriften + (stand.fehlt.length ? `<details><summary>${stand.fehlt.length} ${stand.fehlt.length === 1 ? 'Angabe fehlt' : 'Angaben fehlen'} noch</summary><ul>${stand.fehlt.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : '') + abschluss
     + knopf('drucken', 'Entwurf drucken') + knopf('weg', sicher === 'weg' ? 'Entwurf wirklich löschen?' : 'Entwurf löschen');
 }
@@ -103,16 +104,20 @@ export function protokollFelder(): string {
       + (liste.length && z.konto?.rolle !== 'mitarbeiter' ? `<a class="knopf" href="api/projekte/${esc(z.P?.id ?? '')}/archiv.zip" download="Archiv.zip">Archiv mit allen Dokumenten herunterladen</a>` : '') : '');
 }
 
+/** Abgeschlossene Dokumente für die Kundenmappe: nur gültige, nichts Internes */
+export const fuerMappe = () => liste.filter((i) => !i.ersetzt_durch && !i.leer && (istPruefung(i.art) || i.art === 'abnahme' || i.art === 'uebergabe')).sort((a, b) => a.nr - b.nr);
+export const dokumentFuss = (d: Dokument) => `<span>Abgeschlossen am ${zeitText(d.zeit)} von ${esc(d.wer)}. Prüfsumme ${d.summe}<br>Echtheit prüfen: ${esc(location.origin + location.pathname)}#beleg=${d.summe}</span>`;
+
 /** Vorschau in der Mitte */
 export function protokolleZeichnen() {
   if (z.step !== 'protokolle' || !z.P) return;
   const x = entwurf(), flaeche = $('ul'), blatt = (titel: string, inhalt: string, fuss: string, art = '') => `<article class="blatt ${art}"><header><div><h2>${esc(titel)}</h2><b>${esc(z.S.name)}</b></div><div>${esc(dokument?.firma ?? z.konto?.firma ?? '')}</div></header>${inhalt}<footer>${fuss}</footer></article>`;
   if (dokument) {
     const d = dokument, i = d.info;
-    flaeche.innerHTML = blatt(`${PROTOKOLLE[i.art].name} Nr. ${i.nr}`, d.blatt, `<span>Abgeschlossen am ${zeitText(d.zeit)} von ${esc(d.wer)}. Prüfsumme ${d.summe}<br>Echtheit prüfen: ${esc(location.origin + location.pathname)}#beleg=${d.summe}</span>`, 'dokument');
+    flaeche.innerHTML = blatt(`${PROTOKOLLE[i.art].name} Nr. ${i.nr}`, d.blatt, dokumentFuss(d), 'dokument');
     for (const b of flaeche.querySelectorAll<HTMLImageElement>('img[data-foto]')) b.src = d.fotos[b.dataset.foto!] ?? '';
   } else if (x && z.pruefung && z.regeln) {
-    flaeche.innerHTML = blatt(PROTOKOLLE[x.art].name, `<p class="achtung">Entwurf, nicht abgeschlossen. ${x.art === 'pruefung' ? warntext(z.regeln.platzhalter) : ''}</p>` + dokumentHtml(z.S, x, z.pruefung, z.regeln), '<span>Entwurf ohne Prüfsumme</span>', 'entwurf');
+    flaeche.innerHTML = blatt(PROTOKOLLE[x.art].name, `<p class="achtung">Entwurf, nicht abgeschlossen. ${istPruefung(x.art) ? warntext(z.regeln.platzhalter) : ''}</p>` + dokumentHtml(z.S, x, z.pruefung, z.regeln), '<span>Entwurf ohne Prüfsumme</span>', 'entwurf');
     for (const b of flaeche.querySelectorAll<HTMLImageElement>('img[data-foto]')) void z.ablage.vorlageLaden(z.P.id, b.dataset.foto!).then((f) => { if (f && 'src' in f) b.src = f.src; }, () => {});
   } else flaeche.innerHTML = '<p>Öffnen Sie rechts ein Protokoll oder beginnen Sie ein neues.</p>';
   vorschauAnpassen();
@@ -164,8 +169,8 @@ const AKTIONEN: Record<string, (id: string, el: HTMLButtonElement) => unknown> =
   dokument: (id) => dokumentOeffnen(id),
   neu(id) {
     aendern(() => {
-      const x = protokollAnlegen(z.S, id as ProtokollArt, umfangVorschlag(z.S, z.pruefung!), heute()), j = z.regeln!.pruefung?.naechstePruefungJahre;
-      if (x.art === 'pruefung' && j) x.angaben.naechste = String(+x.datum.slice(0, 4) + j) + (x.datum.endsWith('02-29') ? '-02-28' : x.datum.slice(4));
+      const x = protokollAnlegen(z.S, id as ProtokollArt, umfangVorschlag(z.S, z.pruefung!, id as ProtokollArt), heute()), j = z.regeln!.pruefung?.naechstePruefungJahre;
+      if (istPruefung(x.art) && j) x.angaben.naechste = String(+x.datum.slice(0, 4) + j) + (x.datum.endsWith('02-29') ? '-02-28' : x.datum.slice(4));
       offen = x.id;
     });
     $('panel').scrollTop = 0;

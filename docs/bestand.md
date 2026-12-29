@@ -4,7 +4,7 @@ Code: `src/modell/bestand.ts`, `src/ui/bestand.ts`, Tests: `tests/bestand.test.t
 
 ## Status
 
-Ein Element ohne Status ist neu. Wände, Türen und Fenster haben keinen Status.
+Ein Gerät oder eine Leitung ohne Status ist neu. Für Wände gilt [etwas anderes](#wände).
 
 | Status | Gerechnet | Material | Rückbauliste |
 | --- | --- | --- | --- |
@@ -20,6 +20,17 @@ Ein Element ohne Status ist neu. Wände, Türen und Fenster haben keinen Status.
 - Vorhandene Leitungen zu ausgebauten Teilen fallen aus der Rechnung und stehen unter „Vor Ort zu klären“.
 - „Ich erfasse: Bestand“ gibt allem, was dazukommt, den Status Bestand.
 - „Offene Geräte anschließen“ und „neu verlegen“ lassen vorhandene Leitungen, wie sie sind.
+
+## Wände
+
+Eine Wand ohne Angabe bleibt, wie sie ist. An der Wand lässt sich „Neue Wand“ oder „Abbruch“ wählen.
+
+- Neue Wände sind im Plan und in 3D rot, Abbruch ist gelb und im Plan gestrichelt.
+- Ist die Art des Projekts gewählt und der Bestand erfasst, gelten später gezeichnete Wände als neu.
+- Löschen vermerkt eine vorhandene Wand als Abbruch. Ein zweites Löschen entfernt sie.
+- Gerechnet wird ohne abgebrochene Wände, samt Türen, Fenstern und Geräten daran. Geräte ohne Rückbau an einer solchen
+  Wand stehen unter „Vor Ort zu klären“.
+- Türen und Fenster haben keinen eigenen Status. Ob eine Wand tragend ist, weiß die App nicht.
 
 ## Was die App im Bestand nicht annimmt
 
@@ -57,5 +68,5 @@ Code: `src/ui/ablage.ts`, `src/ui/unterwegs.ts`, `public/sw.js`.
 
 ## Noch nicht enthalten
 
-Status für Wände. Ändert sich an einem Gerät nur die Leistung, zeigt der Vergleich am Hausanschluss für beide Stände den
+Status für Türen und Fenster. Ändert sich an einem Gerät nur die Leistung, zeigt der Vergleich am Hausanschluss für beide Stände den
 neuen Wert. Messwerte und ein eingefrorener Bestand mit Datum gehören zu den Protokollen.

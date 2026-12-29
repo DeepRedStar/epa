@@ -3,8 +3,8 @@
 Dieses Dokument erweitert das [Konzept](konzept.md): von der Planung eines Neubaus zur Begleitung einer Anlage über
 Bestandsaufnahme, Planung, Prüfung und Übergabe.
 
-Stand: Entwurf vom 28.12.2026. Nichts davon ist gebaut, sofern nicht ausdrücklich „vorhanden“ dabeisteht. Reihenfolge und
-Umsetzung sind Vorschläge. Offene Entscheidungen stehen [am Ende](#offene-entscheidungen).
+Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.27.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
+Was davon fehlt, steht unter [Noch nicht gebaut](#noch-nicht-gebaut), offene Entscheidungen [am Ende](#offene-entscheidungen).
 
 Normen sind nur mit Nummer und Thema genannt. Vor der Umsetzung ist jeweils die geltende Ausgabe zu prüfen. Grenzwerte
 gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in dieses Repo.
@@ -14,24 +14,25 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 [Prüfung und Abnahme](#5-prüfung-abnahme-und-übergabe) · [Revisionssicherheit](#6-revisionssicherheit) ·
 [Besondere Bereiche](#7-nassräume-feuchträume-und-außenanlagen) · [Energie](#8-wallbox-pv-speicher-wärmepumpe-klimaanlage) ·
 [Gebäudetechnik](#9-rollladen-sprechanlage-smart-home-und-datennetz) · [Kabelmanagement](#10-kabelmanagement) ·
-[Weitere Aspekte](#11-weitere-aspekte) · [Datenmodell](#datenmodell) · [Reihenfolge](#vorgeschlagene-reihenfolge)
+[Weitere Aspekte](#11-weitere-aspekte) · [Datenmodell](#datenmodell) · [Reihenfolge](#vorgeschlagene-reihenfolge) ·
+[Noch nicht gebaut](#noch-nicht-gebaut)
 
 ## Überblick
 
 | Wunsch | Heute vorhanden | Es fehlt |
 | --- | --- | --- |
-| Verschiedene Schaltungen | **vorhanden** seit 0.13.0, siehe [Schaltungen](schaltungen.md) | Dimmer, Melder, Zeitschaltung, Stromlaufplan |
+| Verschiedene Schaltungen | **vorhanden** seit 0.13.0, Dimmer, Melder, Zeitschaltung und Stromlaufplan seit 0.25.0, siehe [Schaltungen](schaltungen.md) | – |
 | Schaltbare Steckdosen | **vorhanden** seit 0.13.0 | – |
-| Großverbraucher nach Kategorie | **vorhanden** seit 0.14.0, siehe [Großverbraucher](grossverbraucher.md) | Vorrangschaltung, zweiphasiger Herd |
+| Großverbraucher nach Kategorie | **vorhanden** seit 0.14.0, siehe [Großverbraucher](grossverbraucher.md) | – |
 | Motoren | **vorhanden** seit 0.14.0 | Betriebsart, Anlasser im Verteiler |
 | Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0, Nebengebäude seit 0.19.0 | – |
-| Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Platz im Plan, mehrere Wohnungen, Bestand neben Planung |
+| Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Mieterstrom |
 | Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | Sauna, Schwimmbad, eigener Lageplan |
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | **vorhanden** seit 0.20.0, siehe [Energie](energie.md) | Gleichstromseite, Rechnung im Ersatzbetrieb |
 | Sprechanlage, Rollladen, Smart-Home | **vorhanden** seit 0.21.0 und 0.22.0, siehe [Schaltungen](schaltungen.md) und [Datennetz](datennetz.md) | Programmierung, Stromversorgung über die Datenleitung |
 | Kabelmanagement | **vorhanden** seit 0.23.0, siehe [Kabelmanagement](kabel.md) | senkrechte Kanäle zu Geräten |
 | Bestandsaufnahme | **vorhanden** seit 0.16.0, Fotos und Arbeiten ohne Netz seit 0.17.0, siehe [Bestandsaufnahme](bestand.md) | – |
-| Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | wiederkehrende Prüfung als eigene Art |
+| Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | Import aus Messgeräten |
 | Revisionssicherheit | **vorhanden** seit 0.18.0 | fachliche und rechtliche Bestätigung |
 
 ## 1. Schaltungen
@@ -162,7 +163,7 @@ Das sind drei Vorgänge, die oft vermischt werden. Die App führt sie als getren
 | **Übergabebericht** | Unterlagen und Einweisung | beide |
 
 DIN VDE 0100-600 gilt für neue Anlagen sowie für Erweiterungen und Änderungen bestehender Anlagen. Für wiederkehrende Prüfungen ist
-DIN VDE 0105-100 der Bezug; sie lassen sich später mit demselben Aufbau ergänzen.
+DIN VDE 0105-100 der Bezug; sie sind seit 0.27.0 eine eigene Protokollart mit demselben Aufbau.
 
 ### Aufbau des Prüfprotokolls
 
@@ -339,7 +340,7 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 
 | Paket | Inhalt | Braucht | Aufwand |
 | --- | --- | --- | --- |
-| A | Schaltungen, schaltbare Steckdosen, Adernzahl (fertig bis auf Dimmer und Melder) | – | mittel |
+| A | Schaltungen, schaltbare Steckdosen, Adernzahl (fertig) | – | mittel |
 | B | Kategorien, eigene Großverbraucher, Motoren (fertig) | – | mittel |
 | C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität (fertig, mit Platzhalterwerten) | echte Regelwerte zur Abnahme | groß |
 | D | Bestandsaufnahme, Status, Fotos, Befund (fertig) | Server für Fotos | groß |
@@ -356,6 +357,20 @@ F bis I folgen nach Bedarf. Die Kataloge lassen sich dazwischen einordnen.
 **Voraussetzung für den echten Einsatz** ab Paket C: Eine Elektrofachkraft trägt die Werte der Regeldatei aus eigenen,
 lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 
+## Noch nicht gebaut
+
+| Bereich | Es fehlt |
+| --- | --- |
+| Außenanlagen | eigener Lageplan mit Grundstück; Außenbereiche, Trassen und Nebengebäude gibt es im Grundriss |
+| Besondere Räume | Sauna und Schwimmbad als Raumart mit Schutzbereichen |
+| Energie | Gleichstromseite der Photovoltaik, Rechnung im Ersatzbetrieb, Mieterstrom |
+| Schutz | Selektivität nach Kennlinien, äußerer Blitzschutz, Sicherheitsbeleuchtung, Rettungswege |
+| Smart-Home und Netz | Szenen, Programmierung, Export der Geräteliste, Stromversorgung über die Datenleitung |
+| Bauablauf | Baustrom, Bauabschnitte, Nachträge mit Freigabe durch den Kunden |
+| Kaufmännisches | Angebot, Aufmaß, Firmenkataloge |
+| Prüfen | Import von Messwerten aus Messgeräten, Erinnerung an Kalibrierung und nächste Prüfung per E-Mail |
+| Regeln | echte Werte und ihre fachliche Abnahme |
+
 ## Entschieden (2026-12-28)
 
 | Thema | Entscheidung |
@@ -365,14 +380,16 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 | Unterschrift | auf dem Bildschirm reicht, keine qualifizierte Signatur |
 | Baustelle ohne Netz | Bestandsaufnahme läuft ohne Verbindung weiter, auch bei kurzen Unterbrechungen |
 | Gebäudearten | zunächst nur Ein- und Mehrfamilienhäuser |
-| Kabelmanagement | **vorhanden** seit 0.23.0, siehe [Kabelmanagement](kabel.md) | senkrechte Kanäle zu Geräten |
+| Kabelmanagement | umfasst auch Rohre, Kanäle und Dosen |
 
 ## Offene Entscheidungen
 
-1. **Externer Zeitstempel:** Soll der Server Prüfsummen an einen Zeitstempeldienst senden dürfen?
-2. **Aufbewahrung:** Welche Fristen gelten im Betrieb je Dokumentart? Bitte mit Steuer- oder Rechtsberatung klären.
-3. **Smart-Home:** Welche Systeme setzen Sie ein?
-4. **Prüfer:** Wer darf Prüfprotokolle abschließen: jeder Meister oder nur benannte Personen?
+Bis zur Antwort gilt die Voreinstellung in Klammern.
+
+1. **Externer Zeitstempel:** Soll der Server Prüfsummen an einen Zeitstempeldienst senden dürfen? (aus, einschaltbar)
+2. **Aufbewahrung:** Welche Fristen gelten im Betrieb je Dokumentart? Bitte mit Steuer- oder Rechtsberatung klären. (dauerhaft)
+3. **Smart-Home:** Welche Systeme setzen Sie ein? (Bus oder Funk ohne Hersteller)
+4. **Prüfer:** Wer darf Prüfprotokolle abschließen: jeder Meister oder nur benannte Personen? (nur benannte)
 
 ## Quellen
 

@@ -79,6 +79,8 @@ export const z = {
   netzwege: new Map() as Map<number, Weg | null>,
   kreise: { liste: [], vonLeitung: new Map(), vonGeraet: new Map() } as Stromkreise,
   regeln: null as Regeln | null,
+  /** Prüfsumme der geladenen Regeldatei */
+  regelSumme: '',
   regelFehler: '',
   pruefung: null as Pruefung | null,
   /** Hausanschluss mit der Last des Bestands, nur bei Umbauten */
@@ -129,6 +131,10 @@ let zeichner: () => void = () => {};
 export const zeichnerSetzen = (f: () => void) => { zeichner = f; };
 export const zeichnen = () => zeichner();
 
+/** Das Projekt merkt sich, mit welcher freigegebenen Regeldatei es geplant ist. Platzhalter zählen nicht. */
+export function regelstandMerken() {
+  if (z.regeln && !z.regeln.platzhalter && z.regeln.stand) z.S.regelstand = { summe: z.regelSumme, stand: z.regeln.stand, seit: new Date().toISOString().slice(0, 10) };
+}
 /** Jede Änderung am Projekt läuft hier durch: merken, ändern, aufräumen, speichern, zeichnen. */
 export function aendern(f: () => void) {
   if (z.nurLesen) return zeichnen(); // setzt auch Eingabefelder zurück
@@ -136,6 +142,7 @@ export function aendern(f: () => void) {
   const n = z.S.n;
   f();
   aufnahmeMarkieren(z.S, n);
+  if (!z.S.regelstand) regelstandMerken();
   aufraeumen(z.S);
   speichern();
   zeichnen();

@@ -3,7 +3,7 @@ import type { Projekt, Protokoll, ProtokollArt } from '../modell/typen';
 import { ergebnisProjekt, mitBestand } from '../modell/bestand';
 import { geraet, geraetName, istVerteiler } from '../modell/projekt';
 import { projektLesen } from '../modell/pruefen';
-import { FELDER, MESSUNGEN, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
+import { FELDER, istPruefung, MESSUNGEN, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
 import { raumVon } from '../modell/raeume';
 import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
 import { rundgang } from '../modell/rundgang';
@@ -28,8 +28,29 @@ export function pruefpunkte(S: Projekt, p: Pruefung, art: ProtokollArt): Punkt[]
     neu('Einweisung', 'u-schaltung', 'Schaltungen und Zeiten', E.gruppen.length > 0);
     return l;
   }
-  if (art !== 'pruefung') return l;
+  if (art === 'arbeit') {
+    const R = 'Fünf Sicherheitsregeln', G = 'Gefährdungen', eigen = E.devs.some((d) => d.t === 'big' && (d.energie?.art === 'pv' || d.energie?.art === 'speicher'));
+    neu(R, 'a-frei', 'Freigeschaltet: Anlage allseitig vom Netz getrennt');
+    neu(R, 'a-sichern', 'Gegen Wiedereinschalten gesichert und beschildert');
+    neu(R, 'a-spannung', 'Spannungsfreiheit allpolig an der Arbeitsstelle festgestellt, Prüfer vorher und nachher kontrolliert');
+    neu(R, 'a-erden', 'Geerdet und kurzgeschlossen, soweit für diese Anlage verlangt');
+    neu(R, 'a-abdecken', 'Benachbarte Teile unter Spannung abgedeckt oder abgeschrankt');
+    neu(G, 'g-quellen', 'Photovoltaik und Speicher getrennt, keine Rückspeisung möglich', eigen);
+    neu(G, 'g-asbest', 'Kein Verdacht auf Asbest an der Arbeitsstelle, oder Fachbetrieb eingeschaltet');
+    neu(G, 'g-leitungen', 'Lage von Strom-, Gas- und Wasserleitungen geklärt, bevor gebohrt oder geschlitzt wird');
+    neu(G, 'g-hoehe', 'Leitern, Gerüste und Absturzstellen sind sicher');
+    neu(G, 'g-abbruch', 'Abzubrechende Wände: Statik geklärt, Leitungen stillgelegt', S.walls.some((w) => w.bau === 'abbruch'));
+    neu(G, 'g-schutz', 'Schutzausrüstung und geprüftes Werkzeug sind vorhanden');
+    neu(G, 'g-bewohner', 'Bewohner informiert, empfindliche Geräte abgeschaltet');
+    neu(G, 'g-notfall', 'Erste Hilfe und Notruf vor Ort geklärt, niemand arbeitet unbemerkt allein');
+    return l;
+  }
+  if (!istPruefung(art)) return l;
+  const wieder = art === 'wiederholung';
   const B = 'Besichtigen', P = 'Erproben', bad = E.labels.some((x) => x.art === 'bad' || /\bbad|dusch|\bwc\b/i.test(x.name)), motor = E.devs.some((d) => d.t === 'big' && d.motor), fi = p.verteiler.some((v) => v.gruppen.some((g) => g.fi));
+  neu(B, 'w-zustand', 'Keine Schäden, Verfärbungen durch Wärme, Feuchtigkeit oder starke Verschmutzung', wieder);
+  neu(B, 'w-maengel', 'Mängel der letzten Prüfung sind beseitigt', wieder);
+  neu(B, 'w-nutzung', 'Räume werden noch so genutzt wie geplant, nichts wurde unsachgemäß ergänzt', wieder);
   neu(B, 'b-auswahl', 'Betriebsmittel passen zum Einsatzort und sind unbeschädigt');
   neu(B, 'b-beruehren', 'Aktive Teile sind abgedeckt, Gehäuse vollständig');
   neu(B, 'b-leitungen', 'Leitungen sind richtig ausgewählt, verlegt und befestigt');
@@ -41,14 +62,14 @@ export function pruefpunkte(S: Projekt, p: Pruefung, art: ProtokollArt): Punkt[]
   neu(B, 'b-beschriftung', 'Stromkreise und Schutzeinrichtungen sind beschriftet, Pläne liegen vor');
   neu(B, 'b-bad', 'Bad: Schutzbereiche und Schutzarten sind eingehalten', bad);
   neu(B, 'b-aussen', 'Außenbereich und feuchte Räume: Schutzarten und Befestigung passen', E.labels.some((x) => x.art === 'aussen' || x.art === 'feucht') || [...p.umgebung.values()].some((u) => u.ip === '44'));
-  neu(B, 'b-erd', 'Erdkabel: Tiefe, Schutz und Warnband vor dem Verfüllen geprüft', !!E.trassen?.length);
+  neu(B, 'b-erd', 'Erdkabel: Tiefe, Schutz und Warnband vor dem Verfüllen geprüft', !wieder && !!E.trassen?.length);
   const energie = new Set(E.devs.flatMap((d) => (d.t === 'big' && d.energie ? [d.energie.art] : [])));
   neu(B, 'b-wallbox', 'Wallbox: Schutz gegen Gleichfehlerströme und Lastmanagement sind eingestellt', energie.has('wallbox'));
   neu(B, 'b-pv', 'Photovoltaik: Freischaltung, Gleichstromleitungen, Überspannungsschutz und Kennzeichnung geprüft', energie.has('pv'));
   neu(B, 'b-speicher', 'Speicher: Aufstellort, Kennzeichnung und Umschaltung geprüft', energie.has('speicher'));
   neu(B, 'b-unter', 'Unterverteiler sind richtig angeschlossen, Neutral- und Schutzleiter getrennt geführt', p.verteiler.length > 1);
   neu(B, 'b-motor', 'Motorschutz ist auf den Bemessungsstrom eingestellt', motor);
-  neu(B, 'b-bestand', 'Übergänge zwischen neuer und vorhandener Anlage sind in Ordnung', mitBestand(S));
+  neu(B, 'b-bestand', 'Übergänge zwischen neuer und vorhandener Anlage sind in Ordnung', !wieder && mitBestand(S));
   neu(P, 'e-fi', 'Prüftaste jedes Fehlerstrom-Schutzschalters löst aus', fi);
   neu(P, 'e-funktion', 'Schalter, Steckdosen und fest angeschlossene Geräte arbeiten wie vorgesehen');
   neu(P, 'e-schaltung', 'Schaltungen arbeiten von jeder Bedienstelle, Zeiten stimmen', E.gruppen.length > 0);
@@ -107,8 +128,8 @@ export function messungPruefen(k: Kreiszeile, m: { werte: Record<string, number>
 }
 
 /** Vorschlag für den Prüfumfang: bei Umbauten alle Stromkreise, an denen etwas neu ist oder ersetzt wird */
-export function umfangVorschlag(S: Projekt, p: Pruefung): number[] {
-  if (!mitBestand(S)) return p.kreise.map((k) => k.kreis.wurzel);
+export function umfangVorschlag(S: Projekt, p: Pruefung, art: ProtokollArt = 'pruefung'): number[] {
+  if (art === 'wiederholung' || !mitBestand(S)) return p.kreise.map((k) => k.kreis.wurzel);
   const E = ergebnisProjekt(S), leitung = new Map(E.cables.map((c) => [c.id, c])), neu = (s?: string) => !s || s === 'aendern';
   return p.kreise.filter((k) => {
     const v = geraet(E, k.kreis.verteiler);
@@ -117,7 +138,7 @@ export function umfangVorschlag(S: Projekt, p: Pruefung): number[] {
 }
 
 /** Gleicher Inhalt, gleicher Text: Die Datenbank bewahrt die Reihenfolge der Felder nicht */
-const kanonisch = (v: unknown): unknown => (Array.isArray(v) ? v.map(kanonisch)
+export const kanonisch = (v: unknown): unknown => (Array.isArray(v) ? v.map(kanonisch)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, kanonisch(x)])) : v);
 
 /** Prüfsumme über alles, was im Dokument steht. Eine Unterschrift gilt nur für genau diesen Inhalt. */
@@ -129,15 +150,16 @@ export function inhaltSumme(S: Projekt, x: Protokoll, r: Regeln): string {
 
 export interface ProtokollStand { fehlt: string[]; punkte: Punkt[]; kreise: Kreiszeile[]; meldungen: Map<number, Meldung[]>; ungueltig: string[] }
 export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regeln, heute = x.datum): ProtokollStand {
-  const punkte = pruefpunkte(S, p, x.art), alle = x.art === 'pruefung' ? kreiszeilen(S, p, r) : [], kreise = alle.filter((k) => x.kreise?.includes(k.wurzel)), fehlt: string[] = [], meldungen = new Map<number, Meldung[]>();
-  for (const f of FELDER[x.art]) if (f.pflicht && !x.angaben[f.k]?.trim()) fehlt.push(f.name);
+  const punkte = pruefpunkte(S, p, x.art), alle = istPruefung(x.art) ? kreiszeilen(S, p, r) : [], kreise = alle.filter((k) => x.kreise?.includes(k.wurzel)), fehlt: string[] = [], meldungen = new Map<number, Meldung[]>();
+  for (const f of FELDER[x.art]) if (f.pflicht && (f.werte ? !f.werte.some((w) => w[0] === x.angaben[f.k]) : !x.angaben[f.k]?.trim())) fehlt.push(f.name);
   for (const q of punkte) {
     const e = x.punkte[q.k];
     if (!e) fehlt.push(`${q.bereich}: ${q.text}`);
     else if (e.e !== 'ok' && !e.text?.trim()) fehlt.push(`Begründung zu „${q.text}“`);
   }
   const maengel = (x.maengel ?? []).filter((m) => m.text.trim());
-  if (x.art === 'pruefung') {
+  if (x.art === 'arbeit' && x.angaben.urteil === 'frei' && punkte.some((q) => x.punkte[q.k]?.e === 'mangel')) fehlt.push('Mit einem Mangel in der Liste darf die Arbeit nicht beginnen');
+  if (istPruefung(x.art)) {
     if (!kreise.length) fehlt.push('Mindestens ein geprüfter Stromkreis');
     if (kreise.length < alle.length && !x.angaben.nichtGeprueft?.trim()) fehlt.push('Was nicht geprüft wurde');
     if (!x.messgeraete?.length) fehlt.push('Verwendetes Messgerät');
@@ -152,7 +174,7 @@ export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regel
     }
     if (x.angaben.urteil === 'ohne' && Object.values(x.punkte).some((q) => q.e === 'mangel')) fehlt.push('Das Ergebnis „keine Mängel“ passt nicht zu einem Prüfpunkt mit Mangel');
   }
-  if ((x.art === 'pruefung' || x.art === 'abnahme') && ['mangel', 'eingeschraenkt'].includes(x.angaben.urteil) && !maengel.length) fehlt.push('Beschreibung der Mängel');
+  if ((istPruefung(x.art) || x.art === 'abnahme') && ['mangel', 'eingeschraenkt'].includes(x.angaben.urteil) && !maengel.length) fehlt.push('Beschreibung der Mängel');
   if (x.korrektur && !x.korrektur.grund.trim()) fehlt.push('Grund der Korrektur');
   if (x.datum > heute) fehlt.push('Ein Datum, das nicht in der Zukunft liegt');
   const ungueltig: string[] = [];

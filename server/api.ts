@@ -2,10 +2,10 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
-import { PROTOKOLLE } from '../src/modell/protokoll';
+import { istPruefung, PROTOKOLLE } from '../src/modell/protokoll';
 import { DatenFehler, geraeteVorlageLesen, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
-import type { Regeln } from '../src/rechnen/regeln';
+import { regelSperre, type Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
 import type { Senden } from './post';
 import { allesRechnen, protokollPruefen } from '../src/rechnen/protokoll';
@@ -499,10 +499,11 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (s && !s.frei && (s.nutzer_id !== ich.id || s.fenster !== f)) nein(423, `${s.name} bearbeitet das Projekt gerade.`);
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal abschließen.');
       const S = projektLesen((await a.q('SELECT daten FROM projekt WHERE id = $1', [id]))[0].daten), x = S.protokolle?.find((y) => y.id === b.protokoll) ?? nein(404, 'Diesen Entwurf gibt es nicht mehr.');
-      if (x.art === 'pruefung') {
+      if (istPruefung(x.art)) {
         if (!ich.pruefer) nein(403, 'Prüfprotokolle schließen nur Personen ab, die ein Admin als Prüfer eingetragen hat.');
-        if (regeln.platzhalter) nein(409, 'Die Regeldatei enthält erfundene Platzhalterwerte. Damit lässt sich kein Prüfprotokoll abschließen.');
-      } else if (ich.rolle === 'mitarbeiter' && !ich.pruefer) nein(403, 'Abschließen dürfen Meister, Admins und Prüfer.');
+        const sperre = regelSperre(regeln);
+        if (sperre) nein(409, sperre);
+      } else if (x.art !== 'arbeit' && ich.rolle === 'mitarbeiter' && !ich.pruefer) nein(403, 'Abschließen dürfen Meister, Admins und Prüfer.');
       const pruefung = allesRechnen(S, regeln), zeit = new Date().toISOString(), heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), stand = protokollPruefen(S, x, pruefung, regeln, heute);
       if (stand.fehlt.length) nein(409, `Es fehlt noch: ${stand.fehlt.slice(0, 5).join('; ')}`);
       await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);

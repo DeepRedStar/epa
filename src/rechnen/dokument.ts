@@ -2,11 +2,11 @@
 import type { Projekt, Protokoll, Unterschrift } from '../modell/typen';
 import { ARTEN, BEFUNDE, befundeSortiert, STATUS } from '../modell/bestand';
 import { finden, geraetName } from '../modell/projekt';
-import { DREHFELD, ERGEBNISSE, FELDER, MESSUNGEN, PROTOKOLLE, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
+import { DREHFELD, ERGEBNISSE, FELDER, istPruefung, MESSUNGEN, PROTOKOLLE, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
 import { raumVon } from '../modell/raeume';
 import type { Pruefung } from './pruefung';
 import { offenerRundgang, protokollPruefen, type ProtokollStand } from './protokoll';
-import type { Regeln } from './regeln';
+import { regelText, type Regeln } from './regeln';
 import { zahlText } from './stromkreis';
 
 const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -27,12 +27,12 @@ export function dokumentHtml(S: Projekt, x: Protokoll, p: Pruefung, r: Regeln, s
   if (x.korrektur) teile.push(`<p><b>Berichtigung.</b> Ersetzt Dokument Nr. ${x.korrektur.nr}. Grund: ${esc(x.korrektur.grund)}</p>`);
   teile.push(werte([
     ['Projekt', S.name], ['Datum', tagText(x.datum)], ...FELDER[x.art].filter((f) => f.k !== 'urteil' && f.k !== 'naechste').map((f): [string, string] => [f.name, wert(f.k)]),
-    ...(x.art === 'pruefung' && a ? [['Netz', `${a.netz ?? 'Netzform nicht erfasst'}, ${a.ph === 1 ? 'einphasig' : 'dreiphasig'}${a.In ? `, Sicherung im Hausanschluss ${zahl(a.In)} A` : ''}${a.netzbetreiber ? `, ${a.netzbetreiber}` : ''}`] as [string, string]] : []),
+    ...(istPruefung(x.art) && a ? [['Netz', `${a.netz ?? 'Netzform nicht erfasst'}, ${a.ph === 1 ? 'einphasig' : 'dreiphasig'}${a.In ? `, Sicherung im Hausanschluss ${zahl(a.In)} A` : ''}${a.netzbetreiber ? `, ${a.netzbetreiber}` : ''}`] as [string, string]] : []),
   ]));
   for (const bereich of new Set(stand.punkte.map((q) => q.bereich))) {
     teile.push(`<h3>${bereich}</h3><table><thead><tr><th>Punkt</th><th>Ergebnis</th><th>Bemerkung</th></tr></thead><tbody>${stand.punkte.filter((q) => q.bereich === bereich).map((q) => { const e = x.punkte[q.k]; return `<tr><td>${esc(q.text)}</td><td>${e ? ERGEBNISSE[e.e] : '<b>offen</b>'}</td><td>${esc(e?.text ?? '')}</td></tr>`; }).join('')}</tbody></table>`);
   }
-  if (x.art === 'pruefung') {
+  if (istPruefung(x.art)) {
     const g = Object.keys(MESSUNGEN) as Messgroesse[];
     teile.push(`<h3>Messen</h3><table class="messung"><thead><tr><th>Kreis</th><th>Bezeichnung</th><th>Schutz</th>${g.map((k) => `<th class="r">${MESSUNGEN[k].kurz}<br><small>${MESSUNGEN[k].einheit}</small></th>`).join('')}<th>Drehfeld</th></tr></thead><tbody>${stand.kreise.map((k) => {
       const m = x.messung?.[k.wurzel], ms = stand.meldungen.get(k.wurzel) ?? [], text = [...ms.map((q) => q.text), m?.grund ? `Bemerkung: ${m.grund}` : ''].filter(Boolean);
@@ -49,8 +49,8 @@ export function dokumentHtml(S: Projekt, x: Protokoll, p: Pruefung, r: Regeln, s
   }
   const maengel = (x.maengel ?? []).filter((m) => m.text.trim());
   if (maengel.length) teile.push(`<h3>Mängel</h3><table><thead><tr><th>Beschreibung</th><th>Zu beheben bis</th></tr></thead><tbody>${maengel.map((m) => `<tr><td>${esc(m.text)}</td><td>${tagText(m.frist)}</td></tr>`).join('')}</tbody></table>`);
-  if (x.art === 'pruefung' || x.art === 'abnahme') teile.push(`<h3>Ergebnis</h3><p><b>${esc(wert('urteil') || 'offen')}</b></p>${x.angaben.naechste ? `<p>Nächste Prüfung empfohlen bis ${tagText(x.angaben.naechste)}.</p>` : ''}`);
-  if (x.art === 'pruefung') teile.push(`<p><small>Sollwerte: ${esc(r.quelle)}</small></p>`);
+  if (FELDER[x.art].some((f) => f.k === 'urteil')) teile.push(`<h3>Ergebnis</h3><p><b>${esc(wert('urteil') || 'offen')}</b></p>${x.angaben.naechste ? `<p>Nächste Prüfung empfohlen bis ${tagText(x.angaben.naechste)}.</p>` : ''}`);
+  if (istPruefung(x.art)) teile.push(`<p><small>Sollwerte: ${esc(regelText(r))}</small></p>`);
   teile.push(`<div class="unterschriften">${UNTERSCHRIFTEN[x.art].map((u) => {
     const v = x.unterschriften?.find((y) => y.k === u.k), gilt = v && !stand.ungueltig.includes(u.k);
     return `<div>${gilt ? unterschriftSvg(v) : '<div class="unterschrift"></div>'}<b>${esc(u.name)}</b><br>${gilt ? `${esc(v.name)}${v.quali ? `, ${esc(v.quali)}` : ''}<br><small>${zeitText(v.zeit)}</small>` : 'noch nicht unterschrieben'}</div>`;

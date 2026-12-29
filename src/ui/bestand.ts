@@ -1,7 +1,7 @@
 /** Bestandsaufnahme: Projektart, Status je Bauteil, Ansicht, Befunde und das Blatt dazu. */
 import { netzText } from '../rechnen/netz';
 import type { Baustatus, Befund, Projektart } from '../modell/typen';
-import { allesAlsBestand, ARTEN, BEFUNDE, befundeSortiert, BLICKE, mitBestand, offenePunkte, rueckbauListe, STATUS, TYPISCH, type Blick } from '../modell/bestand';
+import { allesAlsBestand, ARTEN, BAU, BEFUNDE, befundeSortiert, BLICKE, mitBestand, offenePunkte, rueckbauListe, STATUS, TYPISCH, type Blick } from '../modell/bestand';
 import { finden, neueId } from '../modell/projekt';
 import { rundgang } from '../modell/rundgang';
 import { esc, kurz, zahl } from './hilfen';
@@ -29,6 +29,7 @@ export function bestandLeiste(): string {
 
 export function statusFeld(id: number): string {
   const t = finden(z.S, id);
+  if (t?.k === 'walls' && mitBestand(z.S)) return wahl('bau', 'Beim Umbau', [['', 'Bleibt, wie sie ist'], ...Object.entries(BAU)], t.o.bau);
   if (!mitBestand(z.S) || (t?.k !== 'devs' && t?.k !== 'cables' && t?.k !== 'netz' && t?.k !== 'netzleitungen')) return '';
   return wahl('status', 'Status', [['', 'Neu'], ...Object.entries(STATUS)], t.o.status);
 }
@@ -73,6 +74,11 @@ export function bestandEingabe(el: HTMLInputElement | HTMLSelectElement) {
       // Am Anfang steht die Aufnahme; bei fertigen Plänen entscheidet der Nutzer selbst
       if (wert === 'bestand' || (wert && !war && !S.devs.length)) S.aufnahme = true;
     });
+  }
+  if (k === 'bau') {
+    const t = z.sel == null ? null : finden(S, z.sel);
+    if (t?.k === 'walls') aendern(() => { if (wert) t.o.bau = wert as 'neu'; else delete t.o.bau; });
+    return;
   }
   if (k === 'rundgang') {
     const p = el.dataset.punkt!;

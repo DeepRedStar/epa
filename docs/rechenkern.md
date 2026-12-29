@@ -98,6 +98,8 @@ rechnet die App nicht und nennt den Fehler.
 | --- | --- |
 | `platzhalter` | `true` blendet den Warnhinweis ein. Erst nach fachlicher Prüfung auf `false` setzen |
 | `quelle` | Herkunft der Werte |
+| `stand` | Ausgabestand als `"JJJJ-MM-TT"`. Nötig für Prüfprotokolle |
+| `freigabe` | wer die Werte geprüft hat: `{ "name": "…", "datum": "JJJJ-MM-TT" }`. Nötig für Prüfprotokolle, erscheint darin |
 | `leitfaehigkeit` | κ in m/(Ω·mm²) |
 | `spannung` | Bezugsspannungen in V |
 | `querschnitte`, `nennstroeme` | auswählbare Werte, aufsteigend |
@@ -122,5 +124,8 @@ rechnet die App nicht und nennt den Fehler.
 | `netz` | Höchstlängen für Datenleitung und Buslinie, Nutzungen mit Rauchwarnmelder. Darf in älteren Dateien fehlen |
 | `energie` | Grenzen für Spannungsanhebung in % und Schieflast der Einspeisung in VA. Darf in älteren Dateien fehlen |
 | `anmeldung` | Schwellen für Anmeldungen aus Gesetz und Verordnung, mit Quelle und Stand. Keine Platzhalter. Darf in älteren Dateien fehlen |
+
+Ein Projekt merkt sich `stand` und Prüfsumme der freigegebenen Datei. Wechselt sie, rechnet die App sofort mit den neuen
+Werten und zeigt im Schritt „Prüfen“ einen Hinweis, bis jemand die Ergebnisse angesehen und die neue Fassung übernommen hat.
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

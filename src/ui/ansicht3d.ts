@@ -147,13 +147,13 @@ export function ansichtBauen() {
   const akzent = cssFarbe('--acc'), unsichtbar = new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
   const bodenFarbe = cssFarbe('--floor');
   const AUSSEHEN = { socket: [0.13, 0.13, 0xf26a1b], switch: [0.13, 0.13, 0x2d86c9], big: [0.22, 0.22, 0xc22f3f], board: [0.4, 0.55, 0x39474c], sub: [0.34, 0.38, 0x5b6f77], dose: [0.09, 0.09, 0x8a969a] } as const;
-  const mauer = mat(0xf4f6f5, z.xray ? 0.34 : 1), glas = mat(0x7fc4de, 0.4), rahmen = mat(0x8a5a35);
+  const wandfarbe = { bleibt: mat(0xf4f6f5, z.xray ? 0.34 : 1), neu: mat(0xd9776f, z.xray ? 0.45 : 1), abbruch: mat(0xe8c13a, 0.4) }, glas = mat(0x7fc4de, 0.4), rahmen = mat(0x8a5a35);
 
   const lagen = hoehenlagen(z.S), gezeigt = z.ganz ? z.S.geschosse : [aktuell()];
   /** Höhe, die in der Ansicht auf 0 liegt */
   const null0 = z.ganz ? 0 : lagen.get(aktuell().id)!;
   for (const f of gezeigt) {
-    const S = geschossSicht(z.S, f.id);
+    const S = blickSicht(geschossSicht(z.S, f.id), z.blick);
     fuss = lagen.get(f.id)! - null0;
     const ps = S.walls.flatMap((w) => [w.a, w.b]);
     if (ps.length) {
@@ -168,7 +168,7 @@ export function ansichtBauen() {
     }
 
     for (const w of S.walls) {
-      const L = laenge(w), t = dicke(w);
+      const L = laenge(w), t = dicke(w), mauer = wandfarbe[w.bau ?? 'bleibt'];
       let s = -t / 2;
       for (const o of S.opens.filter((x) => x.w === w.id).sort((a, b) => a.s - b.s)) {
         const a = o.s - o.l / 2, b = o.s + o.l / 2, [z0, z1] = oeffnungHoehe(o, f.H);

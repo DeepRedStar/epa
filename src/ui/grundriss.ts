@@ -89,11 +89,14 @@ export function statusZeichen(S: Projekt, d: Geraet) {
   return `<text x="${x + 0.2}" y="${y - 0.12}" font-size=".28" font-weight="700" fill="${d.status === 'vermutet' ? '#8a5a00' : 'var(--ink)'}" stroke="var(--paper)" stroke-width=".06" paint-order="stroke" pointer-events="none">${d.status === 'vermutet' ? '?' : '↻'}</text>`;
 }
 
+/** Wie im Umbauplan üblich: Neues rot, Abbruch gelb */
+export const BAUFARBE = { neu: '#d9776f', abbruch: '#e8c13a' } as const;
 /** Wände mit Türen und Fenstern */
 export function waendeSvg(S: Projekt, sel: number | null = null) {
   const waende = (c: string, t: number) => S.walls.map((v) =>
     `<path d="M${v.a}L${v.b}" stroke="${sel === v.id ? 'var(--acc)' : c}" stroke-width="${dicke(v) + t}" stroke-linecap="square"/>`).join('');
-  let h = waende('var(--ink)', 0.05) + waende('var(--wall)', -0.01);
+  let h = waende('var(--ink)', 0.05) + waende('var(--wall)', -0.01)
+    + S.walls.map((v) => (v.bau ? `<path d="M${v.a}L${v.b}" stroke="${BAUFARBE[v.bau]}" stroke-width="${dicke(v) - 0.01}"${v.bau === 'abbruch' ? ' stroke-dasharray=".18 .1"' : ' stroke-linecap="square"'}/>` : '')).join('');
   for (const o of S.opens) {
     const v = wand(S, o.w)!, u = richtung(v), a = anStelle(v, o.s - o.l / 2), b = anStelle(v, o.s + o.l / 2), c = sel === o.id ? 'var(--acc)' : 'var(--ink)';
     h += `<path d="M${a}L${b}" stroke="var(--paper)" stroke-width="${dicke(v) + 0.07}"/>`;

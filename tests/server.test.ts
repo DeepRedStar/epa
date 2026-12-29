@@ -444,7 +444,7 @@ describe('Aufnahme ohne Netz', () => {
 });
 
 describe('Abgeschlossene Dokumente', () => {
-  const echt = { ...regeln, platzhalter: false }, foto = 'data:image/jpeg;base64,AAAA';
+  const echt = { ...regeln, platzhalter: false, stand: '2026-12-01', freigabe: { name: 'Pia', datum: '2026-12-02' } }, foto = 'data:image/jpeg;base64,AAAA';
   let id = '', echteApp: ReturnType<typeof apiErstellen>, erstes = '';
   const mit = async (b: Besucher, pfad: string, methode = 'GET', daten?: unknown) => {
     const r = await echteApp.request(pfad, { method: methode, body: daten === undefined ? undefined : JSON.stringify(daten), headers: { host: 'app.test', cookie: b.keks, 'content-type': 'application/json' } });

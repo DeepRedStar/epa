@@ -1,4 +1,6 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { regelText } from '../rechnen/regeln';
+import { mappeAusgeben, mappeLaden, mappeZusammenstellen } from './mappe';
 import { einheitEingabe, einheitenFelder, einheitKlick, einheitWahl } from './einheiten';
 import { leiterText } from '../rechnen/verteiler';
 import { ausstattungFelder, schutzEingabe, schutzFelderAnlage, schutzKlick, schutzZeile } from './schutz';
@@ -37,7 +39,7 @@ import { anschlussEingabe, anschlussFelder, anschlussKlick, HAK } from './anschl
 import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben, verteilerWaehlen } from './verteilerplan';
 import { PROTOKOLL_LESEN, protokollEingabe, protokollFelder, protokollKlick } from './protokolle';
 import { auswaehlen, FERTIG, geschossWaehlen, offeneGeraete, SCHRITTE, schritte, schrittWaehlen, werkzeugWaehlen } from './werkzeuge';
-import { aendern, aktuell, sicht, vorlagen, z, zeichnen, type Schritt } from './zustand';
+import { aendern, aktuell, regelstandMerken, sicht, vorlagen, z, zeichnen, type Schritt } from './zustand';
 
 /* Bausteine */
 
@@ -51,6 +53,14 @@ const notiz = (t: string) => `<p class="note">${t}</p>`;
 
 const meldungen = (ms: Meldung[]) => ms.map((m) => `<div class="stufe ${m.stufe}"><span>${esc(m.text.replace(/(\d) (?=[%A°])/g, '$1\u00a0'))}</span></div>`).join('');
 
+/** Welche Regeldatei gilt, und ob sie seit der Planung gewechselt hat */
+function regelHinweis() {
+  const r = z.regeln, a = z.S.regelstand;
+  if (!r) return '';
+  const tag = (d: string) => d.split('-').reverse().join('.');
+  return `<p class="note">Regeldatei: ${esc(regelText(r))}</p>` + (a && a.summe !== z.regelSumme
+    ? `<div class="platz"><p><b>Andere Regeldatei.</b> Geplant wurde mit der Fassung vom ${tag(a.stand)}, jetzt gilt ${r.stand && !r.platzhalter ? `die vom ${tag(r.stand)}` : 'eine ohne Freigabe'}. Alle Ergebnisse sind neu gerechnet. Bitte ansehen.</p>${r.platzhalter || !r.stand ? '' : '<button class="wide" data-act="regelstand">Ergebnisse angesehen, neue Fassung übernehmen</button>'}</div>` : '');
+}
 const platzhalter = () => z.regelFehler
   ? `<p class="platz"><b>Keine Berechnung:</b> ${esc(z.regelFehler)}</p>`
   : z.regeln?.platzhalter ? '<p class="platz"><b>Platzhalterwerte.</b> Die Grenzwerte sind erfunden, die Ergebnisse gelten nicht für echte Anlagen.</p>' : '';
@@ -274,7 +284,7 @@ const INHALT: Record<Schritt, () => string> = {
   },
   check() {
     const kreise = z.pruefung?.kreise ?? [], stufe = schlimmste(kreise.map((k) => k.stufe)), n = kreise.filter((k) => k.stufe !== 'ok').length;
-    return bestandLeiste() + platzhalter()
+    return bestandLeiste() + platzhalter() + regelHinweis()
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
       + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
@@ -295,7 +305,8 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + `<button class="wide" data-act="mappe">Kundenmappe zusammenstellen</button>${notiz('Deckblatt, Pläne und Tabellen ohne Preise, dazu abgeschlossene Prüf-, Abnahme- und Übergabeprotokolle.')}`
+      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
@@ -328,7 +339,7 @@ export function seitenleiste() {
   if (z.nurLesen) {
     for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,textarea,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.act === 'drucken' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
+      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
@@ -368,6 +379,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   }
   if (el.dataset.druck) {
     auswahlDruck[el.dataset.druck as keyof typeof auswahlDruck] = (el as HTMLInputElement).checked;
+    if (el.dataset.druck === 'mappe' && auswahlDruck.mappe) return void mappeLaden().catch((e: Error) => toast(e.message, 7000));
     return zeichnen();
   }
   if (el.dataset.preis) {
@@ -503,7 +515,9 @@ const AKTIONEN: Record<string, () => void> = {
     ansichtAusrichten();
     toast(`${name} mit allen Räumen, Geräten und Leitungen gelöscht. Mit ↶ machen Sie das rückgängig.`, 6000);
   },
-  drucken: () => drucken(),
+  drucken: async () => { if (auswahlDruck.mappe) try { await mappeAusgeben(); } catch (e) { return toast((e as Error).message, 7000); } drucken(auswahlDruck.mappe ? 'Kundenmappe' : undefined); },
+  mappe: () => void mappeZusammenstellen().catch((e: Error) => toast(e.message, 7000)),
+  regelstand: () => aendern(regelstandMerken),
   auto: () => aendern(() => offeneVerbinden(z.S)),
   neuVerlegen() {
     aendern(() => { neuVerlegen(z.S); z.sel = null; });

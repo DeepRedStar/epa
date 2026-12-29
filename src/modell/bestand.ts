@@ -2,7 +2,7 @@
 import type { Baustatus, Befund, Geraet, Projekt, Projektart } from './typen';
 import { NETZ, netzVerbinden } from './netz';
 import { offeneAnschliessen, neuVerlegen as allesNeuVerlegen } from './anschliessen';
-import { istVerteiler, loeschen, geraet, geraetName, verteiler } from './projekt';
+import { aufraeumen, istVerteiler, loeschen, geraet, geraetName, verteiler } from './projekt';
 import { gruppenAufraeumen } from './schaltung';
 
 export const ARTEN: Record<Projektart, string> = { erweiterung: 'Erweiterung', aenderung: 'Änderung', teilneubau: 'Teilneubau', sanierung: 'Sanierung', bestand: 'Nur Bestandsaufnahme' };
@@ -20,23 +20,27 @@ type MitStatus = { status?: Baustatus };
 export const istNeu = (x: MitStatus) => !x.status || x.status === 'aendern';
 /** Ist heute eingebaut, auch wenn es nur vermutet wird */
 export const istDa = (x: MitStatus) => !!x.status;
-export const mitBestand = (S: Projekt) => !!S.art || teile(S).some(istDa);
+export const mitBestand = (S: Projekt) => !!S.art || teile(S).some(istDa) || S.walls.some((w) => w.bau);
+/** Wände im Umbau */
+export const BAU = { neu: 'Neue Wand', abbruch: 'Abbruch' } as const;
 
 const teile = (S: Projekt) => [...S.cables, ...S.devs, ...(S.netz ?? []), ...(S.netzleitungen ?? [])];
-function ohne(S: Projekt, weg: (x: MitStatus) => boolean): Projekt {
-  if (!teile(S).some(weg)) return S;
+function ohne(S: Projekt, weg: (x: MitStatus) => boolean, bau: keyof typeof BAU): Projekt {
+  const waende = S.walls.some((w) => w.bau === bau);
+  if (!waende && !teile(S).some(weg)) return S;
   const T = structuredClone(S);
   for (const x of teile(S)) if (weg(x)) loeschen(T, x.id);
   const da = new Set([...T.devs, ...(T.netz ?? [])].map((x) => x.id));
   if (T.netzleitungen) T.netzleitungen = T.netzleitungen.filter((l) => da.has(l.a) && da.has(l.b));
   T.cables = T.cables.filter((c) => geraet(T, c.a) && geraet(T, c.b));
   gruppenAufraeumen(T);
+  if (waende) { T.walls = T.walls.filter((w) => w.bau !== bau); aufraeumen(T); }
   return T;
 }
 /** Die Anlage nach den Arbeiten: alles außer dem Rückbau. Ohne Rückbau dasselbe Objekt, sonst eine Kopie. */
-export const ergebnisProjekt = (S: Projekt) => ohne(S, (x) => x.status === 'rueckbau');
+export const ergebnisProjekt = (S: Projekt) => ohne(S, (x) => x.status === 'rueckbau', 'abbruch');
 /** Die Anlage vor den Arbeiten: alles außer dem Neuen */
-export const bestandProjekt = (S: Projekt) => ohne(S, (x) => !istDa(x));
+export const bestandProjekt = (S: Projekt) => ohne(S, (x) => !istDa(x), 'neu');
 
 export type Blick = 'alles' | 'bestand' | 'rueckbau' | 'planung' | 'ergebnis';
 export const BLICKE: Record<Blick, string> = { alles: 'Alles', bestand: 'Bestand', rueckbau: 'Rückbau', planung: 'Planung', ergebnis: 'Ergebnis' };
@@ -44,7 +48,15 @@ const ZEIGT: Record<Blick, (x: MitStatus) => boolean> = {
   alles: () => true, bestand: istDa, rueckbau: (x) => x.status === 'rueckbau' || x.status === 'aendern', planung: istNeu, ergebnis: (x) => x.status !== 'rueckbau',
 };
 /** Nur was der Blick zeigt; die Elemente selbst bleiben dieselben */
-export const blickSicht = (S: Projekt, b: Blick): Projekt => (b === 'alles' ? S : { ...S, devs: S.devs.filter(ZEIGT[b]), cables: S.cables.filter(ZEIGT[b]), ...(S.netz ? { netz: S.netz.filter(ZEIGT[b]) } : {}), ...(S.netzleitungen ? { netzleitungen: S.netzleitungen.filter(ZEIGT[b]) } : {}) });
+export function blickSicht(S: Projekt, b: Blick): Projekt {
+  if (b === 'alles') return S;
+  // Rückbau zeigt auch neue Wände nicht, Planung und Ergebnis keine abgebrochenen
+  const weg = b === 'bestand' || b === 'rueckbau' ? 'neu' : 'abbruch', walls = S.walls.filter((w) => w.bau !== weg), da = new Set(walls.map((w) => w.id)), an = (x: { w?: number | null }) => x.w == null || da.has(x.w), zeigt = ZEIGT[b];
+  return {
+    ...S, walls, opens: S.opens.filter(an), devs: S.devs.filter((d) => zeigt(d) && (d.t === 'lamp' || an(d))), cables: S.cables.filter(zeigt),
+    ...(S.netz ? { netz: S.netz.filter((n) => zeigt(n) && an(n)) } : {}), ...(S.netzleitungen ? { netzleitungen: S.netzleitungen.filter(zeigt) } : {}), ...(S.kanaele ? { kanaele: S.kanaele.filter(an) } : {}),
+  };
+}
 
 /** Wendet `f` auf die Anlage ohne Rückbau an und übernimmt, was dabei neu entsteht. */
 function imErgebnis(S: Projekt, f: (T: Projekt) => void) {
@@ -71,14 +83,16 @@ export function neuVerlegen(S: Projekt) {
 
 /** Löschen im Bestand heißt zurückbauen; erst ein zweites Mal entfernt den Eintrag. Meldet, ob nur markiert wurde. */
 export function entfernen(S: Projekt, id: number): boolean {
-  const x = teile(S).find((d) => d.id === id);
+  const x = teile(S).find((d) => d.id === id), w = S.walls.find((v) => v.id === id);
+  if (w && S.art && !S.aufnahme && !w.bau) { w.bau = 'abbruch'; return true; }
   if (!S.aufnahme && (x?.status === 'bestand' || x?.status === 'aendern')) { x.status = 'rueckbau'; return true; }
   loeschen(S, id);
   return false;
 }
-/** Beim Erfassen gilt alles Neue als Bestand */
+/** Beim Erfassen gilt alles Neue als Bestand, beim Planen im Umbau jede neue Wand als neu */
 export function aufnahmeMarkieren(S: Projekt, abId: number) {
   if (S.aufnahme) for (const x of teile(S)) if (x.id > abId && !x.status) x.status = 'bestand';
+  if (S.art && !S.aufnahme) for (const w of S.walls) if (w.id > abId) w.bau ??= 'neu';
 }
 export function allesAlsBestand(S: Projekt) { for (const x of teile(S)) x.status ??= 'bestand'; }
 
@@ -93,6 +107,8 @@ export function offenePunkte(S: Projekt): string[] {
   if (tot) punkte.push(`${tot} ${tot === 1 ? 'vorhandene Leitung führt' : 'vorhandene Leitungen führen'} zu Teilen im Rückbau: ausbauen, neu anschließen oder stilllegen`);
   const ohneLeistung = S.devs.filter((d) => d.t === 'big' && istDa(d) && d.status !== 'rueckbau' && d.p == null && d.motor?.I == null);
   for (const d of ohneLeistung) punkte.push(`${name(d)}: Leistung unbekannt`);
+  const abbruch = new Set(S.walls.filter((w) => w.bau === 'abbruch').map((w) => w.id));
+  for (const d of S.devs) if (d.t !== 'lamp' && abbruch.has(d.w) && d.status !== 'rueckbau') punkte.push(`${name(d)}: sitzt an einer Wand, die abgebrochen wird, und zählt deshalb nicht mit`);
   const b = verteiler(S);
   if (S.devs.some(istDa) && !S.anschluss) punkte.push('Hausanschluss nicht erfasst');
   if (S.devs.some(istDa) && !b) punkte.push('Verteiler nicht erfasst');

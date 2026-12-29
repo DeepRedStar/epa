@@ -1,10 +1,12 @@
 # Protokolle und Nachweise
 
-Seit 0.18.0 gibt es den Schritt „Protokolle“ mit vier Dokumenten:
+Seit 0.18.0 gibt es den Schritt „Protokolle“, seit 0.27.0 mit sechs Dokumenten:
 
 | Dokument | Inhalt | Abschließen dürfen |
 | --- | --- | --- |
 | Prüfprotokoll | Besichtigen, Erproben, Messen je Stromkreis, Messgeräte, Mängel, Ergebnis | nur eingetragene Prüfer |
+| Wiederkehrende Prüfung | wie das Prüfprotokoll, dazu Zustand, Nutzung und Mängel der letzten Prüfung; umfasst zunächst alle Stromkreise | nur eingetragene Prüfer |
+| Checkliste vor Arbeitsbeginn | fünf Sicherheitsregeln, Gefährdungen, Entscheidung | alle, die das Projekt bearbeiten |
 | Abnahmeprotokoll | Annahme durch den Auftraggeber, Mängel mit Frist, Vorbehalte | Meister, Admins, Prüfer |
 | Übergabebericht | übergebene Unterlagen, Einweisung | Meister, Admins, Prüfer |
 | Bestandsbericht | Befunde mit Fotos, Status der Bauteile | Meister, Admins, Prüfer |
@@ -17,7 +19,15 @@ Seit 0.18.0 gibt es den Schritt „Protokolle“ mit vier Dokumenten:
 4. **Abschließen** mit Verbindung zum Server. Der Server rechnet selbst nach und vergibt die Nummer. Danach ist nichts mehr änderbar.
 5. Fehler gefunden? **Berichtigen** legt ein neues Dokument mit Grund an und verweist auf das alte. Beide bleiben.
 
-Mit den mitgelieferten Platzhalterwerten lässt sich kein Prüfprotokoll abschließen. Im Browser-Modus und in der Demo gibt es nur Entwürfe.
+Mit den mitgelieferten Platzhalterwerten lässt sich kein Prüfprotokoll abschließen, ebenso ohne Ausgabestand und Freigabe in der [Regeldatei](rechenkern.md#regeldatei).
+
+Mit einem Mangel in der Checkliste lässt sich „Arbeit darf beginnen“ nicht abschließen. Die Liste ersetzt keine Gefährdungsbeurteilung des Betriebs. Im Browser-Modus und in der Demo gibt es nur Entwürfe.
+
+## Kundenmappe
+
+„Kundenmappe zusammenstellen“ im Schritt „Unterlagen“ wählt Pläne und Tabellen ohne Preise aus und setzt ein Deckblatt mit
+Inhalt und Hinweisen davor. Abgeschlossene Prüf-, Abnahme- und Übergabeprotokolle kommen dahinter; berichtigte Fassungen,
+Bestandsberichte und Checklisten bleiben draußen. Jeder Ausdruck steht in der Prüfsummenkette. Bedienungsanleitungen legen Sie selbst bei.
 
 ## Wie Änderungen auffallen
 

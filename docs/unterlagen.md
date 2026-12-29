@@ -5,6 +5,10 @@ Code: `src/ui/unterlagen.ts` (Blätter), `src/rechnen/material.ts` (Mengen), Tes
 Die Ausgabe läuft über die Druckfunktion des Browsers. Für ein PDF im Druckfenster „Als PDF speichern“ wählen.
 **Skalierung auf 100 % lassen**, sonst stimmt der Maßstab nicht.
 
+## Kundenmappe
+
+Deckblatt, Unterlagen ohne Preise und abgeschlossene Protokolle, siehe [Protokolle](protokolle.md#kundenmappe).
+
 ## Installationsplan
 
 - Größter passender Maßstab von 1:20 bis 1:1000 auf A4, hoch oder quer. Kann der Browser kein Querformat je Seite, bleibt der Plan hochkant.

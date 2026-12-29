@@ -27,7 +27,7 @@ const punkt = (v: unknown, was: string): Punkt => (Array.isArray(v) && v.length 
 const optional = <K extends string, T>(o: Obj, k: K, f: (v: unknown) => T): { [P in K]?: T } => (o[k] == null ? {} : ({ [k]: f(o[k]) } as { [P in K]?: T }));
 
 const wandLesen = (x: unknown): Wand => {
-  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)), ...(o.brand === true ? { brand: true as const } : {}) };
+  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)), ...optional(o, 'bau', (v) => einer(v, ['neu', 'abbruch'] as const, 'Wand')), ...(o.brand === true ? { brand: true as const } : {}) };
   return Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]) > 0 ? w : fehler('Wand ohne Länge');
 };
 const hoehenLesen = (v: unknown): [number, number] => {
@@ -231,7 +231,7 @@ const unterschriftLesen = (x: unknown): Unterschrift => {
 const protokollLesen = (x: unknown): Protokoll => {
   const o = obj(x, 'Protokoll'), was = 'Protokoll';
   return {
-    id: ganz(o.id, was), art: einer<ProtokollArt>(o.art, ['pruefung', 'abnahme', 'uebergabe', 'bestand'], was), datum: tag(o.datum, was), angaben: paare(o.angaben, was, (v) => text(v, was, 2000), 30),
+    id: ganz(o.id, was), art: einer<ProtokollArt>(o.art, ['pruefung', 'wiederholung', 'arbeit', 'abnahme', 'uebergabe', 'bestand'], was), datum: tag(o.datum, was), angaben: paare(o.angaben, was, (v) => text(v, was, 2000), 30),
     punkte: paare(o.punkte, was, (v) => { const p = obj(v, was); return { e: einer(p.e, Object.keys(ERGEBNISSE) as (keyof typeof ERGEBNISSE)[], was), ...optional(p, 'text', (t) => text(t, was, 500)) }; }, 100),
     ...optional(o, 'kreise', (v) => liste(v, was, (i) => ganz(i, was), 1000)),
     ...optional(o, 'messung', (v) => paare(v, was, (y) => {
@@ -260,6 +260,7 @@ export function projektLesen(x: unknown): Projekt {
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
     ...optional(o, 'rundgang', (v) => liste(v, 'Rundgang', (x) => text(x, 'Rundgang', 20), 1000)),
     ...optional(o, 'protokolle', (v) => liste(v, 'Protokolle', protokollLesen, 50)),
+    ...optional(o, 'regelstand', (v) => { const x = obj(v, 'Regelstand'), summe = text(x.summe, 'Regelstand', 64); return { summe: /^[0-9a-f]{64}$/.test(summe) ? summe : fehler('Regelstand'), stand: tag(x.stand, 'Regelstand'), seit: tag(x.seit, 'Regelstand') }; }),
     ...optional(o, 'befunde', (v) => liste(v, 'Befunde', befundLesen, 2000)),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),

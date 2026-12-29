@@ -2,6 +2,24 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.27.0 – 2026-12-29
+
+Umbau, wiederkehrende Prüfung, Kundenmappe und freigegebene Regeldatei. [Mehr dazu](docs/protokolle.md)
+
+### Neu
+
+- Protokoll „Wiederkehrende Prüfung“ mit eigenen Prüfpunkten, umfasst zunächst alle Stromkreise
+- „Checkliste vor Arbeitsbeginn“ mit den fünf Sicherheitsregeln und Gefährdungen
+- Kundenmappe: Deckblatt mit Inhalt und Hinweisen, Unterlagen ohne Preise, abgeschlossene Protokolle
+- Wände beim Umbau als neu oder Abbruch kennzeichnen, im Plan, in 3D und im Rückbauplan
+- Regeldatei mit Ausgabestand und Freigabe durch eine benannte Person
+- Das Projekt merkt sich die freigegebene Regeldatei und meldet, wenn sie gewechselt hat
+
+### Geändert
+
+- Prüfprotokolle lassen sich nur noch abschließen, wenn die Regeldatei `stand` und `freigabe` enthält. **Wer selbst hostet und eigene Werte nutzt, muss beides ergänzen.**
+- Eine Wand in einem Umbauprojekt zu löschen vermerkt sie zuerst als Abbruch, wie bei Geräten
+
 ## 0.26.0 – 2026-12-29
 
 Mehrere Wohnungen und der Hausanschluss im Plan. [Mehr dazu](docs/hausanschluss.md)
