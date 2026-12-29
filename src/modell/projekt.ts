@@ -1,4 +1,4 @@
-import type { Beschriftung, Einbau, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Trasse, Wand } from './typen';
+import type { Beschriftung, Einbau, Netzgeraet, Netzleitung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Trasse, Wand } from './typen';
 import { gruppenAufraeumen } from './schaltung';
 import { anStelle, auf, imVieleck, laenge, richtung, WANDDICKE } from './geometrie';
 
@@ -129,6 +129,12 @@ export function aufraeumen(S: Projekt) {
   for (const d of S.devs) if (d.t !== 'lamp') klemmen(d, 0.05);
   S.cables = S.cables.filter((c) => geraet(S, c.a) && geraet(S, c.b));
   gruppenAufraeumen(S);
+  S.netz = S.netz?.filter((n) => n.w == null || wand(S, n.w));
+  for (const n of S.netz ?? []) if (n.w != null) klemmen(n as { w: number; s: number }, 0.05);
+  const da = new Set([...S.devs, ...(S.netz ?? [])].map((x) => x.id));
+  S.netzleitungen = S.netzleitungen?.filter((l) => da.has(l.a) && da.has(l.b));
+  if (!S.netz?.length) delete S.netz;
+  if (!S.netzleitungen?.length) delete S.netzleitungen;
   if (!S.einbauten?.length) delete S.einbauten;
   if (!S.trassen?.length) delete S.trassen;
   // Der Befund bleibt, auch wenn das Teil gelöscht ist
@@ -141,15 +147,15 @@ const aufRand = (r: Rechteck, p: Punkt) => {
   return innen && (Math.abs(p[0] - r[0]) < e || Math.abs(p[0] - r[2]) < e || Math.abs(p[1] - r[1]) < e || Math.abs(p[1] - r[3]) < e);
 };
 
-export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels' | 'steig' | 'einbauten' | 'trassen';
+export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels' | 'steig' | 'einbauten' | 'trassen' | 'netz' | 'netzleitungen';
 export type Treffer =
   | { k: 'walls'; o: Wand } | { k: 'opens'; o: Projekt['opens'][number] } | { k: 'devs'; o: Geraet }
   | { k: 'cables'; o: Projekt['cables'][number] } | { k: 'labels'; o: Beschriftung } | { k: 'steig'; o: Projekt['steig'][number] }
-  | { k: 'einbauten'; o: Einbau } | { k: 'trassen'; o: Trasse };
+  | { k: 'einbauten'; o: Einbau } | { k: 'trassen'; o: Trasse } | { k: 'netz'; o: Netzgeraet } | { k: 'netzleitungen'; o: Netzleitung };
 
 export function finden(S: Projekt, id: number | null): Treffer | null {
   if (id == null) return null;
-  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels', 'steig', 'einbauten', 'trassen'] as const) {
+  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels', 'steig', 'einbauten', 'trassen', 'netz', 'netzleitungen'] as const) {
     const o = S[k]?.find((x) => x.id === id);
     if (o) return { k, o } as Treffer;
   }
@@ -177,6 +183,7 @@ export function strecken(S: Projekt, g: number, u: Punkt, b: Punkt, dl: number) 
   for (const w of S.walls) if (w.g === g) { w.a = mv(w.a); w.b = mv(w.b); }
   S.walls = S.walls.filter((w) => laenge(w) > 0.05);
   for (const d of S.devs) if (d.t === 'lamp' && d.g === g) [d.x, d.y] = mv([d.x, d.y]);
+  for (const n of S.netz ?? []) if (n.w == null && n.g === g) [n.x, n.y] = mv([n.x!, n.y!]);
   for (const t of S.trassen ?? []) if (t.g === g) { t.a = mv(t.a); t.b = mv(t.b); }
   for (const e of S.einbauten ?? []) {
     // Wanne und Dusche behalten ihre Größe

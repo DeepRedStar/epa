@@ -4,9 +4,10 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
+import { NETZ, NUTZUNGEN } from './netz';
 import { istLink } from './grossgeraete';
 import { RAUMARTEN } from './raumarten';
 import { ERGEBNISSE, MESSUNGEN } from './protokoll';
@@ -112,8 +113,17 @@ const rechteckLesen = (v: unknown): Rechteck => {
 };
 const beschriftungLesen = (x: unknown): Beschriftung => {
   const o = obj(x, 'Raum');
-  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'r', rechteckLesen), ...optional(o, 'p', umrissLesen), ...optional(o, 'art', (v) => einer(v, Object.keys(RAUMARTEN) as Raumart[], 'Raumart')), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
+  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'nutzung', (v) => einer<Raumnutzung>(v, Object.keys(NUTZUNGEN) as Raumnutzung[], 'Raum')), ...optional(o, 'r', rechteckLesen), ...optional(o, 'p', umrissLesen), ...optional(o, 'art', (v) => einer(v, Object.keys(RAUMARTEN) as Raumart[], 'Raumart')), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
 };
+const netzLesen = (x: unknown): Netzgeraet => {
+  const o = obj(x, 'Netzgerät'), was = 'Netzgerät';
+  return {
+    id: ganz(o.id, was), k: einer<NetzArt>(o.k, Object.keys(NETZ) as NetzArt[], was), ...optional(o, 'name', (v) => text(v, was)), ...statusLesen(o),
+    ...(o.w != null ? { w: ganz(o.w, was), s: zahl(o.s, was), d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100) } : { g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was) }),
+    ...(o.kamera === true ? { kamera: true as const } : {}), ...(o.geklaert === true ? { geklaert: true as const } : {}),
+  };
+};
+const netzleitungLesen = (x: unknown): Netzleitung => { const o = obj(x, 'Netzleitung'), was = 'Netzleitung'; return { id: ganz(o.id, was), a: ganz(o.a, was), b: ganz(o.b, was), ...statusLesen(o) }; };
 const einbauLesen = (x: unknown): Einbau => {
   const o = obj(x, 'Wanne oder Dusche'), was = 'Wanne oder Dusche', r = rechteckLesen(o.r);
   return { id: ganz(o.id, was), g: ganz(o.g, was), t: einer(o.t, ['wanne', 'dusche'] as const, was), r: r[0] < r[2] && r[1] < r[3] ? r : fehler(was), ...(o.offen === true ? { offen: true as const } : {}) };
@@ -216,6 +226,7 @@ export function projektLesen(x: unknown): Projekt {
     name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
+    ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
     ...optional(o, 'einbauten', (v) => liste(v, 'Einbauten', einbauLesen, 500)), ...optional(o, 'trassen', (v) => liste(v, 'Trassen', trasseLesen, 1000)),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
     ...optional(o, 'rundgang', (v) => liste(v, 'Rundgang', (x) => text(x, 'Rundgang', 20), 1000)),
@@ -226,13 +237,15 @@ export function projektLesen(x: unknown): Projekt {
     ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
-  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
   const geschosse = new Set(S.geschosse.map((g) => g.id));
-  if (!geschosse.size || [...S.walls, ...S.labels, ...(S.einbauten ?? []), ...(S.trassen ?? []), ...S.devs.filter((d) => d.t === 'lamp')].some((e) => !geschosse.has(e.g))) fehler('Geschoss fehlt');
+  if (!geschosse.size || [...S.walls, ...S.labels, ...(S.einbauten ?? []), ...(S.trassen ?? []), ...(S.netz ?? []).filter((n) => n.w == null).map((n) => ({ g: n.g! })), ...S.devs.filter((d) => d.t === 'lamp')].some((e) => !geschosse.has(e.g))) fehler('Geschoss fehlt');
   // Verweise ins Leere würden die Darstellung abbrechen
-  if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w))) fehler('Wand fehlt');
+  if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w)) || S.netz?.some((n) => n.w != null && !waende.has(n.w))) fehler('Wand fehlt');
+  const netz = new Set([...geraete, ...(S.netz ?? []).map((n) => n.id)]);
+  if (S.netzleitungen?.some((l) => !netz.has(l.a) || !netz.has(l.b) || l.a === l.b)) fehler('Netzgerät fehlt');
   if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');
   const art = new Map(S.devs.map((d) => [d.id, d.t]));
   if (S.gruppen.some((g) => g.stellen.some((id) => art.get(id) !== 'switch') || g.lasten.some((id) => !['lamp', 'socket', 'big'].includes(art.get(id)!)) || g.halb?.some((id) => !g.lasten.includes(id)))) fehler('Schaltung');

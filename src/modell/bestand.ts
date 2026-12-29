@@ -1,5 +1,6 @@
 /** Bestand, Rückbau und Planung im selben Projekt. Ein Element ohne Status ist neu. */
 import type { Baustatus, Befund, Geraet, Projekt, Projektart } from './typen';
+import { NETZ, netzVerbinden } from './netz';
 import { offeneAnschliessen, neuVerlegen as allesNeuVerlegen } from './anschliessen';
 import { istVerteiler, loeschen, geraet, geraetName, verteiler } from './projekt';
 import { gruppenAufraeumen } from './schaltung';
@@ -19,12 +20,15 @@ type MitStatus = { status?: Baustatus };
 export const istNeu = (x: MitStatus) => !x.status || x.status === 'aendern';
 /** Ist heute eingebaut, auch wenn es nur vermutet wird */
 export const istDa = (x: MitStatus) => !!x.status;
-export const mitBestand = (S: Projekt) => !!S.art || S.devs.some(istDa) || S.cables.some(istDa);
+export const mitBestand = (S: Projekt) => !!S.art || teile(S).some(istDa);
 
+const teile = (S: Projekt) => [...S.cables, ...S.devs, ...(S.netz ?? []), ...(S.netzleitungen ?? [])];
 function ohne(S: Projekt, weg: (x: MitStatus) => boolean): Projekt {
-  if (!S.devs.some(weg) && !S.cables.some(weg)) return S;
+  if (!teile(S).some(weg)) return S;
   const T = structuredClone(S);
-  for (const x of [...S.cables, ...S.devs]) if (weg(x)) loeschen(T, x.id);
+  for (const x of teile(S)) if (weg(x)) loeschen(T, x.id);
+  const da = new Set([...T.devs, ...(T.netz ?? [])].map((x) => x.id));
+  if (T.netzleitungen) T.netzleitungen = T.netzleitungen.filter((l) => da.has(l.a) && da.has(l.b));
   T.cables = T.cables.filter((c) => geraet(T, c.a) && geraet(T, c.b));
   gruppenAufraeumen(T);
   return T;
@@ -40,7 +44,7 @@ const ZEIGT: Record<Blick, (x: MitStatus) => boolean> = {
   alles: () => true, bestand: istDa, rueckbau: (x) => x.status === 'rueckbau' || x.status === 'aendern', planung: istNeu, ergebnis: (x) => x.status !== 'rueckbau',
 };
 /** Nur was der Blick zeigt; die Elemente selbst bleiben dieselben */
-export const blickSicht = (S: Projekt, b: Blick): Projekt => (b === 'alles' ? S : { ...S, devs: S.devs.filter(ZEIGT[b]), cables: S.cables.filter(ZEIGT[b]) });
+export const blickSicht = (S: Projekt, b: Blick): Projekt => (b === 'alles' ? S : { ...S, devs: S.devs.filter(ZEIGT[b]), cables: S.cables.filter(ZEIGT[b]), ...(S.netz ? { netz: S.netz.filter(ZEIGT[b]) } : {}), ...(S.netzleitungen ? { netzleitungen: S.netzleitungen.filter(ZEIGT[b]) } : {}) });
 
 /** Wendet `f` auf die Anlage ohne Rückbau an und übernimmt, was dabei neu entsteht. */
 function imErgebnis(S: Projekt, f: (T: Projekt) => void) {
@@ -50,9 +54,12 @@ function imErgebnis(S: Projekt, f: (T: Projekt) => void) {
   f(T);
   S.devs.push(...T.devs.filter((d) => d.id > n));
   S.cables.push(...T.cables.filter((c) => c.id > n));
+  const netz = T.netzleitungen?.filter((l) => l.id > n) ?? [];
+  if (netz.length) (S.netzleitungen ??= []).push(...netz);
   S.n = T.n;
 }
 export const offeneVerbinden = (S: Projekt) => imErgebnis(S, offeneAnschliessen);
+export const netzOffeneVerbinden = (S: Projekt) => imErgebnis(S, netzVerbinden);
 /** Verlegt neu, was neu ist. Vorhandene Leitungen und Dosen bleiben, wo sie sind. */
 export function neuVerlegen(S: Projekt) {
   if (!S.cables.some(istDa) && !S.devs.some(istDa)) return allesNeuVerlegen(S);
@@ -64,16 +71,16 @@ export function neuVerlegen(S: Projekt) {
 
 /** Löschen im Bestand heißt zurückbauen; erst ein zweites Mal entfernt den Eintrag. Meldet, ob nur markiert wurde. */
 export function entfernen(S: Projekt, id: number): boolean {
-  const x = S.devs.find((d) => d.id === id) ?? S.cables.find((c) => c.id === id);
+  const x = teile(S).find((d) => d.id === id);
   if (!S.aufnahme && (x?.status === 'bestand' || x?.status === 'aendern')) { x.status = 'rueckbau'; return true; }
   loeschen(S, id);
   return false;
 }
 /** Beim Erfassen gilt alles Neue als Bestand */
 export function aufnahmeMarkieren(S: Projekt, abId: number) {
-  if (S.aufnahme) for (const x of [...S.devs, ...S.cables]) if (x.id > abId && !x.status) x.status = 'bestand';
+  if (S.aufnahme) for (const x of teile(S)) if (x.id > abId && !x.status) x.status = 'bestand';
 }
-export function allesAlsBestand(S: Projekt) { for (const x of [...S.devs, ...S.cables]) x.status ??= 'bestand'; }
+export function allesAlsBestand(S: Projekt) { for (const x of teile(S)) x.status ??= 'bestand'; }
 
 /** Was vor Ort noch zu klären ist */
 export function offenePunkte(S: Projekt): string[] {
@@ -97,7 +104,8 @@ export interface Rueckbauteil { name: string; menge: number; einheit: 'Stück' |
 export function rueckbauListe(S: Projekt, laenge: (id: number) => number | null): Rueckbauteil[] {
   const mengen = new Map<string, number>(), raus = (x: MitStatus) => x.status === 'rueckbau' || x.status === 'aendern';
   for (const d of S.devs) if (raus(d)) { const n = d.t === 'big' || istVerteiler(d) ? geraetName(d) : geraetName({ ...d, name: undefined }); mengen.set(n, (mengen.get(n) ?? 0) + 1); }
-  const kabel = S.cables.filter(raus), m = kabel.reduce((s, c) => s + (laenge(c.id) ?? 0), 0);
+  for (const n of S.netz ?? []) if (raus(n)) mengen.set(NETZ[n.k].name, (mengen.get(NETZ[n.k].name) ?? 0) + 1);
+  const kabel = [...S.cables, ...(S.netzleitungen ?? [])].filter(raus), m = kabel.reduce((s, c) => s + (laenge(c.id) ?? 0), 0);
   return [...[...mengen].map(([name, menge]): Rueckbauteil => ({ name, menge, einheit: 'Stück' })), ...(kabel.length ? [{ name: `Leitung, ${kabel.length} ${kabel.length === 1 ? 'Strecke' : 'Strecken'}`, menge: Math.ceil(m - 1e-6), einheit: 'm' as const }] : [])];
 }
 const RANG = Object.keys(BEFUNDE);

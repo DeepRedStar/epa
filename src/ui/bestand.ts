@@ -1,4 +1,5 @@
 /** Bestandsaufnahme: Projektart, Status je Bauteil, Ansicht, Befunde und das Blatt dazu. */
+import { netzText } from '../rechnen/netz';
 import type { Baustatus, Befund, Projektart } from '../modell/typen';
 import { allesAlsBestand, ARTEN, BEFUNDE, befundeSortiert, BLICKE, mitBestand, offenePunkte, rueckbauListe, STATUS, TYPISCH, type Blick } from '../modell/bestand';
 import { finden, neueId } from '../modell/projekt';
@@ -21,20 +22,20 @@ export const artFelder = () => '<h3>Art des Projekts</h3>' + wahl('art', 'Es han
 export function bestandLeiste(): string {
   const S = z.S;
   if (!mitBestand(S)) return '';
-  const ohne = [...S.devs, ...S.cables].filter((x) => !x.status).length;
+  const ohne = [...S.devs, ...S.cables, ...(S.netz ?? []), ...(S.netzleitungen ?? [])].filter((x) => !x.status).length;
   return '<div class="two">' + wahl('aufnahme', 'Ich erfasse', [['', 'Planung, neu'], ['1', 'Bestand']], S.aufnahme ? '1' : '') + wahl('blick', 'Der Plan zeigt', Object.entries(BLICKE), z.blick) + '</div>'
     + (S.aufnahme && ohne ? knopf('alles', `${ohne} ${ohne === 1 ? 'neues Teil' : 'neue Teile'} als Bestand übernehmen`) : '');
 }
 
 export function statusFeld(id: number): string {
   const t = finden(z.S, id);
-  if (!mitBestand(z.S) || (t?.k !== 'devs' && t?.k !== 'cables')) return '';
+  if (!mitBestand(z.S) || (t?.k !== 'devs' && t?.k !== 'cables' && t?.k !== 'netz' && t?.k !== 'netzleitungen')) return '';
   return wahl('status', 'Status', [['', 'Neu'], ...Object.entries(STATUS)], t.o.status);
 }
 
 const ortName = (b: Befund) => {
   const t = b.an == null ? null : finden(z.S, b.an);
-  return !t ? 'Ganze Anlage' : t.k === 'devs' ? geraetOrtName(t.o.id) : t.k === 'labels' ? t.o.name : t.k === 'cables' ? 'Leitung' : 'Plan';
+  return !t ? 'Ganze Anlage' : t.k === 'devs' ? geraetOrtName(t.o.id) : t.k === 'labels' ? t.o.name : t.k === 'cables' ? 'Leitung' : t.k === 'netz' || t.k === 'netzleitungen' ? netzText(z.S, t.o.id) : 'Plan';
 };
 const datum = (d?: string) => (d ? d.split('-').reverse().join('.') : '');
 
@@ -84,7 +85,7 @@ export function bestandEingabe(el: HTMLInputElement | HTMLSelectElement) {
   if (k === 'aufnahme') return aendern(() => { if (wert) S.aufnahme = true; else delete S.aufnahme; });
   if (k === 'status') {
     const t = finden(S, z.sel);
-    if (t?.k !== 'devs' && t?.k !== 'cables') return;
+    if (t?.k !== 'devs' && t?.k !== 'cables' && t?.k !== 'netz' && t?.k !== 'netzleitungen') return;
     return aendern(() => { if (wert) t.o.status = wert as Baustatus; else delete t.o.status; });
   }
   const b = S.befunde?.find((x) => x.id === +el.dataset.befund!);

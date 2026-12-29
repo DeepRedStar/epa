@@ -21,3 +21,6 @@ export function toast(text: string, ms = 3500) {
   uhr = setTimeout(() => ($('toast').hidden = true), ms);
 }
 export const toastWeg = () => { $('toast').hidden = true; };
+
+/** Bezeichnung einer Prüfstufe */
+export const STUFEN: Record<'ok' | 'pruefen' | 'unzulaessig', string> = { ok: 'In Ordnung', pruefen: 'Prüfen', unzulaessig: 'Nicht zulässig' };

@@ -2,7 +2,7 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
-import type { GeraetTyp, Kennlinie, Raumart, Verlegeart } from '../modell/typen';
+import type { GeraetTyp, Kennlinie, Raumart, Raumnutzung, Verlegeart } from '../modell/typen';
 
 export const VERLEGEARTEN: Verlegeart[] = ['A2', 'B2', 'C'];
 
@@ -129,6 +129,14 @@ export interface Regeln {
     /** Mindesttiefe für Erdkabel in m */
     erdtiefe: number;
   };
+  /** Daten, Bus und Melder. Fehlt in Regeldateien, die älter als Version 0.22 sind. */
+  netz?: {
+    /** Höchste Länge einer Datenleitung und der ganzen Buslinie in m */
+    datenLaenge: number;
+    busLaenge: number;
+    /** Nutzungen, für die ein Rauchwarnmelder vorgesehen ist */
+    rauchmelder: Raumnutzung[];
+  };
   /** Einspeisung. Beide Abschnitte fehlen in Regeldateien, die älter als Version 0.20 sind. */
   energie?: {
     /** Höchster Spannungsanstieg im Stromkreis eines Erzeugers in % */
@@ -252,6 +260,11 @@ export function regelnPruefen(x: unknown): Regeln {
       if (!Array.isArray(erlaubt[k])) fehler(`umgebung.bad.erlaubt.${k} muss eine Liste sein`);
       if (!(bad.ip as Record<string, unknown>)[k]) fehler(`umgebung.bad.ip.${k} fehlt`);
     }
+  }
+  if (r.netz !== undefined) {
+    const n = objekt(r.netz, 'netz');
+    for (const k of ['datenLaenge', 'busLaenge']) zahl(n[k], 'netz.' + k);
+    if (!Array.isArray(n.rauchmelder)) fehler('netz.rauchmelder muss eine Liste sein');
   }
   if (r.energie !== undefined) for (const k of ['spannungsanhebungProzent', 'schieflastVA']) zahl(objekt(r.energie, 'energie')[k], 'energie.' + k);
   if (r.anmeldung !== undefined) {

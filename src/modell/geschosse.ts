@@ -12,6 +12,7 @@ export function geschossSicht(S: Projekt, g: number): Projekt {
   return {
     ...S, walls, opens: S.opens.filter((o) => ids.has(o.w)), labels: S.labels.filter((l) => l.g === g),
     devs: S.devs.filter((d) => (d.t === 'lamp' ? d.g === g : ids.has(d.w))),
+    ...(S.netz ? { netz: S.netz.filter((n) => (n.w == null ? n.g === g : ids.has(n.w))) } : {}),
     ...(S.einbauten ? { einbauten: S.einbauten.filter((e) => e.g === g) } : {}), ...(S.trassen ? { trassen: S.trassen.filter((t) => t.g === g) } : {}),
   };
 }
@@ -81,6 +82,7 @@ export function geschossLoeschen(S: Projekt, id: number) {
   S.einbauten = S.einbauten?.filter((e) => e.g !== id);
   S.trassen = S.trassen?.filter((t) => t.g !== id);
   S.devs = S.devs.filter((d) => d.t !== 'lamp' || d.g !== id);
+  S.netz = S.netz?.filter((n) => n.g !== id);
   aufraeumen(S);
 }
 

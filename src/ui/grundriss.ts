@@ -1,4 +1,6 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
+import { alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ } from '../modell/netz';
+import type { NetzArt } from '../modell/typen';
 import type { Blick } from '../modell/bestand';
 import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe, EnergieArt } from '../modell/typen';
 import { bereichFlaeche, type BadMasse } from '../modell/raumarten';
@@ -142,3 +144,18 @@ export function leitungsZuege(S: Projekt, g: number, c: Leitung, weg: Weg | null
 export const steigSvg = (S: Projekt, sel: number | null = null) => steigpunkte(S).map((s) =>
   `<g${s.id ? ` data-id="${s.id}"` : ''} transform="translate(${s.x} ${s.y})" fill="var(--paper)" stroke="${sel === s.id && s.id ? 'var(--acc)' : 'var(--ink)'}" stroke-width=".035" stroke-linecap="round" stroke-linejoin="round"><circle r=".17"${s.id ? '' : ' stroke-dasharray=".07 .06"'}/>${STEIG}</g>`).join('');
 export const STEIG = '<path d="M0 .1V-.1M-.06 -.04L0 -.1L.06 -.04" fill="none"/>';
+
+/** Teile und Leitungen von Datennetz, Sprechanlage, Bus und Meldern; `S` ist der gezeigte Ausschnitt von `P` */
+export function netzSvg(P: Projekt, S: Projekt, wege: Map<number, Weg | null>, g: number, sel: number | null = null, from: number | null = null): string {
+  const T = mitNetz(P);
+  const linien = (S.netzleitungen ?? []).map((l, i) => {
+    const d = leitungsZuege(T, g, l, wege.get(l.id), (Object.keys(FAMILIEN).indexOf(familieVon(P, l)) + i) % 4).map((p) => 'M' + p.join('L')).join('');
+    return d && `<path data-id="${l.id}" d="${d}" fill="none" stroke="transparent" stroke-width=".2"/><path d="${d}" fill="none" stroke="${sel === l.id ? 'var(--acc)' : FAMILIEN[familieVon(P, l)].farbe}" stroke-width="${sel === l.id ? 0.07 : 0.03}" stroke-dasharray=".16 .05 .03 .05" stroke-linejoin="round" pointer-events="none"/>`;
+  }).join('');
+  return linien + (S.netz ?? []).map((n) => {
+    const d = alsGeraet(n), [x, y] = symbolOrt(P, d, 0.16), c = sel === n.id || from === n.id ? 'var(--acc)' : FAMILIEN[NETZ[n.k].familie].farbe;
+    return `<g data-id="${n.id}" transform="translate(${x} ${y})" style="cursor:pointer">${netzSymbol(n.k, c)}</g>` + statusZeichen(P, d);
+  }).join('');
+}
+/** Kürzel im Kasten, an der Decke im Kreis */
+export const netzSymbol = (k: NetzArt, c: string) => (NETZ[k].decke ? '<circle r=".17"' : '<rect x="-.17" y="-.13" width=".34" height=".26" rx=".03"') + ` fill="var(--paper)" stroke="${c}" stroke-width=".03"/><text y=".055" text-anchor="middle" font-size=".16" font-weight="700" stroke="none" fill="${c}">${NETZ[k].zeichen}</text>`;

@@ -1,4 +1,6 @@
 /** Gemeinsamer Zustand der Oberfläche, Speicherung und Rückgängig. */
+import { netzWege } from '../rechnen/netz';
+import type { NetzArt } from '../modell/typen';
 import type { GeraeteVorlage, Projekt, Punkt } from '../modell/typen';
 import type { Ebenen } from '../import/dxf';
 import { geschoss, geschossSicht, startGeschoss } from '../modell/geschosse';
@@ -15,7 +17,7 @@ export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | '
 /** Messgerät der Firma, `bis` ist die nächste Kalibrierung */
 export interface Messgeraet { id: string; name: string; nr: string; bis: string }
 export type Werkzeug =
-  | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'aussen' | 'erd';
+  'netz' | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'aussen' | 'erd';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
 export interface Konto { id?: string; name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string; pruefer?: boolean; qualifikation?: string }
@@ -50,6 +52,8 @@ export const z = {
   ganz: false,
   step: 'rooms' as Schritt,
   tool: 'select' as Werkzeug,
+  /** Was das Werkzeug „Daten“ setzt */
+  netzArt: 'daten' as NetzArt,
   /** Ausgewähltes Element */
   sel: null as number | null,
   /** Erstes Gerät beim Leitungziehen */
@@ -68,6 +72,7 @@ export const z = {
   redo: [] as string[],
   // Berechnetes
   wege: new Map() as Map<number, Weg | null>,
+  netzwege: new Map() as Map<number, Weg | null>,
   kreise: { liste: [], vonLeitung: new Map(), vonGeraet: new Map() } as Stromkreise,
   regeln: null as Regeln | null,
   regelFehler: '',
@@ -99,6 +104,7 @@ export async function vorlagenHolen(id: string, S: Projekt) {
 export function berechnen() {
   if (!geschoss(z.S, z.g)) z.g = startGeschoss(z.S);
   z.wege = wegeBerechnen(z.S);
+  z.netzwege = netzWege(z.S);
   z.E = ergebnisProjekt(z.S);
   z.kreise = stromkreiseBilden(z.E);
   z.pruefung = z.regeln && projektPruefen(z.E, z.wege, z.kreise, z.regeln);

@@ -5,7 +5,7 @@ import { ruf } from './ablage';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse } from './ansicht3d';
 import { geschossListe } from './geschossliste';
 import { $, esc } from './hilfen';
-import { blaetterHtml, drucken, installationsplaene, materialblatt, vorschauAnpassen, warntext } from './unterlagen';
+import { blaetterHtml, drucken, installationsplaene, netzplaene, materialblatt, vorschauAnpassen, warntext } from './unterlagen';
 import { berechnen, z, zeichnerSetzen } from './zustand';
 
 interface Antwort { nr: number; erstellt: string; stand: Kundenstand; firma: string; telefon: string; email: string; rechtliches?: { impressum?: string; datenschutz?: string } }
@@ -19,7 +19,7 @@ function zeichnen() {
   $('ul').hidden = reiter === 'd3';
   geschossListe(reiter === 'd3', true);
   if (reiter === 'd3') { ansichtGroesse(); ansichtBauen(); } else {
-    const blaetter = reiter === 'plan' ? installationsplaene(a.stand.kreise) : [materialblatt({ positionen: a.stand.positionen, hinweise: [], summe: 0, ohnePreis: 0 }, false)];
+    const blaetter = reiter === 'plan' ? [...installationsplaene(a.stand.kreise), ...netzplaene()] : [materialblatt({ positionen: a.stand.positionen, hinweise: [], summe: 0, ohnePreis: 0 }, false)];
     $('ul').innerHTML = blaetterHtml(blaetter, warnung, `${esc([a.firma, a.telefon, a.email].filter(Boolean).join(', '))}`, `Version ${a.nr} vom ${datum}`);
     vorschauAnpassen();
   }

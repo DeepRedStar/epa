@@ -2,6 +2,18 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.22.0 – 2026-12-29
+
+Daten, Fernsehen, Sprechanlage, Bus und Melder (Paket H, Teil 2). [Mehr dazu](docs/datennetz.md)
+
+### Neu
+
+- Eigenes Leitungsnetz mit 18 Arten von Teilen, automatische Verbindung als Stern oder Buslinie
+- Prüfung von Längen, Ringen, Trennung von Stromleitungen, Kameras und Rauchwarnmeldern
+- Vorschlag für Rauchwarnmelder nach der Nutzung der Räume
+- Plan für Daten, Bus und Melder in den Unterlagen und in der Kundenansicht, Material mit eigener Gruppe
+- Bestand, Rückbau und Befunde gelten auch für diese Teile
+
 ## 0.21.0 – 2026-12-29
 
 Rollladen, Sonnenschutz und Smart-Home (Paket H, Teil 1). [Mehr dazu](docs/schaltungen.md)

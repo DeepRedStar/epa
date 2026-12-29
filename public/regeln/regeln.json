@@ -80,6 +80,11 @@
     },
     "erdtiefe": 0.7
   },
+  "netz": {
+    "datenLaenge": 80,
+    "busLaenge": 500,
+    "rauchmelder": ["schlafen", "kind", "flur"]
+  },
   "energie": {
     "spannungsanhebungProzent": 1,
     "schieflastVA": 5000

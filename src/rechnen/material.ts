@@ -2,6 +2,8 @@
 import type { Geraet, Projekt, WandGeraet } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
+import { FAMILIEN, familieVon } from '../modell/netz';
+import { netzMaterial } from './netz';
 import { ohneNetz, SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
 import { istNeu, mitBestand } from '../modell/bestand';
 import { aufnahme } from './motor';
@@ -11,7 +13,7 @@ import { strom } from './stromkreis';
 export interface Position {
   /** Bleibt bei Planänderungen gleich, trägt den Preis */
   key: string;
-  gruppe: 'Leitungen' | 'Geräte' | 'Verteiler';
+  gruppe: 'Leitungen' | 'Geräte' | 'Netz' | 'Verteiler';
   name: string;
   menge: number;
   einheit: 'm' | 'Stück';
@@ -93,6 +95,12 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
     // Hin- und Rückleiter je String
     dazu('pvleitung', 'Leitungen', 'Photovoltaik-Gleichstromleitung, einadrig', Math.ceil(2 * (e.strings ?? 1) * (e.dcl ?? 0) * mehr), 'm');
   }
+
+  for (const x of netzMaterial(S)) dazu(`netz-${x.k}`, 'Netz', x.name, x.menge);
+  dazu('netz-dose', 'Netz', 'Gerätedose für Daten, Antenne und Sprechstelle', (S.netz ?? []).filter((n) => istNeu(n) && ['daten', 'telefon', 'tv', 'innenstelle', 'sensor'].includes(n.k)).length);
+  const netzM = new Map<string, number>();
+  for (const l of S.netzleitungen ?? []) if (istNeu(l)) { const w = p.netz.wege.get(l.id)?.l, f = familieVon(S, l); if (w == null) ohneWeg++; else netzM.set(f, (netzM.get(f) ?? 0) + w * (1 + S.waste / 100)); }
+  for (const [f, m] of netzM) dazu(`netzleitung-${f}`, 'Netz', FAMILIEN[f as 'daten'].leitung, Math.ceil(m - 1e-6), 'm');
 
   if (S.devs.some((d) => d.t === 'board')) {
     for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen && neu.has(v.id) ? 1 : 0);

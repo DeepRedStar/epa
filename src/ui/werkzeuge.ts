@@ -1,4 +1,5 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
+import { alsGeraet, istBustaster, knoten, NETZ, netzgeraet, netzVerboten } from '../modell/netz';
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
 import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
 import { ohneNetz } from '../modell/schaltung';
@@ -25,6 +26,7 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
   big: { name: 'Großgerät', bild: '<path d="M4 5h16v14H4zM13 7l-4 6h6l-4 5"/>', hinweis: 'Herd, Wallbox oder Ähnliches: auf die Wand tippen' },
   board: { name: 'Verteiler', bild: '<path d="M4 4h16v16H4zM4 12h16M9 4v8M14 4v8"/>', hinweis: 'Auf die Wand tippen; es gibt einen Hauptverteiler pro Projekt' },
   sub: { name: 'Unterverteiler', bild: '<path d="M4 7h16v10H4zM4 17L20 7"/>', hinweis: 'Auf die Wand tippen, zum Beispiel im Obergeschoss' },
+  netz: { name: 'Daten, Melder', bild: '<path d="M4 10h16v9H4zM8 19v-4M12 19v-4M16 19v-4M12 10V5M8 5h8"/>', hinweis: 'Art rechts wählen, dann in den Raum tippen' },
   schalt: { name: 'Schaltung', bild: '<circle cx="5" cy="18" r="3"/><path d="M7 16L16 6l3 3"/><path d="M10 18h10" stroke-dasharray="2 2"/>', hinweis: 'Schalter und Leuchten nacheinander antippen' },
   dose: { name: 'Abzweigdose', bild: '<circle cx="12" cy="12" r="4"/><path d="M3 12h5M16 12h5M12 16v5"/>', hinweis: 'Auf die Wand tippen, die Dose sitzt 30 cm unter der Decke' },
   cable: { name: 'Leitung', bild: '<path d="M4 19c0-9 16-5 16-14"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>', hinweis: 'Erst das eine Gerät antippen, dann das andere oder den Verteiler' },
@@ -39,7 +41,7 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   import: { name: 'Vorlage', werkzeuge: ['select', 'scale'] },
   rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name', 'wanne', 'dusche', 'aussen'] },
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
-  devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big', 'schalt'] },
+  devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big', 'netz', 'schalt'] },
   cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'schalt', 'dose', 'erd', 'steig'] },
   verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
@@ -52,8 +54,10 @@ export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) =>
 function geschosseVon(id: number): number[] {
   const S = z.S, t = finden(S, id);
   if (!t) return [];
-  if (t.k === 'walls' || t.k === 'labels' || t.k === 'einbauten' || t.k === 'trassen') return [t.o.g];
+  if (t.k === 'walls' || t.k === 'labels' || t.k === 'einbauten' || t.k === 'trassen' || (t.k === 'netz' && t.o.w == null)) return [t.o.g!];
   if (t.k === 'opens') return [S.walls.find((w) => w.id === t.o.w)!.g];
+  if (t.k === 'netz') return [geschossVon(S, alsGeraet(t.o))];
+  if (t.k === 'netzleitungen') return z.netzwege.get(id)?.g ?? [t.o.a, t.o.b].map((d) => geschossVon(S, knoten(S, d)!));
   if (t.k === 'devs') return [geschossVon(S, t.o)];
   if (t.k === 'cables') return z.wege.get(id)?.g ?? [t.o.a, t.o.b].map((d) => geschossVon(S, geraet(S, d)!));
   return S.geschosse.map((g) => g.id);
@@ -85,13 +89,13 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   devices: () => !!verteiler(z.E) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
   verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
-  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && ![...z.pruefung.umgebung.values()].some((u) => u.meldungen.some((m) => m.stufe !== 'ok')) && verteilerOk(),
+  check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && z.pruefung.netz.stufe === 'ok' && ![...z.pruefung.umgebung.values()].some((u) => u.meldungen.some((m) => m.stufe !== 'ok')) && verteilerOk(),
   unterlagen: () => false,
   protokolle: () => false,
 };
 
 export function hinweisZeigen() {
-  $('hint').textContent = z.tool === 'cable' && z.from ? `Von ${geraetName(geraet(z.S, z.from)!)} zu …` : z.nurLesen ? 'Antippen zum Auswählen' : WERKZEUGE[z.tool].hinweis;
+  $('hint').textContent = z.tool === 'cable' && z.from ? `Von ${geraetName(knoten(z.S, z.from)!)} zu …` : z.nurLesen ? 'Antippen zum Auswählen' : WERKZEUGE[z.tool].hinweis;
   for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.t === z.tool));
 }
 
@@ -123,6 +127,13 @@ export function verbinden(d?: Geraet) {
   if (a == null || a === d.id) z.from = a == null ? d.id : null;
   else {
     z.from = null;
+    if (netzgeraet(z.S, a) || netzgeraet(z.S, d.id) || [a, d.id].some((id) => { const g = geraet(z.E, id); return g && istBustaster(z.E, g); })) {
+      const nein = !knoten(z.E, a) || !knoten(z.E, d.id) ? 'Eines der beiden Geräte wird zurückgebaut.' : netzVerboten(z.E, a, d.id);
+      if (nein) toast(nein, 6000);
+      else aendern(() => { z.sel = neueId(z.S); (z.S.netzleitungen ??= []).push({ id: z.sel, a, b: d.id }); });
+      zeichnen();
+      return hinweisZeigen();
+    }
     const verboten = verbindungVerboten(z.E, a, d.id);
     if (!geraet(z.E, a) || !geraet(z.E, d.id)) toast('Eines der beiden Geräte wird zurückgebaut.');
     else if (verbunden(z.E, a, d.id)) toast('Diese beiden sind bereits verbunden.');
@@ -159,6 +170,11 @@ function unterName(g: number) {
   return name.slice(0, 40);
 }
 
+const inOeffnung = (n: Projektion, s: number, h: number) => z.S.opens.some((o) => {
+  const [u, ob] = oeffnungHoehe(o, geschoss(z.S, n.w.g)!.H);
+  return o.w === n.w.id && Math.abs(o.s - s) < o.l / 2 && h > u && h < ob;
+});
+
 /** Tür, Fenster oder Wandgerät an die getroffene Stelle setzen */
 export function setzen(n: Projektion) {
   const s = Math.round(n.s * 20) / 20, t = z.tool;
@@ -180,13 +196,14 @@ export function setzen(n: Projektion) {
     aendern(() => { z.sel = neueId(z.S); z.S.steig.push({ id: z.sel, x, y }); });
     return werkzeugWaehlen('cable');
   }
+  if (t === 'netz') {
+    const h = Math.min(NETZ[z.netzArt].h, geschoss(z.S, n.w.g)!.H - 0.1);
+    if (inOeffnung(n, s, h)) return toast('Hier ist eine Tür oder ein Fenster.');
+    return aendern(() => { z.sel = neueId(z.S); (z.S.netz ??= []).push({ id: z.sel, k: z.netzArt, w: n.w.id, s, d: n.d, h }); });
+  }
   if (!istGeraetTyp(t) || t === 'lamp') return;
   const typ: WandGeraetTyp = t, h = typ === 'dose' ? dosenHoehe(geschoss(z.S, n.w.g)!.H) : GERAETE[typ].hoehe;
-  const imWeg = z.S.opens.some((o) => {
-    const [u, ob] = oeffnungHoehe(o, geschoss(z.S, n.w.g)!.H);
-    return o.w === n.w.id && Math.abs(o.s - s) < o.l / 2 && h > u && h < ob;
-  });
-  if (imWeg) return toast('Hier ist eine Tür oder ein Fenster.');
+  if (inOeffnung(n, s, h)) return toast('Hier ist eine Tür oder ein Fenster.');
   aendern(() => {
     const da = typ === 'board' ? verteiler(z.E) : undefined, vorhanden = da && (geraet(z.S, da.id) as WandGeraet), lage = { w: n.w.id, s, d: n.d, h };
     if (vorhanden) { Object.assign(vorhanden, lage); z.sel = vorhanden.id; return; }

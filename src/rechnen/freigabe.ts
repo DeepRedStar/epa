@@ -30,12 +30,14 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...offen(p.ohneSchaltung),
     ...befundeSortiert(alles).filter((b) => !b.erledigt && (b.stufe === 'gefahr' || b.stufe === 'mangel')).map((b) => `Offener Befund, ${BEFUNDE[b.stufe]}: ${b.text}`),
     ...[...p.umgebung].flatMap(([id, u]) => { const d = geraet(S, id); return offen(u.meldungen).map((t) => `${d ? geraetName(d) : 'Erdtrasse'}: ${t}`); }),
+    ...offen([...p.netz.meldungen, ...[...p.netz.je.values()].flat()]).map((t) => `Daten und Melder: ${t}`),
     ...m.hinweise,
   ];
   const projekt: Projekt = {
-    name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls, opens: S.opens, labels: S.labels.map(({ max, ...l }) => l),
+    name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls, opens: S.opens, labels: S.labels.map(({ max, nutzung, ...l }) => l),
     devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y, ...(d.h == null ? {} : { h: d.h }) } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h })),
     cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })), gruppen: S.gruppen, ...(S.einbauten ? { einbauten: S.einbauten } : {}), ...(S.trassen ? { trassen: S.trassen } : {}),
+    ...(S.netz ? { netz: S.netz.map(({ id, k, w, s, d, h, g, x, y }) => (w == null ? { id, k, g, x, y } : { id, k, w, s, d, h })) } : {}), ...(S.netzleitungen ? { netzleitungen: S.netzleitungen.map(({ id, a, b }) => ({ id, a, b })) } : {}),
     ...(S.kunde ? { kunde: S.kunde } : {}), ...(S.adresse ? { adresse: S.adresse } : {}),
   };
   return {

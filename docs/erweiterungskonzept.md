@@ -28,7 +28,7 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Platz im Plan, mehrere Wohnungen, Bestand neben Planung |
 | Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | Sauna, Schwimmbad, eigener Lageplan |
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | **vorhanden** seit 0.20.0, siehe [Energie](energie.md) | Gleichstromseite, Rechnung im Ersatzbetrieb |
-| Sprechanlage, Rollladen, Smart-Home | nein | Kleinspannung, Bus, Steuergruppen |
+| Sprechanlage, Rollladen, Smart-Home | **vorhanden** seit 0.21.0 und 0.22.0, siehe [Schaltungen](schaltungen.md) und [Datennetz](datennetz.md) | Programmierung, Stromversorgung über die Datenleitung |
 | Kabelmanagement | Leitungswege und Längen | Kabelliste, Kennzeichnung, Rohre und Kanäle |
 | Bestandsaufnahme | **vorhanden** seit 0.16.0, Fotos und Arbeiten ohne Netz seit 0.17.0, siehe [Bestandsaufnahme](bestand.md) | – |
 | Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | wiederkehrende Prüfung als eigene Art |
@@ -342,11 +342,11 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 | A | Schaltungen, schaltbare Steckdosen, Adernzahl (fertig bis auf Dimmer und Melder) | – | mittel |
 | B | Kategorien, eigene Großverbraucher, Motoren (fertig) | – | mittel |
 | C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität (fertig, mit Platzhalterwerten) | echte Regelwerte zur Abnahme | groß |
-| D | Bestandsaufnahme, Status, Fotos, Befund | Server für Fotos | groß |
-| E | Prüf-, Abnahme- und Übergabeprotokoll, Revisionssicherheit | C, für Änderungen auch D | groß |
-| F | Raumarten, Bad, Feuchträume, Außenanlagen, Lageplan | – | groß |
-| G | Wallbox, PV, Speicher, Wärmepumpe, Klima, Anmeldung | B, C, Umbau auf mehrere Quellen | groß |
-| H | Rollladen, Sprechanlage, Smart-Home, Datennetz | A | groß |
+| D | Bestandsaufnahme, Status, Fotos, Befund (fertig) | Server für Fotos | groß |
+| E | Prüf-, Abnahme- und Übergabeprotokoll, Revisionssicherheit (fertig) | C, für Änderungen auch D | groß |
+| F | Raumarten, Bad, Feuchträume, Außenanlagen, Lageplan (fertig bis auf Lageplan) | – | groß |
+| G | Wallbox, PV, Speicher, Wärmepumpe, Klima, Anmeldung (fertig) | B, C, Umbau auf mehrere Quellen | groß |
+| H | Rollladen, Sprechanlage, Smart-Home, Datennetz (fertig) | A | groß |
 | I | Kabelliste, Kennzeichnung, Trassen, Dosen | A | mittel |
 
 **Empfehlung:** A und B zuerst, weil fast alles andere darauf aufbaut. Danach C, D und E als zusammenhängender Weg von der

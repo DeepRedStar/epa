@@ -1,9 +1,12 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
+import { knoten, mitNetz, NETZ } from '../modell/netz';
+import { netzSvg } from './grundriss';
+import { deckeSetzen } from './netz';
 import type { Einbau, Geraet, Punkt, Rechteck, Wand } from '../modell/typen';
 import { abstand, anStelle, auf, dicke, WANDDICKE } from '../modell/geometrie';
 import { raumVonEinbau } from '../modell/raumarten';
 import { trasseFangen } from '../modell/trassen';
-import { aufraeumen, aussenAnlegen, finden, freieSeiten, geraet, imRaum, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
+import { aufraeumen, aussenAnlegen, finden, freieSeiten, imRaum, istGeraetTyp, naechsteWand, neueId, raumAnlegen, wand, wandAnlegen } from '../modell/projekt';
 import type { Stufe } from '../rechnen/stromkreis';
 import { offeneGruppe, schalten } from './schaltleiste';
 import { $, esc, farbe, meter, toast } from './hilfen';
@@ -96,9 +99,9 @@ export function planZeichnen() {
   h += S.devs.map((d) => {
     const an = sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
     return geraetSvg(S, d, an ? 'var(--acc)' : statusStrich(d.status, z.blick)?.farbe ?? farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'), an) + statusZeichen(S, d);
-  }).join('') + zeichen;
+  }).join('') + netzSvg(z.S, S, z.netzwege, g0, sel, z.from) + zeichen;
 
-  const start = z.from && geraet(S, z.from), von = start && symbolOrt(S, start);
+  const start = z.from && knoten(S, z.from), von = start && symbolOrt(S, start);
   const fs = 13 / k;
   const mass = (a: Punkt, b: Punkt) => `<text x="${(a[0] + b[0]) / 2}" y="${(a[1] + b[1]) / 2 - 0.2}" text-anchor="middle" font-size="${fs * 1.15}" font-weight="700" fill="var(--acc)" stroke="var(--paper)" stroke-width="${fs * 0.25}" paint-order="stroke">${meter(abstand(a, b))}</text>`;
   const gewaehlt = finden(S, sel); // nur im gezeigten Geschoss
@@ -111,8 +114,8 @@ export function planZeichnen() {
       : `<path d="M${a}L${b}" stroke="var(--acc)" stroke-width="${WANDDICKE}"/>` + mass(a, b);
   } else if (ptr && tool === 'cable' && von) {
     h += `<path d="M${von}L${ptr}" stroke="var(--acc)" stroke-width=".04" stroke-dasharray=".12 .08"/>`;
-  } else if (ptr && (istGeraetTyp(tool) || tool === 'door' || tool === 'window' || tool === 'steig')) {
-    const n = naechsteWand(S, g0, ptr), q = tool === 'lamp' ? ptr : n && n.dist < 0.6 ? n.q : null;
+  } else if (ptr && (istGeraetTyp(tool) || tool === 'netz' || tool === 'door' || tool === 'window' || tool === 'steig')) {
+    const n = naechsteWand(S, g0, ptr), q = tool === 'lamp' || netzDecke() ? ptr : n && n.dist < 0.6 ? n.q : null;
     if (q) h += `<circle cx="${q[0]}" cy="${q[1]}" r=".16" fill="var(--acc)" opacity=".55"/>`;
   }
 
@@ -144,13 +147,15 @@ function fangen(p: Punkt): Punkt {
   if (q) return [...q];
   return [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
 }
-function geraetBei(p: Punkt): Geraet | undefined {
-  return planSicht().devs.map((d) => ({ d, l: abstand(p, symbolOrt(z.S, d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
+const netzDecke = () => z.tool === 'netz' && !!NETZ[z.netzArt].decke;
+function geraetBei(p: Punkt, netz = false): Geraet | undefined {
+  const S = planSicht();
+  return (netz ? mitNetz(S) : S).devs.map((d) => ({ d, l: abstand(p, symbolOrt(z.S, d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
 }
 function treffer(e: PointerEvent, p: Punkt): number | null {
   const ziel = (e.target as Element).closest<SVGElement>('[data-id]'), id = ziel && +ziel.dataset.id!;
   if (id && ziel.tagName === 'g') return id;
-  const d = geraetBei(p);
+  const d = geraetBei(p, true);
   if (d) return d.id;
   if (id) return id;
   const S = sicht(), n = naechsteWand(S, z.g, p);
@@ -195,15 +200,15 @@ function druecken(e: PointerEvent) {
   if (tool === 'schalt') return schalten(geraetBei(p));
   if (tool === 'cable') {
     // Prüfzeichen bleiben auch beim Leitungziehen antippbar
-    const g = geraetBei(p), hinweis = (e.target as Element).closest<SVGElement>('g[data-id]');
+    const g = geraetBei(p, true), hinweis = (e.target as Element).closest<SVGElement>('g[data-id]');
     if (!g && hinweis && !z.from) { z.sel = +hinweis.dataset.id!; return zeichnen(); }
     return verbinden(g);
   }
   // Eine Abzweigdose darf dicht über einem Schalter sitzen
-  const nah = istGeraetTyp(tool) ? geraetBei(p) : undefined, vorhanden = tool === 'dose' && nah?.t !== 'dose' ? undefined : nah;
+  const nah = tool === 'netz' ? geraetBei(p, true) : istGeraetTyp(tool) ? geraetBei(p) : undefined, vorhanden = tool === 'dose' && nah?.t !== 'dose' ? undefined : nah;
   if (tool === 'select' || vorhanden) {
     z.sel = vorhanden ? vorhanden.id : treffer(e, p);
-    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'steig' || t.k === 'einbauten' || (t.k === 'labels' && !t.o.r));
+    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'netz' || t.k === 'steig' || t.k === 'einbauten' || (t.k === 'labels' && !t.o.r));
     z.drag = beweglich
       ? { k: 'move', id: t.o.id, s0: JSON.stringify(S), x: e.clientX, y: e.clientY }
       : { k: 'pan', x: e.clientX, y: e.clientY, cx: z.cam.x, cy: z.cam.y };
@@ -212,6 +217,7 @@ function druecken(e: PointerEvent) {
     return;
   }
   if (tool === 'lamp') return leuchteSetzen(p);
+  if (netzDecke()) return deckeSetzen(p);
   const n = naechsteWand(S, z.g, p);
   if (!n || n.dist > 0.8) return toast('Bitte näher an eine Wand tippen.');
   setzen(n);
@@ -231,7 +237,7 @@ function bewegen(e: PointerEvent) {
     d.on = true;
     const t = finden(z.S, d.id), raster = (v: number) => Math.round(v * 20) / 20;
     if (t?.k === 'opens') t.o.s = auf(wand(z.S, t.o.w)!, p).s;
-    else if (t?.k === 'devs' && t.o.t !== 'lamp') {
+    else if ((t?.k === 'devs' && t.o.t !== 'lamp') || (t?.k === 'netz' && t.o.w != null)) {
       const n = naechsteWand(z.S, z.g, p);
       if (n.dist < 1) Object.assign(t.o, { w: n.w.id, s: raster(n.s), d: n.d });
     } else if (t?.k === 'steig') {
@@ -240,7 +246,7 @@ function bewegen(e: PointerEvent) {
     } else if (t?.k === 'einbauten') {
       const r = t.o.r, x = raster(p[0] - (r[2] - r[0]) / 2), y = raster(p[1] - (r[3] - r[1]) / 2);
       t.o.r = [x, y, x + r[2] - r[0], y + r[3] - r[1]];
-    } else if (t?.k === 'devs' || t?.k === 'labels') Object.assign(t.o, { x: raster(p[0]), y: raster(p[1]) });
+    } else if (t?.k === 'devs' || t?.k === 'labels' || t?.k === 'netz') Object.assign(t.o, { x: raster(p[0]), y: raster(p[1]) });
     aufraeumen(z.S);
     berechnen();
   } else {

@@ -278,6 +278,8 @@ export interface Beschriftung {
   p?: Punkt[];
   /** Fehlt sie, ist der Raum trocken */
   art?: Raumart;
+  /** Wofür der Raum da ist; fehlt sie, schlägt die App sie aus dem Namen vor */
+  nutzung?: Raumnutzung;
   /** Höchste gleichzeitige Leistung im Raum in W; fehlt sie, gilt die Summe der Geräte */
   max?: number;
 }
@@ -382,6 +384,25 @@ export interface Protokoll {
   unterschriften?: Unterschrift[];
 }
 
+export type Raumnutzung = 'wohnen' | 'schlafen' | 'kind' | 'kueche' | 'bad' | 'wc' | 'flur' | 'buero' | 'hausarbeit' | 'keller' | 'garage' | 'aussen';
+export type Netzfamilie = 'daten' | 'tv' | 'sprech' | 'bus' | 'melder';
+export type NetzArt = 'patch' | 'daten' | 'telefon' | 'glas' | 'ap' | 'kamera' | 'tv' | 'sprechnetz' | 'aussenstelle' | 'innenstelle' | 'tueroeffner' | 'sensor' | 'wetter' | 'rauch' | 'waerme' | 'alarm' | 'kontakt' | 'bewegung';
+/** Teil des Netzes für Daten, Sprechanlage, Bus und Melder: an der Wand (w, s, d, h) oder an der Decke (g, x, y) */
+export interface Netzgeraet {
+  id: number;
+  status?: Baustatus;
+  k: NetzArt;
+  name?: string;
+  w?: number; s?: number; d?: 1 | -1; h?: number;
+  g?: number; x?: number; y?: number;
+  /** Türstation mit Kamera */
+  kamera?: true;
+  /** Bildbereich der Kamera ist mit dem Kunden geklärt */
+  geklaert?: true;
+}
+/** Verbindet Netzgeräte, Bustaster und beim Bus den Hauptverteiler */
+export interface Netzleitung { id: number; a: number; b: number; status?: Baustatus }
+
 export interface Projekt {
   name: string;
   /** Von unten nach oben, mindestens eines */
@@ -399,6 +420,10 @@ export interface Projekt {
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
   einbauten?: Einbau[];
+  netz?: Netzgeraet[];
+  netzleitungen?: Netzleitung[];
+  /** Starkstrom und Netz werden getrennt verlegt */
+  netzGetrennt?: true;
   trassen?: Trasse[];
   art?: Projektart;
   /** Es wird gerade der Bestand erfasst: Was dazukommt, gilt als vorhanden */

@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { netzEingabe, netzFelder, netzKlick, netzleitungFelder, netzLeitungsliste, netzPruefliste, netzTitel, netzWahl, nutzungFeld } from './netz';
 import type { Aussenleiter, Geraet, Kennlinie, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
 import { geschoss, geschossAnlegen, geschossLoeschen, geschossVon, steigAnschluss, type Uebernahme } from '../modell/geschosse';
 import { keinWegText, type Stromkreis } from '../modell/leitungswege';
@@ -18,9 +19,9 @@ import { raumlasten } from '../rechnen/raumlast';
 import { wandRand } from '../modell/raumarten';
 import { einbauFeld, einbauName, raumartFeld, schutzFelder, trasseFelder, umgebungEingabe, umgebungListe } from './umgebung';
 import { VERLEGEARTEN } from '../rechnen/regeln';
-import { schlimmste, type Meldung, type Stufe } from '../rechnen/stromkreis';
+import { schlimmste, type Meldung } from '../rechnen/stromkreis';
 import { geschossListe } from './geschossliste';
-import { $, esc, euro, farbe, kurz, meter, toast, zahl } from './hilfen';
+import { $, esc, euro, farbe, kurz, meter, toast, zahl, STUFEN } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { einpassen, vorlageZeichnen } from './plan';
 import { gruppenListe, schaltEingabe, schaltKlick, schaltungenAmGeraet, schaltungFelder } from './schaltleiste';
@@ -44,7 +45,6 @@ const textfeld = (v: string) => `<label>Bezeichnung<input id="f-name" data-f="na
 const zwei = (...x: string[]) => `<div class="two">${x.join('')}</div>`;
 const notiz = (t: string) => `<p class="note">${t}</p>`;
 
-const STUFEN: Record<Stufe, string> = { ok: 'In Ordnung', pruefen: 'Prüfen', unzulaessig: 'Nicht zulässig' };
 const meldungen = (ms: Meldung[]) => ms.map((m) => `<div class="stufe ${m.stufe}"><span>${esc(m.text.replace(/(\d) (?=[%A°])/g, '$1\u00a0'))}</span></div>`).join('');
 
 const platzhalter = () => z.regelFehler
@@ -150,7 +150,7 @@ function ausgewaehlt() {
       const r = t.o.r;
       raum = !!r;
       titel = t.o.name;
-      h = textfeld(t.o.name) + (hatFlaeche(t.o) ? raumartFeld(t.o.art) : '');
+      h = textfeld(t.o.name) + (hatFlaeche(t.o) ? raumartFeld(t.o.art) + nutzungFeld(t.o) : '');
       if (t.o.p) h += notiz(`Fläche ${zahl(Math.abs(flaeche(t.o.p)), 1)} m², aus dem Gebäudemodell`) + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft');
       if (r) h += zwei(feld('rw', 'Breite innen in m', r[2] - r[0] - wandRand(t.o), 0.5, 50), feld('rh', 'Tiefe innen in m', r[3] - r[1] - wandRand(t.o), 0.5, 50))
         + raumMaxFeld(t.o.id, 'Höchstlast in W, alles was gleichzeitig läuft')
@@ -167,10 +167,12 @@ function ausgewaehlt() {
     case 'einbauten': titel = einbauName(t.o); h = einbauFeld(t.o); break;
     case 'trassen': titel = 'Erdtrasse'; h = trasseFelder(t.o, meldungen); break;
     case 'devs': titel = geraetName(t.o); h = geraetFelder(t.o); break;
+    case 'netz': titel = netzTitel(t.o.id); h = netzFelder(t.o, meldungen); break;
+    case 'netzleitungen': titel = netzTitel(t.o.id); h = netzleitungFelder(t.o, meldungen); break;
     case 'cables': titel = 'Leitung'; h = leitungFelder(t.o); break;
   }
-  const st = t.k === 'devs' || t.k === 'cables' ? t.o.status : undefined, zurueck = !z.S.aufnahme && (st === 'bestand' || st === 'aendern');
-  return `<section><h2>${esc(titel)}</h2>${statusFeld(t.o.id)}${h}${t.k === 'devs' || t.k === 'cables' || t.k === 'labels' ? befundeAn(t.o.id) : ''}<button id="del">${raum ? 'Raum löschen' : zurueck ? 'Zurückbauen' : 'Löschen'}</button></section>`;
+  const st = t.k === 'devs' || t.k === 'cables' || t.k === 'netz' || t.k === 'netzleitungen' ? t.o.status : undefined, zurueck = !z.S.aufnahme && (st === 'bestand' || st === 'aendern');
+  return `<section><h2>${esc(titel)}</h2>${statusFeld(t.o.id)}${h}${t.k === 'devs' || t.k === 'cables' || t.k === 'labels' || t.k === 'netz' || t.k === 'netzleitungen' ? befundeAn(t.o.id) : ''}<button id="del">${raum ? 'Raum löschen' : zurueck ? 'Zurückbauen' : 'Löschen'}</button></section>`;
 }
 
 /* Schritte */
@@ -241,7 +243,7 @@ const INHALT: Record<Schritt, () => string> = {
   },
   openings: () => '<p>Tür oder Fenster wählen und auf die Wand tippen, im Plan oder in 3D. Zum Verschieben „Auswählen“ nehmen und ziehen.</p>'
     + notiz(`${z.S.opens.filter((o) => o.t === 'door').length} Türen, ${z.S.opens.filter((o) => o.t === 'window').length} Fenster gesetzt`) + vorlageSchalter(),
-  devices: () => bestandLeiste() + (verteiler(z.E)
+  devices: () => netzWahl() + bestandLeiste() + (verteiler(z.E)
     ? '<p>Jetzt Steckdosen, Schalter, Leuchten und Großgeräte setzen. Tippen Sie im Raum neben die Wand, an die das Gerät soll.</p>'
     : '<p class="warn">Zuerst den Verteiler setzen: neben die Wand tippen, an der er hängen soll.</p>')
     + (Object.keys(GERAETE) as GeraetTyp[]).map((t) => [GERAETE[t].name, z.E.devs.filter((d) => d.t === t).length] as const)
@@ -250,7 +252,7 @@ const INHALT: Record<Schritt, () => string> = {
   cables: () => bestandLeiste() + '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
     + (!verteiler(z.E) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
       : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene, zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.' : 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene.') : '')
-    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe(),
+    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe() + netzLeitungsliste(),
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
@@ -271,7 +273,7 @@ const INHALT: Record<Schritt, () => string> = {
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
       + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
-      + umgebungListe(meldungen)
+      + umgebungListe(meldungen) + netzPruefliste(meldungen)
       + `<button class="row" data-hakzeigen><span>Hausanschluss${z.pruefung?.anschluss ? `<div class="stufe ${z.pruefung.anschluss.stufe}"><span>${STUFEN[z.pruefung.anschluss.stufe]}</span></div>` : '<small>noch nicht erfasst</small>'}</span><b>ansehen</b></button>`
       + (z.pruefung?.anmeldungen.length ? `<button class="row" data-hakzeigen><span>Anmeldungen<small>${z.pruefung.anmeldungen.filter((a) => a.stand === 'offen').length} offen</small></span><b>ansehen</b></button>` : '')
       + stromkreise() + (verteiler(z.E) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
@@ -372,6 +374,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.netz) return netzEingabe(el);
   if (el.dataset.umg) return umgebungEingabe(el);
   if (el.dataset.best) return bestandEingabe(el);
   if (el.dataset.energie) return energieEingabe(el);
@@ -529,6 +532,7 @@ export function seitenleisteStarten() {
     const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
+    else if (b.dataset.netzact) netzKlick(b.dataset.netzact);
     else if (b.dataset.schalt) schaltKlick(b);
     else if (b.dataset.bestact) bestandKlick(b);
     else if (b.dataset.protact) void protokollKlick(b);

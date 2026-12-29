@@ -1,4 +1,6 @@
 /** 3D-Ansicht mit Three.js; fällt ohne WebGL still weg. */
+import { FAMILIEN, familieVon, knoten, NETZ } from '../modell/netz';
+import { deckeSetzen } from './netz';
 import { blickSicht } from '../modell/bestand';
 import { statusStrich } from './grundriss';
 import {
@@ -72,11 +74,12 @@ const inRaum = (p: Punkt, geschoss: number) => z.S.labels.some((l) => l.g === ge
 function antippen(hits: Intersection<Object3D>[]) {
   const id = hits.find((h) => h.object.userData.d)?.object.userData.d as number | undefined, { tool } = z;
   if (tool === 'schalt') return schalten(id == null ? undefined : geraet(z.S, id));
-  if (tool === 'cable') return verbinden(id == null ? undefined : geraet(z.S, id));
-  if (id != null && (tool === 'select' || istGeraetTyp(tool))) return auswaehlen(id);
-  if (tool === 'lamp') {
+  if (tool === 'cable') return verbinden(id == null ? undefined : knoten(z.S, id));
+  if (id != null && (tool === 'select' || tool === 'netz' || istGeraetTyp(tool))) return auswaehlen(id);
+  const decke = tool === 'netz' && NETZ[z.netzArt].decke;
+  if (tool === 'lamp' || decke) {
     const f = hits.find((h) => h.object.userData.f);
-    if (f) leuchteSetzen([f.point.x, f.point.z], f.object.userData.f);
+    if (f) (decke ? deckeSetzen : leuchteSetzen)([f.point.x, f.point.z], f.object.userData.f);
     return;
   }
   // Durchsichtige Wände: bevorzugt die Wandfläche, die zu einem Raum zeigt
@@ -88,7 +91,7 @@ function antippen(hits: Intersection<Object3D>[]) {
     return [{ q, innen: inRaum([h.point.x + n.x * 0.15, h.point.z + n.z * 0.15], w.g) }];
   });
   const n = (flaechen.find((f) => f.innen) ?? flaechen[0])?.q;
-  if (tool === 'door' || tool === 'window' || tool === 'steig' || istGeraetTyp(tool)) return n ? setzen(n) : toast('Bitte eine Wand antippen.');
+  if (tool === 'door' || tool === 'window' || tool === 'steig' || tool === 'netz' || istGeraetTyp(tool)) return n ? setzen(n) : toast('Bitte eine Wand antippen.');
   if (tool === 'select') auswaehlen(n ? n.w.id : null);
 }
 
@@ -199,6 +202,16 @@ export function ansichtBauen() {
       } else { klotz(e.r, bad.hoehe, mat(0x2d86c9, 0.2)); klotz(bereichFlaeche(S, e, bad), bad.hoehe, mat(0x2d86c9, 0.12)); }
     }
 
+    for (const n of blickSicht(S, z.blick).netz ?? []) {
+      const c = z.sel === n.id || z.from === n.id ? akzent : parseInt(FAMILIEN[NETZ[n.k].familie].farbe.slice(1), 16), w = n.w == null ? undefined : wand(S, n.w);
+      const q = n.w == null ? new Mesh(new CylinderGeometry(0.09, 0.09, 0.05, 20), mat(c)) : quader(w!, n.s! - 0.06, n.s! + 0.06, n.h! - 0.06, n.h! + 0.06, 0.05, mat(c), n.d! * (dicke(w!) / 2 + 0.02));
+      if (q) q.userData.d = n.id;
+      const p = n.w == null ? [n.x!, n.y!] : anStelle(w!, n.s!), k = new Mesh(new SphereGeometry(0.2, 8, 6), unsichtbar);
+      if (n.w == null) { q!.position.set(p[0], fuss + f.H - 0.03, p[1]); g.add(q!); }
+      k.position.set(p[0], fuss + (n.h ?? f.H - 0.05), p[1]);
+      k.userData.d = n.id;
+      g.add(k);
+    }
     const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
     for (const d of blickSicht(S, z.blick).devs) {
       const an = z.sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
@@ -230,11 +243,12 @@ export function ansichtBauen() {
     g.add(r);
   }
 
-  for (const c of blickSicht(z.S, z.blick).cables) {
-    const weg = z.wege.get(c.id);
+  const B = blickSicht(z.S, z.blick), netzfarbe = new Map((B.netzleitungen ?? []).map((l) => [l.id, FAMILIEN[familieVon(z.S, l)].farbe]));
+  for (const c of [...B.cables, ...(B.netzleitungen ?? [])]) {
+    const weg = z.wege.get(c.id) ?? z.netzwege.get(c.id);
     if (!weg) continue;
     const nr = z.kreise.vonLeitung.get(c.id), versatz = (((nr ?? 0) % 4) - 1.5) * 0.03;
-    const m = new MeshBasicMaterial({ color: z.sel === c.id ? akzent : statusStrich(c.status, z.blick)?.farbe ?? farbe(nr, '#7b878b') });
+    const m = new MeshBasicMaterial({ color: z.sel === c.id ? akzent : statusStrich(c.status, z.blick)?.farbe ?? netzfarbe.get(c.id) ?? farbe(nr, '#7b878b') });
     const v = weg.pts.map((p) => new Vector3(p[0], p[2] - null0 + versatz, p[1]));
     for (let i = 1; i < v.length; i++) {
       if (!z.ganz && (weg.g[i] !== z.g || weg.g[i - 1] !== z.g)) continue;

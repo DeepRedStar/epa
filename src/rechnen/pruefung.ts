@@ -6,6 +6,7 @@ import { adernErmitteln, umwege, verlegteAdern, type Adern } from '../modell/sch
 import { fiArtVon, hoechsteFiArt, motorVon } from '../modell/grossgeraete';
 import { energieVon, istGesteuert, istQuelle, nurErzeuger } from '../modell/energie';
 import { anmeldungen, einspeisungPruefen, energieHinweise, zuteilen, type AnmeldePunkt, type Zuteilung } from './energie';
+import { netzPruefen, type NetzErgebnis } from './netz';
 import { anlaufPruefen, aufnahme, motorHinweise } from './motor';
 import { anschlussPruefen, fehlerfallPruefen, selektiv, type AnschlussPruefung, type Fehlerfall, type Leiterstroeme } from './anschluss';
 import type { Regeln } from './regeln';
@@ -68,6 +69,7 @@ export interface Pruefung {
   /** Geräte am Lastmanagement in der Reihenfolge ihres Rangs */
   zuteilung: Zuteilung[];
   anmeldungen: AnmeldePunkt[];
+  netz: NetzErgebnis;
 }
 
 /**
@@ -265,7 +267,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi ? g.kreise.map((k) => k.id) : []))));
   return {
     umgebung: umgebungPruefen(S, kreise, wege, fiKreise, r),
-    ...(anschluss ? { anschluss } : {}), zuteilung: zuteilen(S, r), anmeldungen: anmeldungen(S, r),
+    ...(anschluss ? { anschluss } : {}), zuteilung: zuteilen(S, r), anmeldungen: anmeldungen(S, r), netz: netzPruefen(S, r),
     geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d))]]).filter((x) => x[1].length)),
     adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),
     kreise: ergebnis, leitungen: new Map(ergebnis.flatMap((e) => e.teile.map((t) => [t.id, t]))),

@@ -15,6 +15,7 @@ export const SCHALTUNGEN: Record<SchaltungsArt, { name: string; stellen: string 
 };
 /** Nachlaufzeit in Minuten ohne eigene Angabe */
 export const NACHLAUF = 3;
+export const STEUERUNG_BUS = 'bus';
 export const STEUERUNG: Record<NonNullable<Schaltgruppe['steuerung']>, string> = { bus: 'Bus', funk: 'Funk' };
 /** Bustaster und Funktaster brauchen keine Leitung aus dem Stromkreis */
 export const ohneNetz = (S: Projekt, d: Geraet) => { const l = d.t === 'switch' ? S.gruppen.filter((g) => g.stellen.includes(d.id)) : []; return l.length > 0 && l.every((g) => g.steuerung); };
