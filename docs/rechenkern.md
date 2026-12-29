@@ -55,7 +55,7 @@ Code: `src/rechnen/zuleitung.ts`. Die Zuleitung ist immer dreiphasig und fünfad
 1. Höchstlasten der Räume addieren und mit der Gleichzeitigkeit multiplizieren, getrennt je Außenleiter. Ein Raum
    zählt je Außenleiter höchstens mit seiner Höchstlast, denn sie kann ganz auf einem liegen. Ib ist der am stärksten belastete Außenleiter.
 2. Vorsicherung: kleinster Nennstrom, der für Ib reicht, den Mindestwert einhält und größer ist als die größte
-   Sicherung im Unterverteiler.
+   Sicherung im Unterverteiler, möglichst um den Selektivitätsfaktor der Regeldatei.
 3. Spannungsfall ΔU = (Ib + I_N) · l / (κ · A), bezogen auf 230 V. I_N ist der Strom im Neutralleiter aus der ungleichen
    Belastung. Bei gleicher Last ergibt das die übliche Drehstromformel, bei Last auf nur einem Außenleiter Hin- und
    Rückweg. Der Leistungsfaktor bleibt hier außen vor, das rechnet zur sicheren Seite.
@@ -116,6 +116,7 @@ rechnet die App nicht und nennt den Fehler.
 | `schaltungen` | Höchststrom für Schalter und für Schaltgeräte im Verteiler in A, deren Platz in Teilungseinheiten. Darf in älteren Dateien fehlen. Seit Version 0.25 auch Zeitschaltuhr, Vorrangschaltung und Dimmer |
 | `motoren` | Spannungsfall beim Anlauf in % und je Kennlinie das Vielfache des Nennstroms, bis zu dem die Sicherung hält. Darf in älteren Dateien fehlen |
 | `hausanschluss` | Auswahl der Sicherungen in A, Gleichzeitigkeit, dieselbe nach Wohnungen als Zeilen `[ab Anzahl, Faktor]`, Warnschwelle, Toleranz bei Überlast, Spannungsfall der Hauptleitung in %. Darf in älteren Dateien fehlen |
+| `aufteilung` | Höchstens Steckdosen, Leuchten und Leistung je Stromkreis beim automatischen Anschließen. Darf fehlen |
 | `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |
 | `pruefung` | Sollwerte im Prüfprotokoll: Schutzleiterwiderstand in Ω, Isolationswiderstand in MΩ, FI-Auslösezeit in ms, Vorschlag für die nächste Prüfung in Jahren. Darf in älteren Dateien fehlen |
 | `umgebung` | Schutzart je Raumart, Raumarten mit FI-Pflicht, Maße und Regeln der Schutzbereiche, Mindesttiefe für Erdkabel in m. Darf in älteren Dateien fehlen |

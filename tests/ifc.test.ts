@@ -75,7 +75,8 @@ describe.each(FAELLE)('Testhaus: %s', (_, wahl) => {
     const S = projektLesen(structuredClone(r.S));
     expect(S).toEqual(r.S);
     offeneAnschliessen(S);
-    expect(stromkreiseBilden(S).liste).toHaveLength(4);
+    // Die beiden Leuchten teilen sich einen Stromkreis
+    expect(stromkreiseBilden(S).liste).toHaveLength(3);
     expect([...wegeBerechnen(S).values()].every(Boolean)).toBe(true);
   });
 });

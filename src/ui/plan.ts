@@ -91,7 +91,9 @@ export function planZeichnen() {
     const weg = z.wege.get(c.id), nr = z.kreise.vonLeitung.get(c.id), zuege = leitungsZuege(z.S, g0, c, weg, nr), d = zuege.map((p) => 'M' + p.join('L')).join('');
     if (!d) continue;
     const st = statusStrich(c.status, z.blick), art = st?.strich ? ` stroke-dasharray="${st.strich}"` : weg ? '' : ' stroke-dasharray=".12 .12"';
-    h += `<path data-id="${c.id}" d="${d}" fill="none" stroke="transparent" stroke-width=".2"/><path d="${d}" fill="none" stroke="${st?.farbe ?? farbe(nr, '#7b878b')}" stroke-width="${sel === c.id ? 0.08 : 0.04}" stroke-linejoin="round" pointer-events="none"${art}/>`;
+    // Beim Bearbeiten von Wänden und Öffnungen liegen Leitungen nur im Weg
+    if (z.step !== 'rooms' && z.step !== 'openings') h += `<path data-id="${c.id}" d="${d}" fill="none" stroke="transparent" stroke-width=".2"/>`;
+    h += `<path d="${d}" fill="none" stroke="${st?.farbe ?? farbe(nr, '#7b878b')}" stroke-width="${sel === c.id ? 0.08 : 0.04}" stroke-linejoin="round" pointer-events="none"${art}/>`;
     if (zeigt('zeichen') && (z.step === 'cables' || z.step === 'check')) zeichen += pruefzeichen(c.id, zuege[0]);
   }
 

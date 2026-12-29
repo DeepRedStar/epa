@@ -27,6 +27,7 @@
     "teJeReihe": 12,
     "reserveProzent": 20
   },
+  "aufteilung": { "maxSteckdosen": 7, "maxLeuchten": 15, "maxLeistung": 2500 },
   "unterverteiler": {
     "gleichzeitigkeit": 0.6,
     "mindestNennstrom": 32,

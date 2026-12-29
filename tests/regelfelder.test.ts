@@ -68,3 +68,7 @@ test('weggelassene Abschnitte brauchen keine Bestätigung', () => {
   for (const a of ABSCHNITTE) if (!a.pflicht) delete d[a.k];
   expect(regelLuecken(d, ['grundlagen', 'belastbarkeit', 'stromkreise', 'verteiler'])).toEqual([]);
 });
+
+test('jeder Abschnitt hat einen eigenen Namen, denn daran hängen gespeicherte Bestätigungen', () => {
+  expect(new Set(alle).size).toBe(alle.length);
+});

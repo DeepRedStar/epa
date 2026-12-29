@@ -193,7 +193,10 @@ describe('Automatisch anschließen', () => {
     const dosen = S.devs.filter((d) => d.t === 'dose');
     expect(dosen).toHaveLength(1);
     expect(dosen[0]).toMatchObject({ s: 2, h: 2.2 });
-    for (const id of [...s, ...l]) expect(S.cables.some((c) => c.a === dosen[0].id && c.b === id)).toBe(true);
+    for (const id of s) expect(S.cables.some((c) => c.a === dosen[0].id && c.b === id)).toBe(true);
+    // Leuchten hängen aneinander: ein Kabel aus der Dose, dann von Leuchte zu Leuchte
+    expect(S.cables.filter((c) => c.a === dosen[0].id && l.includes(c.b))).toHaveLength(1);
+    expect(S.cables.filter((c) => l.includes(c.a) && l.includes(c.b))).toHaveLength(l.length - 1);
     expect(stromkreiseBilden(S).liste).toHaveLength(2);
     expect([...wegeBerechnen(S).values()].every(Boolean)).toBe(true);
     expect(menge(S)).toMatchObject({ abzweigdose: 1, geraetedose: 4, 'schalter-wechsel': 2, 'schalter-kreuz': 1 });

@@ -20,7 +20,7 @@ export function kreisName(k: VKreis) {
 }
 
 /** Wo Belegung und Größe des gezeigten Verteilers gespeichert sind: am Projekt oder am Unterverteiler */
-export const halter = (): { belegung?: Belegung; reihen?: number } => (z.verteiler?.zuleitung == null ? z.S : (geraet(z.S, z.verteiler.id) as WandGeraet));
+export const halter = (): { belegung?: Belegung; reihen?: number; fiAnzahl?: number } => (z.verteiler?.zuleitung == null ? z.S : (geraet(z.S, z.verteiler.id) as WandGeraet));
 
 /** Übernimmt die berechnete Belegung ins Projekt, bevor sie von Hand geändert wird. */
 export function belegungAendern(f: (b: Belegung) => void) {
@@ -30,7 +30,7 @@ export function belegungAendern(f: (b: Belegung) => void) {
   aendern(() => {
     // Nur noch vorhandene Stromkreise übernehmen, die Außenleiter dabei festhalten
     const b: Belegung = {
-      fis: e.gruppen.flatMap((g) => (g.fi ? [{ id: g.fi.id < 0 ? neueId(z.S) : g.fi.id, In: g.fi.In, kreise: g.kreise.map((k) => k.id) }] : [])),
+      fis: e.gruppen.flatMap((g) => (g.fi ? [{ id: g.fi.id < 0 ? neueId(z.S) : g.fi.id, In: g.fi.In, ...(g.fi.selektiv ? { selektiv: true as const } : {}), kreise: g.kreise.map((k) => k.id) }] : [])),
       leiter: { ...e.leiter },
     };
     f(b);
@@ -52,10 +52,10 @@ function sicherung(k: VKreis) {
 function gruppe(g: GruppenErgebnis, i: number) {
   const r = z.regeln!.verteiler;
   const kopf = g.fi
-    ? `<div class="fi" style="--te:4"><b>FI ${i + 1}</b><span class="hebel"></span><strong>${kurz(g.fi.In)} A${g.fiArt ? `, Typ ${g.fiArt}` : ''}</strong></div>`
+    ? `<div class="fi" style="--te:4"><b>FI ${i + 1}</b><span class="hebel"></span><strong>${kurz(g.fi.In)} A${g.fiArt ? `, Typ ${g.fiArt}` : ''}${g.fi.selektiv ? ', S' : ''}</strong></div>`
     : '';
   const bedienung = g.fi
-    ? `<label>Nennstrom <select data-fi-in="${i}">${[...new Set([...r.fiNennstroeme, g.fi.In])].sort((a, b) => a - b).map((n) => `<option value="${n}"${n === g.fi!.In ? ' selected' : ''}>${kurz(n)} A</option>`).join('')}</select></label><button data-fi-weg="${i}">Entfernen</button>`
+    ? `<label>Nennstrom <select data-fi-in="${i}">${[...new Set([...r.fiNennstroeme, g.fi.In])].sort((a, b) => a - b).map((n) => `<option value="${n}"${n === g.fi!.In ? ' selected' : ''}>${kurz(n)} A</option>`).join('')}</select></label><label class="chk"><input type="checkbox" data-fi-s="${i}"${g.fi.selektiv ? ' checked' : ''}>selektiv, Typ S</label><button data-fi-weg="${i}">Entfernen</button>`
     : '';
   return `<section class="gruppe" data-gruppe="${g.fi ? i : ''}"><header><h3>${g.fi ? 'FI ' + (i + 1) : 'Ohne FI'}</h3>${bedienung}</header><div class="schiene">${kopf}${g.kreise.map(sicherung).join('')}</div>${g.meldungen.map((m) => `<div class="stufe ${m.stufe}"><span>${esc(m.text)}</span></div>`).join('')}</section>`;
 }
@@ -75,7 +75,7 @@ export function verteilerZeichnen() {
   flaeche.innerHTML = reiter() + `<div class="leiter" aria-label="Belastung der Außenleiter">${e.strom.map((s, i) => `<span>L${i + 1}</span><i><i style="width:${(s / max) * 100}%"></i></i><b>${zahl(s, 1)} A</b>`).join('')}</div>`
     + e.gruppen.map(gruppe).join('')
     + (e.relais.length ? `<section class="gruppe"><header><h3>Schaltgeräte</h3></header><div class="schiene">${e.relais.map((x) => `<div class="fi" style="--te:${Math.max(2, x.te)}"><b>${x.kennung}</b><strong>${relaisWort(x.key)}</strong></div>`).join('')}</div>${e.relais.map((x) => `<p class="note">${x.kennung}: ${esc(x.name)}</p>`).join('')}</section>` : '') + '<button data-fi-neu>FI hinzufügen</button>';
-  if (z.nurLesen) for (const x of flaeche.querySelectorAll<HTMLButtonElement>('select,[data-fi-weg],[data-fi-neu]')) x.disabled = true;
+  if (z.nurLesen) for (const x of flaeche.querySelectorAll<HTMLButtonElement>('select,[data-fi-s],[data-fi-weg],[data-fi-neu]')) x.disabled = true;
   if (fokus) flaeche.querySelector<HTMLElement>(`[data-ls="${fokus}"]`)?.focus({ preventScroll: true });
 }
 
@@ -142,5 +142,6 @@ export function verteilerplanStarten() {
   flaeche.addEventListener('change', (e) => {
     const s = e.target as HTMLSelectElement;
     if (s.dataset.fiIn != null) belegungAendern((b) => { b.fis[+s.dataset.fiIn!].In = +s.value; });
+    else if (s.dataset.fiS != null) { const an = (e.target as HTMLInputElement).checked; belegungAendern((b) => { const f = b.fis[+s.dataset.fiS!]; if (an) f.selektiv = true; else delete f.selektiv; }); }
   });
 }

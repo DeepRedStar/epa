@@ -2,6 +2,31 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.38.0 – 2026-12-29
+
+Weniger Stromkreise und FI, Selektivität. Auslöser war der erste Test auf einem Windows-PC.
+
+### Neu
+
+- Auswahl „Stromkreise“ im Schritt „Leitungen“: Steckdosen je Raum und Licht je Geschoss, oder beides je Raum zusammen
+- Anzahl der FI am Verteiler einstellbar, die Aufteilung übernimmt die App
+- Abschnitt „Selektivität“ im Schritt „Verteiler“: die Kette vom Hausanschluss bis zu den Sicherungen, auch wenn Angaben fehlen
+- FI als selektiv (Typ S) kennzeichnen. Vor einem Unterverteiler mit eigenen FI weist die App darauf hin, für Stromkreise mit FI-Pflicht lehnt sie ihn ab.
+- Abschnitt `aufteilung` in der Regeldatei: höchstens Steckdosen, Leuchten und Leistung je Stromkreis (Platzhalter). Eigene Regeldateien ohne ihn gelten weiter, dann fasst die App unbegrenzt zusammen.
+
+### Geändert
+
+- Die App schließt Steckdosen und Leuchten nicht mehr einzeln an. Vier Räume mit je drei Steckdosen brauchen 5 statt 16 bis 28 Stromkreise und 2 statt 3 bis 5 FI. Vorhandene Projekte ändern sich erst mit „Alle Leitungen neu verlegen“.
+- Gemeinsam geschaltete Leuchten hängen auch mit Abzweigdosen aneinander: ein Kabel zur ersten, dann weiter zur nächsten. Elektrisch bleiben sie parallel.
+- Steckdosen kommen möglichst an einen anderen FI als das Licht ihres Raums.
+- Die Vorsicherung eines Unterverteilers ist so groß vorgeschlagen, dass sie selektiv ist. Die Zuleitung kann dadurch dicker werden. Der Vergleich erscheint auch ohne erfassten Hausanschluss.
+
+### Behoben
+
+- In „Räume“ und „Türen und Fenster“ ließ sich eine Wand im Plan nicht antippen, wenn eine Leitung darin lag.
+- Windows-Programm: Wer es schloss und sofort wieder öffnete, sah nichts. Jetzt startet es nach dem Aufräumen neu.
+- Windows-Programm: Es versuchte beim Start, Wörterbücher für die Rechtschreibprüfung von Google zu laden.
+
 ## 0.37.0 – 2026-12-29
 
 Windows-Programm

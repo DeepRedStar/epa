@@ -2,6 +2,7 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
+import type { Kreisgrenzen } from '../modell/anschliessen';
 import type { Faser } from '../modell/typen';
 import type { GeraetTyp, Kennlinie, Raumart, Kanal, Raumnutzung, Verlegeart } from '../modell/typen';
 
@@ -51,6 +52,8 @@ export interface Regeln {
     teJeReihe: number;
     reserveProzent: number;
   };
+  /** Was höchstens an einen Stromkreis kommt. Fehlt in Regeldateien, die älter als Version 0.38 sind. */
+  aufteilung?: { maxSteckdosen: number; maxLeuchten: number; maxLeistung: number };
   /** Zuleitungen zu Unterverteilern. Fehlt in Regeldateien, die älter als Version 0.10 sind. */
   unterverteiler?: {
     /** Voreingestellter Gleichzeitigkeitsfaktor */
@@ -246,6 +249,11 @@ export function regelnPruefen(x: unknown): Regeln {
   for (const k of ['fiMindestNennstrom', 'maxUnterschiedAussenleiter', 'reserveProzent']) zahl(vt[k], 'verteiler.' + k);
   for (const k of ['maxKreiseJeFi', 'mindestAnzahlFi', 'teJeReihe']) if (!Number.isInteger(zahl(vt[k], 'verteiler.' + k))) fehler(`verteiler.${k} muss eine ganze Zahl sein`);
   if ((vt.teJeReihe as number) < 4) fehler('verteiler.teJeReihe muss mindestens 4 sein');
+  if (r.aufteilung !== undefined) {
+    const sk = objekt(r.aufteilung, 'aufteilung');
+    for (const k of ['maxSteckdosen', 'maxLeuchten']) if (!Number.isInteger(zahl(sk[k], 'aufteilung.' + k)) || (sk[k] as number) < 1) fehler(`aufteilung.${k} muss eine ganze Zahl ab 1 sein`);
+    if (zahl(sk.maxLeistung, 'aufteilung.maxLeistung') <= 0) fehler('aufteilung.maxLeistung muss größer als 0 sein');
+  }
   if (r.unterverteiler !== undefined) {
     const uv = objekt(r.unterverteiler, 'unterverteiler');
     if (zahl(uv.gleichzeitigkeit, 'unterverteiler.gleichzeitigkeit') > 1) fehler('unterverteiler.gleichzeitigkeit darf höchstens 1 sein');
@@ -365,3 +373,6 @@ export const regelSperre = (r: Regeln): string | null => (r.platzhalter ? 'Die R
   : !r.stand || !r.freigabe ? 'In der Regeldatei fehlen Ausgabestand oder Freigabe. Damit lässt sich kein Prüfprotokoll abschließen.' : null);
 const deutsch = (d: string) => d.split('-').reverse().join('.');
 export const regelText = (r: Regeln) => r.quelle + (r.stand ? ` Stand ${deutsch(r.stand)}.` : '') + (r.freigabe ? ` Freigegeben von ${r.freigabe.name} am ${deutsch(r.freigabe.datum)}.` : '');
+
+/** Grenzen für das automatische Anschließen */
+export const kreisgrenzen = (r?: Regeln | null): Kreisgrenzen | undefined => r?.aufteilung && { steckdosen: r.aufteilung.maxSteckdosen, leuchten: r.aufteilung.maxLeuchten, leistung: r.aufteilung.maxLeistung, annahme: r.annahmeLeistung };

@@ -29,7 +29,9 @@ export function zuleitungBerechnen(e: ZuleitungEingabe, b: Bedingungen, r: Regel
   const grenze = r.spannungsfall.grenzeProzent, anteil = Math.min(u?.spannungsfallProzent ?? grenze, grenze);
 
   const taugt = (n: number) => passt(Math.max(Ib, u?.mindestNennstrom ?? 0), n) && n > e.groessteSicherung;
-  let In = b.In ?? r.nennstroeme.find(taugt) ?? r.nennstroeme[r.nennstroeme.length - 1];
+  // Möglichst gleich so groß, dass bei einem Fehler nur die Sicherung am Stromkreis auslöst
+  const selektiv = (n: number) => taugt(n) && passt(e.groessteSicherung * (r.kurzschluss?.selektivFaktor ?? 1), n);
+  let In = b.In ?? r.nennstroeme.find(selektiv) ?? r.nennstroeme.find(taugt) ?? r.nennstroeme[r.nennstroeme.length - 1];
   if (b.In == null && b.A != null && !passt(In, izVon(b.A))) In = r.nennstroeme.filter((n) => passt(Ib, n) && passt(n, izVon(b.A!))).pop() ?? In;
   const A = b.A ?? r.querschnitte.find((q) => q >= (u?.mindestQuerschnitt ?? 0) && passt(In, izVon(q)) && passt(du1 / q, anteil)) ?? r.querschnitte[r.querschnitte.length - 1];
   const Iz = izVon(A), du = du1 / A;

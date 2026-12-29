@@ -68,7 +68,12 @@ const menue = () => Menu.setApplicationMenu(Menu.buildFromTemplate([
 // Zwei Programme auf derselben Datenbank würden sie beschädigen
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
-  app.on('second-instance', () => { if (fenster?.isMinimized()) fenster.restore(); fenster?.focus(); });
+  app.on('second-instance', () => {
+    // Gleich nach dem Schließen wieder geöffnet: Dieses Programm räumt noch auf und startet danach neu, sonst geschähe nichts
+    if (beendet) return app.relaunch();
+    if (fenster?.isMinimized()) fenster.restore();
+    fenster?.focus();
+  });
   app.on('window-all-closed', () => app.quit());
   app.on('will-quit', (e) => {
     if (!server || beendet) return;
@@ -80,6 +85,7 @@ else {
   void app.whenReady().then(async () => {
     // Die App braucht weder Kamera noch Standort; Fotos kommen über die Dateiauswahl
     session.defaultSession.setPermissionRequestHandler((_, recht, antwort) => antwort(['clipboard-sanitized-write', 'persistent-storage', 'fullscreen'].includes(recht)));
+    session.defaultSession.setSpellCheckerEnabled(false);
     menue();
     try { server = await desktopStarten({ ordner, oberflaeche, port: PORT }); } catch (e) {
       dialog.showErrorBox('Elektroplaner startet nicht', e.code === 'EADDRINUSE' ? `Ein anderes Programm benutzt den Anschluss ${PORT}. Bitte den Computer neu starten.` : e.message);

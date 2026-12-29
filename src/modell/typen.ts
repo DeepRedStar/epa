@@ -183,6 +183,7 @@ export interface WandGeraet extends Geraetewerte {
   /** Nur Unterverteiler: Belegung von Hand und Größe, beim Hauptverteiler stehen sie am Projekt */
   belegung?: Belegung;
   reihen?: number;
+  fiAnzahl?: number;
   /** Nur Unterverteiler: Wohnung, zu der er gehört; ohne Angabe Allgemeinstrom */
   einheit?: number;
   /** Nur Unterverteiler in Nebengebäuden: Erdung, Potentialausgleich und Überspannungsschutz sind geklärt */
@@ -363,6 +364,8 @@ export interface FiGruppe {
   id: number;
   /** Nennstrom in A */
   In: number;
+  /** Typ S: löst verzögert aus, gehört nur vor Zuleitungen */
+  selektiv?: true;
   /** Stromkreise in Einbaureihenfolge, benannt nach ihrer ersten Leitung */
   kreise: number[];
 }
@@ -550,8 +553,12 @@ export interface Projekt {
   anmeldungen?: Record<string, Anmeldung>;
   /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */
   klemmen?: 'abzweig';
+  /** Steckdosen und Licht eines Raums an einem Stromkreis; ohne Angabe Licht getrennt und je Geschoss gemeinsam */
+  kreisart?: 'raum';
   /** Neutralleiter in jede Schalterdose führen */
   nSchalter?: true;
+  /** Gewünschte Zahl der FI bei automatischer Verteilung; ohne Angabe schlägt die App vor */
+  fiAnzahl?: number;
   /** Fehlt sie, verteilt die App automatisch */
   belegung?: Belegung;
   /** Reihen im Verteiler, sonst so viele wie nötig */

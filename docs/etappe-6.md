@@ -22,7 +22,7 @@ CAD-Programmen.
 - Unterverteiler hängen am Hauptverteiler, nicht aneinander.
 - Zuleitung und Vorsicherung eines Unterverteilers berechnet die App aus den Höchstlasten seiner Räume mit einem einstellbaren Gleichzeitigkeitsfaktor.
 - Der Grenzwert für den Spannungsfall gilt für Zuleitung und Stromkreis zusammen.
-- Selektivität zwischen Vorsicherung und Sicherungen wird nicht geprüft, die App weist darauf hin.
+- Selektivität wird nur über die Nennströme verglichen, siehe [Verteiler](verteiler.md#selektivität).
 - Neue Grenzwerte sind wieder gekennzeichnete Platzhalter in `public/regeln/regeln.json`.
 - Installationsplan: ein Blatt je Geschoss. Verteilerplan: ein Blatt je Verteiler. Materialliste: eine für das ganze Projekt.
 - Vorhandene Projekte werden beim Öffnen zu Projekten mit einem Geschoss. Freigegebene Versionen und Kundenlinks funktionieren weiter.

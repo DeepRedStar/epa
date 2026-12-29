@@ -40,6 +40,10 @@ export interface KreisPruefung extends KreisErgebnis {
   laenge: number | null;
   /** Nur mit erfasstem Hausanschluss */
   fehlerfall?: Fehlerfall;
+  /** Räume, die der Stromkreis versorgt */
+  raeume?: number[];
+  /** Nur Zuleitungen: Im Unterverteiler sitzen weitere FI */
+  fiDahinter?: true;
   /** Höchster FI-Typ, den ein Gerät verlangt */
   fiArt?: FiArt;
   /** Erzeuger oder Speicher am Stromkreis, siehe `VKreis` */
@@ -167,13 +171,15 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     if (quelle && r.energie) hinweise.push({ stufe: e.duMax <= r.energie.spannungsanhebungProzent + 1e-9 ? 'ok' : 'unzulaessig', text: `Beim Einspeisen steigt die Spannung um ${zahlText(e.duMax, 2)} % von höchstens ${zahlText(r.energie.spannungsanhebungProzent)} %` });
     const strecken = teile.map((t, i) => { const l = strecke(i); return l == null ? null : l + (t.umweg?.l ?? 0); });
     const fiArt = hoechsteFiArt(geraete.map(fiArtVon));
+    const max = r.aufteilung, zahlVon = (t: string) => geraete.filter((d) => d.t === t).length;
+    if (max) for (const [n, hoechstens, was] of [[zahlVon('socket'), max.maxSteckdosen, 'Steckdosen'], [zahlVon('lamp'), max.maxLeuchten, 'Leuchten']] as const) if (n > hoechstens) hinweise.push({ stufe: 'pruefen', text: `${n} ${was} an einem Stromkreis, vorgesehen sind höchstens ${hoechstens}.` });
     if (hinweise.length) for (const x of [e, ...e.teile]) { x.meldungen = [...x.meldungen, ...hinweise]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); }
     if (kreis.abschnitte.some((a) => geraet(S, a.nach)!.t === 'sub')) {
       const m: Meldung = { stufe: 'unzulaessig', text: 'Der Unterverteiler hängt nicht direkt am Hauptverteiler und wird nicht mitgerechnet.' };
       for (const x of [e, ...e.teile]) { x.meldungen = [m, ...x.meldungen]; x.stufe = 'unzulaessig'; }
     }
     const arten = [...new Set(teile.map((t) => t.last.art))].filter((a) => a !== 'switch');
-    return { ...e, ...(anlauf.kennlinie ? { kennlinie: anlauf.kennlinie } : {}), ...(fiArt ? { fiArt } : {}), ...(quelle ? { quelle } : {}), laenge: strecken.some((l) => l == null) ? null : Math.max(...(strecken as number[])), arten, kreis, vorgaben, bedingungen, haeufungPlan: haeufung[kreis.nr] };
+    return { ...e, ...(anlauf.kennlinie ? { kennlinie: anlauf.kennlinie } : {}), ...(fiArt ? { fiArt } : {}), ...(quelle ? { quelle } : {}), laenge: strecken.some((l) => l == null) ? null : Math.max(...(strecken as number[])), arten, raeume: [...new Set(kreis.abschnitte.flatMap((a) => raumJe.get(a.nach)?.raum.id ?? []))], kreis, vorgaben, bedingungen, haeufungPlan: haeufung[kreis.nr] };
   };
 
   const ergaenzen = (k: KreisPruefung, neu: Meldung[]) => { for (const x of [k, ...k.teile]) { x.meldungen = [...x.meldungen, ...neu]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); } };
@@ -199,9 +205,6 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
       if (f.fall) k.fehlerfall = f.fall;
       if (zu) {
         Zs.set(k.kreis.speist!, f.fall?.Zs);
-        const groesste = Math.max(0, ...ergebnis.filter((x) => x.kreis.verteiler === k.kreis.speist).map((x) => x.In));
-        // Ist die Vorsicherung nicht einmal größer, steht das schon bei der Zuleitung
-        if (groesste && k.In > groesste) selektiv('Vorsicherung', k.In, 'größte Sicherung im Unterverteiler', groesste, r, (stufe, text) => f.meldungen.push({ stufe, text }));
       }
       ergaenzen(k, f.meldungen);
     }
@@ -214,7 +217,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     if (k.speist == null) continue;
     // Die Ströme im Unterverteiler hängen nicht von der Zuleitung ab, nur der Spannungsfall
     const d = geraet(S, k.speist) as WandGeraet, eigene = kreise.liste.filter((x) => x.verteiler === k.speist).map((x) => ergebnis[x.nr]);
-    const v = verteilerPruefen(vKreise(eigene), d.belegung, d.reihen, r, relaisIn(S, kreise, k.speist, r), einphasig), vorgaben = vorgabenVon(k), bedingungen = bedingungenVon(k, vorgaben);
+    const v = verteilerPruefen(vKreise(eigene), d.belegung, d.reihen, r, relaisIn(S, kreise, k.speist, r), einphasig, d.fiAnzahl), vorgaben = vorgabenVon(k), bedingungen = bedingungenVon(k, vorgaben);
     const l = wege.get(k.wurzel)?.l ?? null;
     const alle = zuleitungStrom(eigene, v.leiter), dauer = zuleitungStrom(eigene, v.leiter, 'dauer'), zurueck = zuleitungStrom(eigene, v.leiter, 'quelle');
     unterGeregelt.push(zuleitungStrom(eigene, v.leiter, 'gesteuert'));
@@ -226,11 +229,15 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     // Speist der Unterverteiler mehr zurück, als er bezieht, bestimmt das die Zuleitung
     const last = bezug.map((i, L) => Math.max(i, zurueck[L] / bedingungen.gleich)) as Leiterstroeme;
     const e = zuleitungBerechnen({ id: k.wurzel, l, strom: last, groessteSicherung: Math.max(0, ...eigene.map((x) => x.In)) }, bedingungen, r);
-    ergebnis[k.nr] = { ...e, laenge: l, arten: [], kreis: k, vorgaben, bedingungen, haeufungPlan: haeufung[k.nr], strom: bezug.map((i) => i * bedingungen.gleich) as KreisPruefung['strom'], ...(Math.max(...zurueck) ? { zurueck } : {}) };
+    const groesste = Math.max(0, ...eigene.map((x) => x.In)), sel: Meldung[] = [];
+    // Ist die Vorsicherung nicht einmal größer, steht das schon bei der Zuleitung
+    if (groesste && e.In > groesste) selektiv('Vorsicherung', e.In, 'größte Sicherung im Unterverteiler', groesste, r, (stufe, text) => sel.push({ stufe, text }));
+    ergebnis[k.nr] = { ...e, ...(v.gruppen.some((g) => g.fi) ? { fiDahinter: true as const } : {}), laenge: l, arten: [], kreis: k, vorgaben, bedingungen, haeufungPlan: haeufung[k.nr], strom: bezug.map((i) => i * bedingungen.gleich) as KreisPruefung['strom'], ...(Math.max(...zurueck) ? { zurueck } : {}) };
+    if (sel.length) ergaenzen(ergebnis[k.nr], sel);
     for (const x of eigene) ergebnis[x.kreis.nr] = rechnen(x.kreis, l == null ? null : e.duMax, l == null ? undefined : { l, A: e.A });
     unter.push({ ...v, id: k.speist, name: geraetName(d), zuleitung: k.nr });
   }
-  const b = verteiler(S), haupt = verteilerPruefen(vKreise(ergebnis.filter((k) => k.kreis.verteiler === b?.id)), S.belegung, S.reihen, r, b ? relaisIn(S, kreise, b.id, r) : [], einphasig);
+  const b = verteiler(S), haupt = verteilerPruefen(vKreise(ergebnis.filter((k) => k.kreis.verteiler === b?.id)), S.belegung, S.reihen, r, b ? relaisIn(S, kreise, b.id, r) : [], einphasig, S.fiAnzahl);
   const anschluss = S.anschluss && b ? mitAnschluss(S.anschluss, b.id) : undefined;
   // Vorhandenes wird mit dem gerechnet, was aufgenommen ist; die Vorschläge der App sind dort keine Tatsachen
   const vorhanden = (x?: { status?: Baustatus }) => x?.status === 'bestand' || x?.status === 'vermutet', leitung = new Map(S.cables.map((c) => [c.id, c]));
@@ -257,7 +264,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
       : { stufe: 'ok', text: `Einspeisung: Die Sammelschiene und die Verdrahtung müssen ${zahlText(vor + plus, 0)} A aushalten (${zahlText(vor, 0)} A aus dem Netz und ${zahlText(plus, 0)} A aus der Einspeisung).` }];
     v.stufe = schlimmste([v.stufe, ...v.meldungen.map((m) => m.stufe)]);
   }
-  for (const k of ergebnis) if (k.kreis.abschnitte.some((a) => energieVon(geraet(S, a.nach))?.art === 'wallbox') && ![haupt, ...unter].some((v) => v.gruppen.some((g) => g.fi && g.kreise.some((x) => x.id === k.kreis.wurzel)))) ergaenzen(k, [{ stufe: 'unzulaessig', text: 'Die Wallbox braucht einen FI.' }]);
+  for (const k of ergebnis) if (k.kreis.abschnitte.some((a) => energieVon(geraet(S, a.nach))?.art === 'wallbox') && ![haupt, ...unter].some((v) => v.gruppen.some((g) => g.fi && !g.fi.selektiv && g.kreise.some((x) => x.id === k.kreis.wurzel)))) ergaenzen(k, [{ stufe: 'unzulaessig', text: 'Die Wallbox braucht einen FI.' }]);
   const adern = new Map<number, Adern>();
   for (const k of ergebnis) {
     const leiter = adernErmitteln(S, k.kreis), zuViel: string[] = [];
@@ -273,7 +280,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     });
     if (zuViel.length) { k.meldungen = [...k.meldungen, { stufe: 'pruefen', text: `${zuViel.length === 1 ? 'Eine Leitung braucht' : `${zuViel.length} Leitungen brauchen`} mehr Adern, als ein Kabel hat.` }]; k.stufe = schlimmste([k.stufe, 'pruefen']); }
   }
-  const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi ? g.kreise.map((k) => k.id) : []))));
+  const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi && !g.fi.selektiv ? g.kreise.map((k) => k.id) : []))));
   const alleVerteiler: VerteilerPruefung[] = [{ ...haupt, id: b?.id ?? 0, name: unter.length ? 'Hauptverteiler' : 'Verteiler' }, ...unter], einheiten = einheitenPruefen(S, kreise, ergebnis, alleVerteiler);
   return {
     umgebung: umgebungPruefen(S, kreise, wege, fiKreise, r),

@@ -96,22 +96,24 @@ export interface Kreiszeile {
   zsMax: number | null; ik: number | null; duMax: number;
   /** Bemessungsfehlerstrom des FI in mA */
   fiStrom: number | null;
+  /** Selektiver FI, Typ S */
+  fiTraege?: true;
 }
 export function kreiszeilen(S: Projekt, p: Pruefung, r: Regeln): Kreiszeile[] {
-  const E = ergebnisProjekt(S), ks = r.kurzschluss, fiVon = new Map<number, string>(), nr = new Map<number, number>();
+  const E = ergebnisProjekt(S), ks = r.kurzschluss, fiVon = new Map<number, string>(), nr = new Map<number, number>(), traege = new Set<number>();
   for (const v of p.verteiler) {
     let n = 0;
-    for (const g of v.gruppen) if (g.fi) { n++; for (const k of g.kreise) { fiVon.set(k.id, `${p.verteiler.length > 1 ? v.name + ', ' : ''}FI ${n}, ${zahlText(g.fi.In, 0)} A`); nr.set(k.id, n); } }
+    for (const g of v.gruppen) if (g.fi) { n++; for (const k of g.kreise) { fiVon.set(k.id, `${p.verteiler.length > 1 ? v.name + ', ' : ''}FI ${n}, ${zahlText(g.fi.In, 0)} A${g.fi.selektiv ? ', selektiv (S)' : ''}`); if (g.fi.selektiv) traege.add(k.id); nr.set(k.id, n); } }
   }
   return p.kreise.map((k) => {
     const geraete = k.kreis.abschnitte.map((a) => geraet(E, a.nach)!).filter((d) => d.t !== 'dose'), haupt = geraete.find((d) => d.t !== 'switch') ?? geraete[0];
     const raeume = [...new Set(geraete.map((d) => raumVon(E, d)?.name).filter((x) => x))], art = k.kennlinie ?? 'B', zu = k.kreis.speist != null, fi = fiVon.get(k.kreis.wurzel) ?? '';
     const Ia = ks ? k.In * (zu ? ks.ausloesefaktorSicherung : ks.ausloesefaktor[art]) : null;
     return {
-      wurzel: k.kreis.wurzel, nr: k.kreis.nr + 1, dreiphasig: k.dreiphasig, fi, duMax: r.spannungsfall.grenzeProzent,
+      wurzel: k.kreis.wurzel, ...(traege.has(k.kreis.wurzel) ? { fiTraege: true as const } : {}), nr: k.kreis.nr + 1, dreiphasig: k.dreiphasig, fi, duMax: r.spannungsfall.grenzeProzent,
       name: (zu ? 'Zuleitung ' : '') + (haupt ? geraetName(haupt) : 'ohne Gerät') + (geraete.length > 1 ? ` +${geraete.length - 1}` : '') + (raeume.length ? ` (${raeume.join(', ')})` : ''),
       schutz: `${zu ? 'Sicherung' : art} ${zahlText(k.In, 0)} A`, leitung: `${p.adern.get(k.kreis.wurzel)?.verlegt.join(' + ') ?? (k.dreiphasig ? 5 : 3)} × ${zahlText(k.A).replace(',0', '')} mm²`,
-      zsMax: Ia && ks ? r.spannung.einphasig / (Ia * ks.erwaermungsfaktor) : null, ik: Ia, fiStrom: fi && ks ? ks.fiFehlerstrom * 1000 : null,
+      zsMax: Ia && ks ? r.spannung.einphasig / (Ia * ks.erwaermungsfaktor) : null, ik: Ia, fiStrom: fi && ks && !traege.has(k.kreis.wurzel) ? ks.fiFehlerstrom * 1000 : null,
     };
   });
 }
@@ -132,7 +134,8 @@ export function messungPruefen(k: Kreiszeile, m: { werte: Record<string, number>
   pruefen('isolation', soll?.isolationMOhm, 'min');
   pruefen('schleife', k.zsMax, 'max', ...mitFi);
   pruefen('kurzschluss', k.ik, 'min', ...mitFi);
-  pruefen('fiZeit', soll?.fiAusloesezeitMs, 'max');
+  // Selektive FI lösen verzögert und erst bei höherem Strom aus, dafür gibt es keinen hinterlegten Sollwert
+  pruefen('fiZeit', k.fiTraege ? undefined : soll?.fiAusloesezeitMs, 'max');
   pruefen('fiStrom', k.fiStrom, 'max');
   pruefen('spannungsfall', k.duMax, 'max');
   if (m?.drehfeld === 'links') l.push({ stufe: 'pruefen', text: 'Drehfeld links' });

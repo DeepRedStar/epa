@@ -1,4 +1,6 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { SELEKTIV_HINWEIS, selektivitaet } from '../rechnen/selektivitaet';
+import { kreisgrenzen } from '../rechnen/regeln';
 import { angebotEingabe, angebotFelder, angebotKlappe, angebotKlick } from './angebot';
 import { regelText } from '../rechnen/regeln';
 import { mappeAusgeben, mappeLaden, mappeZusammenstellen } from './mappe';
@@ -208,8 +210,11 @@ const steigHinweis = () => (z.S.geschosse.length < 2 || !verteiler(z.E) ? ''
   : z.S.steig.length ? notiz(`${z.S.steig.length} ${z.S.steig.length === 1 ? 'Steigpunkt' : 'Steigpunkte'} gesetzt, Leitungen nehmen den kürzesten Weg.`)
     : notiz('In andere Geschosse führt die App über den gestrichelten Vorschlag am Verteiler. Mit dem Werkzeug „Steigpunkt“ legen Sie die Stelle selbst fest.'));
 
+const selektivListe = () => (z.pruefung && z.regeln ? '<h3>Selektivität</h3>' + meldungen(selektivitaet(z.S, z.pruefung, z.regeln)) + notiz(SELEKTIV_HINWEIS) : '');
+
 /** Wo geklemmt wird, gilt für das ganze Projekt */
 const klemmFelder = () => auswahl('klemmen', 'Geklemmt wird in', [['', 'tiefen Gerätedosen hinter Schalter und Steckdose'], ['abzweig', 'Abzweigdosen unter der Decke']], z.S.klemmen)
+  + auswahl('kreisart', 'Stromkreise', [['', 'Steckdosen je Raum, Licht je Geschoss'], ['raum', 'Steckdosen und Licht je Raum zusammen']], z.S.kreisart)
   + `<label class="chk"><input type="checkbox" id="f-nSchalter" data-f="nSchalter"${z.S.nSchalter ? ' checked' : ''}>Neutralleiter in jede Schalterdose</label>`
   + (z.S.cables.length ? '<button class="wide" data-act="neuVerlegen">Alle Leitungen neu verlegen</button>' : '');
 
@@ -265,23 +270,27 @@ const INHALT: Record<Schritt, () => string> = {
     + (Object.keys(GERAETE) as GeraetTyp[]).map((t) => [GERAETE[t].name, z.E.devs.filter((d) => d.t === t).length] as const)
       .filter((x) => x[1]).map((x) => `<div class="row">${x[0]}<b>${x[1]}</b></div>`).join('')
     + (z.tool !== 'schalt' && z.S.devs.some((d) => d.t === 'switch') ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung?.ohneSchaltung ?? []) + '<button class="wide" data-schalt="oeffnen">Schaltungen zusammenstellen</button>' : ''),
-  cables: () => bestandLeiste() + '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
+  cables() {
+    const wie = `Die Leitung geht von Gerät zu Gerät weiter, ${z.S.kreisart ? 'Steckdosen und Licht eines Raums teilen sich' : 'die Steckdosen eines Raums und das Licht eines Geschosses teilen sich je'} einen Stromkreis. Großgeräte bekommen einen eigenen.`;
+    return bestandLeiste() + '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
     + (!verteiler(z.E) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
-      : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene, zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.' : 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene.') : '')
-    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe() + netzLeitungsliste() + kabelLeiste(),
+      : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? `${wie} Es geht zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.` : wie) : '')
+    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe() + netzLeitungsliste() + kabelLeiste();
+  },
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
-    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen) + lastmanagementFeld() + anmeldeFelder() + einheitenFelder(meldungen) + schutzFelderAnlage(meldungen);
+    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen) + lastmanagementFeld() + anmeldeFelder() + einheitenFelder(meldungen) + selektivListe() + schutzFelderAnlage(meldungen);
     const reihen = Array.from({ length: Math.max(6, e.reihen) }, (_, i): [number, string] => [i + 1, `${i + 1} ${i ? 'Reihen' : 'Reihe'}`]);
     const zu = e.zuleitung == null ? null : z.pruefung!.kreise[e.zuleitung];
     return (z.pruefung!.verteiler.length > 1 ? `<h3 style="margin-top:0">${esc(e.name)}</h3>` : '') + '<p>Stromkreise auf einen anderen FI ziehen, oder antippen und hier zuordnen.</p>' + platzhalter()
       + (zu ? `<button class="row" data-zu="${zu.kreis.wurzel}"><span>Zuleitung ${zu.kreis.nr + 1}<small>${kurz(zu.A)} mm², Vorsicherung ${kurz(zu.In)} A, Spannungsfall ${zahl(zu.duMax, 1)} %</small><div class="stufe ${zu.stufe}"><span>${STUFEN[zu.stufe]}</span></div></span><b>bearbeiten</b></button>` : '')
       + `<div class="stufe ${e.stufe}"><span><b>${STUFEN[e.stufe]}</b></span></div>${meldungen(e.meldungen)}`
+      + (e.automatisch ? auswahl('fiAnzahl', 'Anzahl der FI', [['', halter().fiAnzahl ? 'Vorschlag der App' : `Vorschlag der App (${e.gruppen.filter((g) => g.fi).length})`], ...Array.from({ length: Math.max(8, halter().fiAnzahl ?? 0) }, (_, i): [number, string] => [i + 1, String(i + 1)])], halter().fiAnzahl) : '')
       + (e.automatisch ? notiz('Die App verteilt automatisch. Sobald Sie etwas verschieben, bleibt die Belegung so, wie Sie sie festlegen.')
         : '<button class="wide" data-act="automatik">Wieder automatisch verteilen</button>')
       + `<div style="margin-top:14px">${auswahl('reihen', `Größe, ${z.regeln!.verteiler.teJeReihe} Teilungseinheiten je Reihe`, [['', `Auto (${e.reihenNoetig})`], ...reihen], halter().reihen)}</div>`
-      + notiz(`${e.te} Teilungseinheiten belegt`);
+      + notiz(`${e.te} Teilungseinheiten belegt`) + selektivListe();
   },
   check() {
     const kreise = z.pruefung?.kreise ?? [], stufe = schlimmste(kreise.map((k) => k.stufe)), n = kreise.filter((k) => k.stufe !== 'ok').length;
@@ -371,6 +380,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   const S = z.S;
   if (el.id === 'f-vfi') return verschieben(z.sel!, el.value === 'ohne' ? null : +el.value);
   if (el.id === 'f-vleiter') return leiterSetzen(z.sel!, +el.value as Aussenleiter);
+  if (el.id === 'f-fiAnzahl') { aendern(() => { const v = halter(); if (el.value) v.fiAnzahl = +el.value; else delete v.fiAnzahl; }); return; }
   if (el.id === 'f-reihen') { aendern(() => { const v = halter(); if (el.value) v.reihen = +el.value; else delete v.reihen; }); return; }
   if (el.id === 'f-bg') { aendern(() => { aktuell().bg!.on = (el as HTMLInputElement).checked; }); return; }
   if (el.id === 'f-unit') { aendern(() => { aktuell().bg!.s = +el.value; }); return einpassen(); }
@@ -412,6 +422,11 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   if (el.id === 'f-nSchalter') { aendern(() => { if ((el as HTMLInputElement).checked) S.nSchalter = true; else delete S.nSchalter; }); return; }
   if (el.id === 'f-klemmen') {
     aendern(() => { if (el.value) S.klemmen = 'abzweig'; else delete S.klemmen; });
+    if (S.cables.length) toast('Gilt für neue Leitungen. Vorhandene ändern Sie mit „Alle Leitungen neu verlegen“.', 6000);
+    return;
+  }
+  if (el.id === 'f-kreisart') {
+    aendern(() => { if (el.value) S.kreisart = 'raum'; else delete S.kreisart; });
     if (S.cables.length) toast('Gilt für neue Leitungen. Vorhandene ändern Sie mit „Alle Leitungen neu verlegen“.', 6000);
     return;
   }
@@ -522,9 +537,9 @@ const AKTIONEN: Record<string, () => void> = {
   drucken: async () => { if (auswahlDruck.mappe) try { await mappeAusgeben(); } catch (e) { return toast((e as Error).message, 7000); } drucken(auswahlDruck.mappe ? 'Kundenmappe' : undefined); },
   mappe: () => void mappeZusammenstellen().catch((e: Error) => toast(e.message, 7000)),
   regelstand: () => aendern(regelstandMerken),
-  auto: () => aendern(() => offeneVerbinden(z.S)),
+  auto: () => aendern(() => offeneVerbinden(z.S, kreisgrenzen(z.regeln))),
   neuVerlegen() {
-    aendern(() => { neuVerlegen(z.S); z.sel = null; });
+    aendern(() => { neuVerlegen(z.S, kreisgrenzen(z.regeln)); z.sel = null; });
     toast((z.S.cables.some((c) => c.status) ? 'Neue Leitungen neu verlegt, vorhandene sind geblieben.' : 'Leitungen neu verlegt. Eigene Vorgaben und Belegungen sind zurückgesetzt.') + ' Mit ↶ machen Sie das rückgängig.', 7000);
   },
 };

@@ -31,7 +31,7 @@ describe('Stromkreise mit Unterverteiler', () => {
     const { S, hv, uv } = haus();
     offeneAnschliessen(S);
     const k = stromkreiseBilden(S);
-    expect(k.liste.map((x) => [x.verteiler, x.speist])).toEqual([[hv, uv], [hv, undefined], [uv, undefined], [uv, undefined], [uv, undefined]]);
+    expect(k.liste.map((x) => [x.verteiler, x.speist])).toEqual([[hv, uv], [hv, undefined], [uv, undefined], [uv, undefined]]);
     expect(k.vonGeraet.size).toBe(5);
     offeneAnschliessen(S);
     expect(S.cables).toHaveLength(5);
@@ -75,7 +75,10 @@ describe('Zuleitung', () => {
   it('hält Mindestwerte ein und wählt die Vorsicherung größer als die Sicherungen dahinter', () => {
     const e = zuleitungBerechnen({ id: 1, l: 5, strom: [4, 4, 4], groessteSicherung: 16 }, b, R);
     expect(e).toMatchObject({ stufe: 'ok', In: U.mindestNennstrom, A: U.mindestQuerschnitt, Ib: 2 });
-    expect(zuleitungBerechnen({ id: 1, l: 5, strom: [4, 4, 4], groessteSicherung: 32 }, b, R).In).toBe(40);
+    expect(zuleitungBerechnen({ id: 1, l: 5, strom: [4, 4, 4], groessteSicherung: 32 }, b, R).In).toBe(50);
+    // Ohne Selektivität in der Regeldatei genügt die nächstgrößere, und eine feste Vorgabe bleibt
+    expect(zuleitungBerechnen({ id: 1, l: 5, strom: [4, 4, 4], groessteSicherung: 32 }, b, { ...R, kurzschluss: undefined }).In).toBe(40);
+    expect(zuleitungBerechnen({ id: 1, l: 5, strom: [4, 4, 4], groessteSicherung: 32 }, { ...b, In: 40 }, R).In).toBe(40);
     const klein = zuleitungBerechnen({ id: 1, l: 5, strom: [4, 4, 4], groessteSicherung: 16 }, { ...b, A: 4, In: 16 }, R);
     expect(klein.stufe).toBe('unzulaessig');
     expect(klein.meldungen.map((m) => m.text).join()).toMatch(/mindestens 10,0 mm².*mindestens 32 A.*nicht größer/);
@@ -102,13 +105,13 @@ describe('Ganzes Projekt', () => {
     const [haupt, unter] = p.verteiler;
     expect(unter).toMatchObject({ id: uv, zuleitung: 0 });
     const herd = 9000 / (Math.sqrt(3) * 400), dose = R.annahmeLeistung.socket / 230;
-    expect(unter.strom.map((x) => +x.toFixed(6)).sort()).toEqual([herd, herd + dose, herd + dose].map((x) => +x.toFixed(6)));
-    expect(z.Ib).toBeCloseTo((herd + dose) * U.gleichzeitigkeit, 6);
+    expect(unter.strom.map((x) => +x.toFixed(6)).sort()).toEqual([herd, herd, herd + 2 * dose].map((x) => +x.toFixed(6)));
+    expect(z.Ib).toBeCloseTo((herd + 2 * dose) * U.gleichzeitigkeit, 6);
     for (const k of oben) expect(k.duMax).toBeGreaterThan(z.duMax);
     expect(oben[0].meldungen.at(-1)!.text).toContain('in der Zuleitung');
     // Im Hauptverteiler zählt die Zuleitung mit ihrem Strom je Außenleiter und bleibt ohne FI
     expect(haupt.gruppen.at(-1)).toMatchObject({ fi: null, stufe: 'ok', kreise: [{ zuleitung: true }] });
-    expect(Math.max(...haupt.strom)).toBeLessThan(z.Ib + dose + 1e-9);
+    expect(Math.max(...haupt.strom)).toBeLessThan(z.Ib + 2 * dose + 1e-9);
     expect(unter.gruppen.every((g) => g.fi)).toBe(true);
   });
   it('kennt ohne Weg der Zuleitung keinen Spannungsfall dahinter', () => {
@@ -122,7 +125,7 @@ describe('Ganzes Projekt', () => {
     const { S } = haus();
     offeneAnschliessen(S);
     const m = materialErmitteln(S, wegeBerechnen(S), rechnen(S), R), menge = (k: string) => m.positionen.filter((p) => p.key.startsWith(k)).reduce((s, p) => s + p.menge, 0);
-    expect([menge('gehaeuse'), menge('vorsicherung-32'), menge('ls-1x'), menge('ls-3x')]).toEqual([2, 1, 3, 1]);
+    expect([menge('gehaeuse'), menge('vorsicherung-32'), menge('ls-1x'), menge('ls-3x')]).toEqual([2, 1, 2, 1]);
     expect(menge('leitung-5x10')).toBeGreaterThan(0);
     expect(m.hinweise).toEqual([]);
   });

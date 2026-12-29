@@ -6,7 +6,7 @@ import { artAnpassen } from '../modell/schaltung';
 import type { Projekt, Schaltgruppe } from '../modell/typen';
 import { materialErmitteln } from './material';
 import { projektPruefen } from './pruefung';
-import type { Regeln } from './regeln';
+import { kreisgrenzen, type Regeln } from './regeln';
 
 export interface Variante { name: string; steuerung?: 'bus'; leitung: number; kreise: number; te: number; schalter: number; aktoren: number; summe: number; ohnePreis: number }
 
@@ -25,7 +25,7 @@ export function variantenVergleichen(S: Projekt, r: Regeln): Variante[] {
   return ([undefined, 'bus'] as const).map((steuerung) => {
     const T = structuredClone(S);
     umstellen(T.gruppen, steuerung);
-    neuVerlegen(T);
+    neuVerlegen(T, kreisgrenzen(r));
     const wege = wegeBerechnen(T), kreise = stromkreiseBilden(T), p = projektPruefen(T, wege, kreise, r), m = materialErmitteln(T, wege, p, r);
     const menge = (f: (k: string) => boolean) => m.positionen.filter((x) => f(x.key)).reduce((s, x) => s + x.menge, 0);
     return {

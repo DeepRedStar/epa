@@ -99,10 +99,13 @@ Code: `src/modell/smarthome.ts`, Tests: `tests/smart.test.ts`. Die Zuordnung sta
 | Auswahl | Verlauf beim automatischen Anschließen |
 | --- | --- |
 | Tiefe Gerätedosen (voreingestellt) | von Gerät zu Gerät: erst die Bedienstellen, dann die Lasten |
-| Abzweigdosen | je Raum und Schaltung eine Dose 30 cm unter der Decke, von dort eine Leitung zu jedem Gerät |
+| Abzweigdosen | je Raum und Schaltung eine Dose 30 cm unter der Decke, von dort eine Leitung zu jedem Schalter und zur ersten Leuchte |
 
 Die Auswahl ändert vorhandene Leitungen nicht. „Alle Leitungen neu verlegen“ verwirft Leitungen, Abzweigdosen, Vorgaben und
-Belegungen und schließt neu an. Einzelne Geräte ohne Schaltung bekommen weiter eine eigene Leitung ohne Dose.
+Belegungen und schließt neu an.
+
+**Mehrere Leuchten:** Ein Kabel führt zur ersten, von dort geht es zur nächsten weiter. Dabei werden L mit L und N mit N verbunden.
+Das wird oft „in Reihe“ genannt, elektrisch ist es eine Parallelschaltung: Jede Leuchte hat die volle Spannung, die Ströme addieren sich.
 
 ## Noch nicht enthalten
 

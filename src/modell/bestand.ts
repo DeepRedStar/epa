@@ -1,7 +1,7 @@
 /** Bestand, Rückbau und Planung im selben Projekt. Ein Element ohne Status ist neu. */
 import type { Baustatus, Befund, Geraet, Projekt, Projektart } from './typen';
 import { NETZ, netzVerbinden } from './netz';
-import { offeneAnschliessen, neuVerlegen as allesNeuVerlegen } from './anschliessen';
+import { offeneAnschliessen, neuVerlegen as allesNeuVerlegen, type Kreisgrenzen } from './anschliessen';
 import { aufraeumen, istVerteiler, loeschen, geraet, geraetName, verteiler } from './projekt';
 import { gruppenAufraeumen } from './schaltung';
 
@@ -70,15 +70,15 @@ function imErgebnis(S: Projekt, f: (T: Projekt) => void) {
   if (netz.length) (S.netzleitungen ??= []).push(...netz);
   S.n = T.n;
 }
-export const offeneVerbinden = (S: Projekt) => imErgebnis(S, offeneAnschliessen);
+export const offeneVerbinden = (S: Projekt, g?: Kreisgrenzen) => imErgebnis(S, (T) => offeneAnschliessen(T, g));
 export const netzOffeneVerbinden = (S: Projekt) => imErgebnis(S, netzVerbinden);
 /** Verlegt neu, was neu ist. Vorhandene Leitungen und Dosen bleiben, wo sie sind. */
-export function neuVerlegen(S: Projekt) {
-  if (!S.cables.some(istDa) && !S.devs.some(istDa)) return allesNeuVerlegen(S);
+export function neuVerlegen(S: Projekt, g?: Kreisgrenzen) {
+  if (!S.cables.some(istDa) && !S.devs.some(istDa)) return allesNeuVerlegen(S, g);
   S.cables = S.cables.filter(istDa);
   // Eine neue Dose an einer vorhandenen Leitung bleibt, sonst risse die Leitung ab
   S.devs = S.devs.filter((d) => d.t !== 'dose' || istDa(d) || S.cables.some((c) => c.a === d.id || c.b === d.id));
-  offeneVerbinden(S);
+  offeneVerbinden(S, g);
 }
 
 /** Löschen im Bestand heißt zurückbauen; erst ein zweites Mal entfernt den Eintrag. Meldet, ob nur markiert wurde. */

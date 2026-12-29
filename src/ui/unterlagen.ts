@@ -121,7 +121,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
   const teile = e.gruppen.flatMap((g) => {
     const nr = g.fi ? ++fiNr : 0;
     return [
-      ...(g.fi ? [{ te: TE_FI, oben: `FI ${nr}`, unten: `${kurz(g.fi.In)} A${g.fiArt ? ` Typ ${g.fiArt}` : ''}`, farbe: 'var(--ink)' }] : []),
+      ...(g.fi ? [{ te: TE_FI, oben: `FI ${nr}`, unten: `${kurz(g.fi.In)} A${g.fiArt ? ` Typ ${g.fiArt}` : ''}${g.fi.selektiv ? ' S' : ''}`, farbe: 'var(--ink)' }] : []),
       ...g.kreise.map((k) => ({ te: teKreis(k), oben: String(k.nr + 1), unten: aufschrift(k), farbe: farbe(k.nr, '') })),
     ];
   });
@@ -134,7 +134,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
   }).join('')}</svg>`;
   fiNr = 0;
   const zeilen = e.gruppen.map((g) => {
-    const kopf = g.fi ? `FI ${++fiNr}, ${kurz(g.fi.In)} A, 4-polig${g.fiArt ? `, Typ ${g.fiArt}` : ''}` : 'Ohne FI';
+    const kopf = g.fi ? `FI ${++fiNr}, ${kurz(g.fi.In)} A, 4-polig${g.fiArt ? `, Typ ${g.fiArt}` : ''}${g.fi.selektiv ? ', selektiv (S)' : ''}` : 'Ohne FI';
     return `<tr class="zwischen"><th colspan="7" scope="rowgroup">${kopf}</th></tr>` + g.kreise.map((k) => {
       const p = z.pruefung!.kreise[k.nr];
       return `<tr><td>${k.nr + 1}</td><td>${esc(kreisName(k))}</td><td class="r">${aufschrift(k)}</td><td>${leiterText(k, e.leiter[k.id])}</td><td class="r">${z.pruefung!.adern.get(p.kreis.wurzel)!.verlegt.join(' + ')} × ${kurz(p.A)} mm²</td><td class="r">${zahl(p.Ib, 1)} A</td><td class="r">${zahl(p.duMax, 1)} %</td></tr>`;

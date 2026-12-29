@@ -45,6 +45,7 @@ const oeffnungLesen = (x: unknown): Oeffnung => {
   const o = obj(x, 'Öffnung');
   return { id: ganz(o.id, 'Öffnung'), t: einer(o.t, ['door', 'window'] as const, 'Öffnung'), w: ganz(o.w, 'Öffnung'), s: zahl(o.s, 'Öffnung'), l: zahl(o.l, 'Öffnung', 0, 100), ...optional(o, 'z', hoehenLesen) };
 };
+const fiAnzahlLesen = (v: unknown) => ganz(v, 'Anzahl der FI', 1, 50);
 const reihenLesen = (v: unknown) => ganz(v, 'Reihen', 1, 100);
 const elektrischLesen = (o: Obj, was: string) => ({
   ...optional(o, 'name', (v) => text(v, was)), ...optional(o, 'p', (v) => zahl(v, was, 0, 1e6)),
@@ -97,7 +98,7 @@ const geraetLesen = (x: unknown): Geraet => {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch, ...statusLesen(o),
     ...(o.t === 'big' ? optional(o, 'vorrang', (v) => ganz(v, was)) : {}),
-    ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...(o.erdung === true ? { erdung: true as const } : {}), ...optional(o, 'einheit', (v) => ganz(v, was)) } : {}),
+    ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'fiAnzahl', fiAnzahlLesen), ...(o.erdung === true ? { erdung: true as const } : {}), ...optional(o, 'einheit', (v) => ganz(v, was)) } : {}),
   };
 };
 const vorgabenLesen = (x: unknown): KreisVorgaben => {
@@ -192,7 +193,7 @@ const belegungLesen = (x: unknown): Belegung => {
   return {
     fis: liste(o.fis, was, (y) => {
       const f = obj(y, was);
-      return { id: ganz(f.id, was), In: zahl(f.In, was, 0, 1000), kreise: liste(f.kreise, was, (k) => ganz(k, was)) };
+      return { id: ganz(f.id, was), In: zahl(f.In, was, 0, 1000), ...(f.selektiv === true ? { selektiv: true as const } : {}), kreise: liste(f.kreise, was, (k) => ganz(k, was)) };
     }, 500),
     leiter: Object.fromEntries(Object.entries(obj(o.leiter, was)).map(([k, v]) => [ganz(+k, was), einer<Aussenleiter>(v, [1, 2, 3], was)])),
   };
@@ -290,7 +291,7 @@ export function projektLesen(x: unknown): Projekt {
     ...optional(o, 'regelstand', (v) => { const x = obj(v, 'Regelstand'), summe = text(x.summe, 'Regelstand', 64); return { summe: /^[0-9a-f]{64}$/.test(summe) ? summe : fehler('Regelstand'), stand: tag(x.stand, 'Regelstand'), seit: tag(x.seit, 'Regelstand') }; }),
     ...optional(o, 'befunde', (v) => liste(v, 'Befunde', befundLesen, 2000)),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
-    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),
+    ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'fiAnzahl', fiAnzahlLesen), ...(o.kreisart === 'raum' ? { kreisart: 'raum' as const } : {}), ...optional(o, 'anschluss', anschlussLesen),
     ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen), ...optional(o, 'angebot', angebotLesen), ...optional(o, 'nord', (v) => zahl(v, 'Norden', 0, 360)),
     ...optional(o, 'aufmass', (v) => liste(v, 'Aufmaß', (x) => { const a = obj(x, 'Aufmaß'); return { key: text(a.key, 'Aufmaß'), name: text(a.name, 'Aufmaß', 200), einheit: text(a.einheit, 'Aufmaß', 20), menge: zahl(a.menge, 'Aufmaß', 0, 1e6) }; }, 1000)),

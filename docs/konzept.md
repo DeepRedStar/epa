@@ -78,6 +78,8 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-29 | Erdtrassen sind Teil derselben Wegesuche wie die Wände | eine Rechnung für Länge, Häufung und Material |
 | 2026-12-29 | Prüfprotokolle schließen Meister und eingetragene Prüfer ab, nie mit Platzhalterwerten | Entscheidung des Auftraggebers; vorher nur eingetragene Prüfer |
 | 2026-12-29 | Tester nutzen die Browser-App, Projekte wandern als Datei; ein Windows-Programm gibt es für einzelne PCs, Docker bleibt für Betriebe mit Server | Entscheidung des Auftraggebers: Docker ist für viele Elektriker zu umständlich |
+| 2026-12-29 | Stromkreise: Steckdosen je Raum und Licht je Geschoss, oder alles je Raum, wählbar je Projekt; Zahl der FI einstellbar | Entscheidung des Auftraggebers nach dem ersten Praxistest |
+| 2026-12-29 | Selektivität: Vorsicherung mit Abstand vorschlagen, selektiver FI vor Unterverteilern, Kette immer anzeigen | Entscheidung des Auftraggebers; Kennlinien der Hersteller liegen nicht vor |
 | 2026-12-29 | Windows-Programm mit Electron und PGlite statt eigener Datenbankschicht | derselbe Server und dasselbe Schema wie mit Docker, die Tests gelten für beide |
 | 2026-12-29 | Rückmeldungen sendet die App nie selbst und nennt keine Projektdaten | Kundendaten gehören nicht in öffentliche Meldungen |
 | 2026-12-29 | Messprotokoll Datennetz: Kategorie bewertet das Messgerät, die App vergleicht Länge und Dämpfung; Abschluss wie beim Prüfprotokoll | die Grenzkurven gehören ins Messgerät, und auch diese Werte braucht jemand, der sie verantwortet |

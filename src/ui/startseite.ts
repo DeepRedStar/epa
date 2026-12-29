@@ -1,7 +1,8 @@
 /** Startseite: Projektliste, neues Projekt und Dateiimport, für Browser und Server gleich. */
+import { kreisgrenzen } from '../rechnen/regeln';
 import { regelnLaden } from './regelwerk';
 import type { Projekt, Vorlage, Wand } from '../modell/typen';
-import { offeneAnschliessen } from '../modell/anschliessen';
+import { neuVerlegen } from '../modell/anschliessen';
 import { DatenFehler } from '../modell/pruefen';
 import { beispielProjekt, leeresProjekt } from '../modell/projekt';
 import { dateiLesen, ifcDateiLesen, ImportFehler, istIfc } from '../import/datei';
@@ -95,7 +96,7 @@ export async function demoOeffnen() {
   const vorhanden = (await z.ablage.liste())[0];
   if (vorhanden) return oeffnen(vorhanden.id);
   const S = beispielProjekt();
-  offeneAnschliessen(S);
+  neuVerlegen(S, kreisgrenzen(z.regeln));
   await anlegen('Beispielwohnung', S, 'check');
 }
 

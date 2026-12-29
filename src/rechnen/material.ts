@@ -132,7 +132,7 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
 
   if (S.devs.some((d) => d.t === 'board')) {
     for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen && neu.has(v.id) ? 1 : 0);
-    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi && (neu.has(v.id) || g.kreise.some((x) => neu.has(x.id)))) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}`, 1);
+    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi && (neu.has(v.id) || g.kreise.some((x) => neu.has(x.id)))) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}${g.fi.selektiv ? '-S' : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}${g.fi.selektiv ? ', selektiv (S)' : ''}`, 1);
     for (const q of [...p.kreise].sort((a, b) => teKreis(a) - teKreis(b) || a.In - b.In)) {
       // In einem neuen Verteiler sind auch die Sicherungen neu
       if (!neu.has(q.kreis.wurzel) && !neu.has(q.kreis.verteiler)) continue;
