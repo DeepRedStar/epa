@@ -1,4 +1,5 @@
 /** Schritt „Protokolle“: Entwürfe ausfüllen, unterschreiben, abschließen und Abgeschlossenes ansehen. */
+import { messwerteLesen, type Einlesen } from '../rechnen/messwerte';
 import type { Protokoll, ProtokollArt } from '../modell/typen';
 import { DREHFELD, ERGEBNISSE, FELDER, istPruefung, MESSUNGEN, PROTOKOLLE, protokollAnlegen, UNTERSCHRIFTEN, type FeldInfo, type Messgroesse } from '../modell/protokoll';
 import { dokumentHtml, tagText, zeitText } from '../rechnen/dokument';
@@ -14,7 +15,7 @@ import { aendern, z, zeichnen, type Messgeraet } from './zustand';
 export interface Info { id: string; nr: number; art: ProtokollArt; datum: string; erstellt: string; ersteller: string; summe: string; ersetzt_durch: number | null; naechste: string | null; aufbewahren_bis: string | null; leer: boolean; abgelaufen: boolean; gestempelt: boolean }
 export interface Dokument { blatt: string; protokoll: Protokoll; zeit: string; wer: string; firma: string; summe: string; fotos: Record<string, string> }
 
-let projekt = '', liste: Info[] = [], geraete: Messgeraet[] = [], offen: number | null = null, dokument: (Dokument & { info: Info }) | null = null, kreisAuf: number | null = null, sicher = '';
+let projekt = '', liste: Info[] = [], geraete: Messgeraet[] = [], offen: number | null = null, dokument: (Dokument & { info: Info }) | null = null, kreisAuf: number | null = null, sicher = '', einlesen: Einlesen | null = null;
 const entwurf = () => z.S.protokolle?.find((x) => x.id === offen);
 const server = () => z.ablage.art === 'server';
 
@@ -48,7 +49,14 @@ function feld(x: Protokoll, f: FeldInfo) {
 
 function messen(x: Protokoll, stand: ProtokollStand) {
   const alle = kreiszeilen(z.S, z.pruefung!, z.regeln!);
-  return '<h3>Messen</h3><p class="note">Haken heißt: Dieser Stromkreis gehört zum Prüfumfang.</p>' + alle.map((k) => {
+  if (einlesen) {
+    const e = einlesen;
+    return `<h3>Messwerte einlesen</h3><p>${e.werte.size} von ${alle.length} Stromkreisen gefunden. Erkannte Spalten:</p><ul>${e.spalten.map((s) => `<li>${esc(s.name)} → ${MESSUNGEN[s.groesse].name}</li>`).join('')}</ul>`
+      + `<table class="einlesen"><tbody>${alle.filter((k) => e.werte.has(k.wurzel)).map((k) => `<tr><th>${k.nr}</th><td>${Object.entries(e.werte.get(k.wurzel)!).map(([g, v]) => `${MESSUNGEN[g as Messgroesse].kurz} ${String(v).replace('.', ',')} ${MESSUNGEN[g as Messgroesse].einheit}`).join(', ')}</td></tr>`).join('')}</tbody></table>`
+      + (e.hinweise.length ? `<div class="stufe pruefen"><span>${e.hinweise.slice(0, 8).map(esc).join('<br>')}${e.hinweise.length > 8 ? `<br>und ${e.hinweise.length - 8} weitere` : ''}</span></div>` : '')
+      + '<p class="note">Vorhandene Werte in diesen Feldern werden ersetzt. Bitte Spalten und Einheiten mit dem Messgerät vergleichen.</p>' + knopf('einlesenja', 'Werte übernehmen', '', 'go') + knopf('einlesennein', 'Abbrechen');
+  }
+  return '<h3>Messen</h3><button class="wide" data-protact="einlesen">Messwerte aus CSV-Datei einlesen</button><p class="note">Haken heißt: Dieser Stromkreis gehört zum Prüfumfang.</p>' + alle.map((k) => {
     const dabei = !!x.kreise?.includes(k.wurzel), m = x.messung?.[k.wurzel], ms = stand.meldungen.get(k.wurzel) ?? [], fertig = dabei && !stand.fehlt.some((t) => t.startsWith(`Stromkreis ${k.nr}:`)), auf = kreisAuf === k.wurzel && dabei;
     const zahlen = messfelder(k).map((g: Messgroesse) => eingabe(`m-${k.wurzel}-${g}`, `${MESSUNGEN[g].name} in ${MESSUNGEN[g].einheit}`, m?.werte[g] == null ? '' : String(m.werte[g]), 'type="number" inputmode="decimal" min="0" max="1000000" step="any"')).join('');
     return `<div class="kreis"><input type="checkbox" id="p-k-${k.wurzel}" data-prot="k-${k.wurzel}"${dabei ? ' checked' : ''} aria-label="Stromkreis ${k.nr} prüfen"><button class="row" data-protact="kreis" data-id="${k.wurzel}" aria-expanded="${auf}"${dabei ? '' : ' disabled'}><span>${k.nr}: ${esc(k.name)}<small>${esc(k.schutz)}, ${esc(k.leitung)}${k.fi ? ', ' + esc(k.fi) : ''}</small></span><b>${!dabei ? 'nicht geprüft' : fertig ? '✓' : 'offen'}</b></button></div>`
@@ -164,8 +172,41 @@ async function dokumentOeffnen(id: string) {
 }
 
 const AKTIONEN: Record<string, (id: string, el: HTMLButtonElement) => unknown> = {
-  zurueck() { offen = null; dokument = null; kreisAuf = null; zeichnen(); },
-  oeffnen(id) { offen = +id; zeichnen(); $('panel').scrollTop = 0; },
+  einlesen() {
+    const feldDatei = document.createElement('input');
+    feldDatei.type = 'file';
+    feldDatei.accept = '.csv,.txt,text/csv';
+    feldDatei.id = 'messdatei';
+    feldDatei.hidden = true;
+    feldDatei.onchange = async () => {
+      const f = feldDatei.files?.[0];
+      feldDatei.remove();
+      if (!f) return;
+      try {
+        if (f.size > 5e6) throw Error('Die Datei ist größer als 5 MB.');
+        const roh = await f.arrayBuffer(), utf = new TextDecoder().decode(roh);
+        einlesen = messwerteLesen(utf.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(roh) : utf, kreiszeilen(z.S, z.pruefung!, z.regeln!));
+        zeichnen();
+      } catch (e) { toast((e as Error).message, 7000); }
+    };
+    document.body.append(feldDatei);
+    feldDatei.click();
+  },
+  einlesennein() { einlesen = null; zeichnen(); },
+  einlesenja() {
+    const e = einlesen!;
+    einlesen = null;
+    aendern(() => {
+      const x = entwurf()!;
+      for (const [id, w] of e.werte) {
+        Object.assign(((x.messung ??= {})[id] ??= { werte: {} }).werte, w);
+        if (!x.kreise?.includes(id)) (x.kreise ??= []).push(id);
+      }
+    });
+    toast(`Messwerte für ${e.werte.size} ${e.werte.size === 1 ? 'Stromkreis' : 'Stromkreise'} übernommen.`);
+  },
+  zurueck() { einlesen = null; offen = null; dokument = null; kreisAuf = null; zeichnen(); },
+  oeffnen(id) { einlesen = null; offen = +id; zeichnen(); $('panel').scrollTop = 0; },
   dokument: (id) => dokumentOeffnen(id),
   neu(id) {
     aendern(() => {

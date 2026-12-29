@@ -83,7 +83,7 @@ export function planZeichnen() {
   }
   for (const l of S.labels) if (l.r && sel === l.id) h += `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="var(--acc)" opacity=".14"/>`;
     else if (l.p && sel === l.id) h += `<path d="M${l.p.join('L')}Z" fill="var(--acc)" opacity=".14"/>`;
-  h = h + aussenSvg(S) + waendeSvg(S, sel) + einbautenSvg(S, ['rooms', 'devices', 'check'].includes(z.step) ? z.regeln?.umgebung?.bad : undefined, sel);
+  h = h + aussenSvg(S) + waendeSvg(S, sel) + einbautenSvg(S, ['rooms', 'devices', 'check'].includes(z.step) ? z.regeln?.umgebung : undefined, sel);
   if (z.step !== 'openings' && z.step !== 'import') h += trassenSvg(S, sel) + (z.step === 'rooms' ? '' : kanaeleSvg(S, sel));
 
   let zeichen = '';
@@ -188,7 +188,7 @@ function druecken(e: PointerEvent) {
     z.drag = { k: 'wall', p: anStelle(n.w, n.s), q: anStelle(n.w, n.s) };
     return;
   }
-  if (tool === 'room' || tool === 'wall' || tool === 'erd' || tool === 'wanne' || tool === 'dusche' || tool === 'aussen') {
+  if (tool === 'room' || tool === 'wall' || tool === 'erd' || tool === 'wanne' || tool === 'dusche' || tool === 'becken' || tool === 'ofen' || tool === 'aussen') {
     const q = tool === 'erd' ? trasseFangen(S, z.g, p) : fangen(p);
     z.drag = { k: tool === 'wall' || tool === 'erd' ? 'wall' : 'room', p: q, q: [...q] };
     return;
@@ -280,15 +280,16 @@ function loslassen(e: PointerEvent) {
   if (e.type === 'pointercancel') return planZeichnen();
   if (d.k === 'room') {
     const { p: a, q: b } = d;
-    if (Math.abs(a[0] - b[0]) < 0.5 || Math.abs(a[1] - b[1]) < 0.5) { planZeichnen(); return toast('Bitte ein größeres Rechteck aufziehen.'); }
+    const klein = z.tool === 'ofen' ? 0.2 : 0.5;
+    if (Math.abs(a[0] - b[0]) < klein || Math.abs(a[1] - b[1]) < klein) { planZeichnen(); return toast('Bitte ein größeres Rechteck aufziehen.'); }
     const r: Rechteck = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], t = z.tool;
     aendern(() => {
       if (t === 'aussen') z.sel = aussenAnlegen(z.S, z.g, r).id;
-      else if (t === 'wanne' || t === 'dusche') {
+      else if (t === 'wanne' || t === 'dusche' || t === 'becken' || t === 'ofen') {
         const e: Einbau = { id: neueId(z.S), g: z.g, t, r }, raum = raumVonEinbau(z.S, e);
         (z.S.einbauten ??= []).push(e);
         // Wer eine Wanne einzeichnet, meint ein Bad
-        if (raum && !raum.art) raum.art = 'bad';
+        if (raum && !raum.art) raum.art = t === 'becken' ? 'schwimmbad' : t === 'ofen' ? 'sauna' : 'bad';
         z.sel = e.id;
       } else z.sel = raumAnlegen(z.S, z.g, r).id;
     });

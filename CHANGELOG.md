@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.29.0 – 2026-12-29
+
+Messwerte einlesen, Lageplan, Schwimmbecken und Sauna
+
+### Neu
+
+- Messwerte aus der CSV-Datei eines Prüfgeräts ins Prüfprotokoll übernehmen, mit Vorschau. [Mehr dazu](docs/protokolle.md#messwerte-einlesen)
+- Lageplan mit Außenbereichen, Gräben, Geräten draußen und Nordpfeil. [Mehr dazu](docs/unterlagen.md#lageplan)
+- Schwimmbecken und Saunaofen einzeichnen, Schutzbereiche im Plan und in der Prüfung. [Mehr dazu](docs/raeume.md#schwimmbecken-und-sauna)
+- Smart-Home-Geräteliste als CSV, mit Spalte für Adresse oder Kanal
+
 ## 0.28.0 – 2026-12-29
 
 Angebot und Aufmaß. [Mehr dazu](docs/unterlagen.md#angebot-und-aufmaß)

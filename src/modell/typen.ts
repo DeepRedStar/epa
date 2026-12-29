@@ -260,11 +260,11 @@ export interface Schaltgruppe {
 
 export type Raumart = 'bad' | 'feucht' | 'keller' | 'garage' | 'werkstatt' | 'technik' | 'aussen' | 'sauna' | 'schwimmbad';
 
-/** Wanne oder Dusche, um sie herum liegen die Schutzbereiche */
+/** Wanne, Dusche, Schwimmbecken oder Saunaofen, um sie herum liegen die Schutzbereiche */
 export interface Einbau {
   id: number;
   g: number;
-  t: 'wanne' | 'dusche';
+  t: 'wanne' | 'dusche' | 'becken' | 'ofen';
   r: Rechteck;
   /** Dusche ohne Wanne */
   offen?: true;
@@ -528,6 +528,8 @@ export interface Projekt {
   angebot?: Angebot;
   /** Tatsächlich eingebaute Mengen; Name und Einheit bleiben lesbar, wenn die Position aus dem Plan verschwindet */
   aufmass?: { key: string; name: string; einheit: string; menge: number }[];
+  /** Lageplan: Norden in Grad im Uhrzeigersinn, 0 ist oben */
+  nord?: number;
   /** Einzelpreise netto in € je Materialposition */
   preise?: Record<string, number>;
 }

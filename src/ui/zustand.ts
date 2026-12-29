@@ -18,7 +18,7 @@ export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | '
 /** Messgerät der Firma, `bis` ist die nächste Kalibrierung */
 export interface Messgeraet { id: string; name: string; nr: string; bis: string }
 export type Werkzeug =
-  'netz' | 'kanal' | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'aussen' | 'erd';
+  'netz' | 'kanal' | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'becken' | 'ofen' | 'aussen' | 'erd';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
 export interface Konto { id?: string; name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string; pruefer?: boolean; qualifikation?: string }

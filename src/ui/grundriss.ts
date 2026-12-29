@@ -3,7 +3,7 @@ import { alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ } from '../modell/netz';
 import type { NetzArt } from '../modell/typen';
 import type { Blick } from '../modell/bestand';
 import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe, EnergieArt } from '../modell/typen';
-import { bereichFlaeche, type BadMasse } from '../modell/raumarten';
+import { bereichFlaeche, type BadMasse, type BeckenMasse, type SaunaMasse, sonderFlaechen } from '../modell/raumarten';
 import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
 import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
@@ -114,8 +114,13 @@ export const aussenSvg = (S: Projekt) => S.labels.map((l) => (l.art === 'aussen'
 
 const rechteck = (r: Rechteck, mehr: string) => `<rect x="${r[0]}" y="${r[1]}" width="${Math.max(0, r[2] - r[0])}" height="${Math.max(0, r[3] - r[1])}" ${mehr}/>`;
 /** Wannen und Duschen, auf Wunsch mit den Bereichen 1 und 2 */
-export const einbautenSvg = (S: Projekt, m: BadMasse | undefined, sel: number | null = null) => (S.einbauten ?? []).map((e) => {
+export const einbautenSvg = (S: Projekt, u: { bad: BadMasse; becken?: BeckenMasse; sauna?: SaunaMasse } | undefined, sel: number | null = null) => (S.einbauten ?? []).map((e) => {
+  const m = u?.bad;
   const [x0, y0, x1, y1] = e.r, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, b = Math.min(x1 - x0, y1 - y0), c = sel === e.id ? 'var(--acc)' : 'var(--ink)';
+  if (e.t === 'becken' || e.t === 'ofen') {
+    const w = e.t === 'becken' ? '#2d86c9' : '#c9480a', d = Math.min(0.15, b * 0.2);
+    return `${(u ? sonderFlaechen(S, e, u) : []).reverse().map((r) => rechteck(r, `fill="${w}" fill-opacity=".08" stroke="${w}" stroke-width=".02" stroke-dasharray=".08 .05"`)).join('')}<g fill="none" stroke="${c}" stroke-width=".03">${rechteck(e.r, `data-id="${e.id}" fill="${e.t === 'becken' ? '#9fd0ee' : 'var(--paper)'}" fill-opacity=".6"`)}${rechteck([x0 + d, y0 + d, x1 - d, y1 - d], 'stroke-width=".015" pointer-events="none"')}</g>`;
+  }
   const zone = m ? (e.offen ? `<circle cx="${mx}" cy="${my}" r="${m.brause}" fill="#2d86c9" fill-opacity=".1" stroke="#2d86c9" stroke-width=".02" stroke-dasharray=".08 .05"/>`
     : rechteck(bereichFlaeche(S, e, m), 'fill="#2d86c9" fill-opacity=".1" stroke="#2d86c9" stroke-width=".02" stroke-dasharray=".08 .05"') + rechteck(e.r, 'fill="#2d86c9" fill-opacity=".18"')) : '';
   return `${zone}<g fill="none" stroke="${c}" stroke-width=".03">${rechteck(e.r, `data-id="${e.id}" fill="var(--paper)" fill-opacity=".6"`)}${e.t === 'wanne' ? rechteck([x0 + b * 0.1, y0 + b * 0.1, x1 - b * 0.1, y1 - b * 0.1], `rx="${b * 0.3}" pointer-events="none"`) : `<path d="M${x0} ${y0}L${x1} ${y1}M${x1} ${y0}L${x0} ${y1}" pointer-events="none" stroke-width=".015"/><circle cx="${mx}" cy="${my}" r=".06" fill="var(--paper)" pointer-events="none"/>`}</g>`;

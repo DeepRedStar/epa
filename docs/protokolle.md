@@ -23,6 +23,18 @@ Mit den mitgelieferten Platzhalterwerten lässt sich kein Prüfprotokoll abschli
 
 Mit einem Mangel in der Checkliste lässt sich „Arbeit darf beginnen“ nicht abschließen. Die Liste ersetzt keine Gefährdungsbeurteilung des Betriebs. Im Browser-Modus und in der Demo gibt es nur Entwürfe.
 
+## Messwerte einlesen
+
+Code: `src/rechnen/messwerte.ts`, Tests: `tests/messwerte.test.ts`.
+
+- Gelesen wird CSV mit Semikolon, Komma oder Tabulator. Nötig sind eine Spalte „Stromkreis“, „Kreis“ oder „Circuit“ und Überschriften mit den Messgrößen.
+- Die Nummer in der Kreisspalte muss der Nummer im Plan entsprechen.
+- Einheiten aus Überschrift oder Zelle rechnet die App um, zum Beispiel mΩ, GΩ und kA. Fehlt eine Einheit, steht die Annahme in der Vorschau.
+- Bei mehreren Messungen je Stromkreis zählt der ungünstigste Wert. Bei „>500“ übernimmt sie 500.
+- Nenn-, Soll- und Grenzwerte übergeht sie. Drehfeld und Bemerkungen tragen Sie selbst ein.
+
+Mit Dateien echter Prüfgeräte ist das noch nicht getestet.
+
 ## Kundenmappe
 
 „Kundenmappe zusammenstellen“ im Schritt „Unterlagen“ wählt Pläne und Tabellen ohne Preise aus und setzt ein Deckblatt mit

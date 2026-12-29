@@ -14,6 +14,12 @@ Deckblatt, Unterlagen ohne Preise und abgeschlossene Protokolle, siehe [Protokol
 - Größter passender Maßstab von 1:20 bis 1:1000 auf A4, hoch oder quer. Kann der Browser kein Querformat je Seite, bleibt der Plan hochkant.
 - Am Gerät stehen die Nummer des Stromkreises und der Buchstabe der Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.
 
+## Lageplan
+
+Erscheint, sobald ein Außenbereich oder eine Erdtrasse eingezeichnet ist. Er zeigt das Haus, Außenbereiche, Gräben mit Länge
+und Tiefe, Verteiler und alles, was draußen sitzt. Das ganze Grundstück lässt sich als Außenbereich zeichnen, aber nur rechteckig.
+Fremde Leitungen kennt die App nicht; dafür ist eine Leitungsauskunft nötig.
+
 ## Verteilerplan
 
 Ein Blatt je Verteiler, bei Unterverteilern mit den Werten der Zuleitung.

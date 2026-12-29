@@ -20,7 +20,14 @@ Mit „Wanne“ und „Dusche“ zeichnen Sie ein, worauf sich die Schutzbereich
 | 1 und 2, Geräteart ausgeschlossen | nicht zulässig |
 | 1 und 2, sonst | Prüfen: Zulassung durch den Hersteller klären |
 
-Für Sauna und Schwimmbad prüft die App keine Bereiche und weist darauf hin.
+## Schwimmbecken und Sauna
+
+- „Becken“: Bereich 0 im Becken, Bereich 1 und 2 nach Abstand zum Rand. Das gilt auch für Becken in einem Außenbereich.
+- „Saunaofen“: Bereich 1 am Ofen, Bereich 2 darunter, Bereich 3 darüber. Die Höhengrenze steht in der Regeldatei.
+- Nicht vorgesehene Geräte sind nicht zulässig. Für alle anderen bleibt „Prüfen“, in der Sauna auch wegen der Hitze.
+- Ist Becken oder Ofen nicht eingezeichnet, sagt die App, dass die Bereiche ungeprüft sind.
+
+Nicht geprüft werden Unterwasserleuchten, Potentialausgleich am Becken und Trenntransformatoren.
 
 ## Außenbereich und Nebengebäude
 
@@ -39,5 +46,6 @@ Für Sauna und Schwimmbad prüft die App keine Bereiche und weist darauf hin.
 
 ## Offene Fragen an die fachliche Abnahme
 
+- Stimmt die Einteilung der Bereiche an Schwimmbecken und Saunaofen?
 - Sind die Schutzarten je Raumart und die erlaubten Gerätearten je Bereich richtig gegliedert?
 - Reicht für Nebengebäude eine Bestätigung, oder sollen Erder und Überspannungsschutz als Bauteile geplant werden?

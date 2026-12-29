@@ -194,7 +194,8 @@ export function ansichtBauen() {
     };
     for (const l of S.labels) if (l.art === 'aussen' && l.r) klotz(l.r, 0.01, mat(0x7fae7a, 0.55)).userData.f = f.id;
     for (const e of S.einbauten ?? []) {
-      klotz(e.r, e.offen ? 0.02 : EINBAUTEN[e.t].hoehe, mat(z.sel === e.id ? akzent : 0xffffff));
+      klotz(e.r, e.offen ? 0.02 : EINBAUTEN[e.t].hoehe, mat(z.sel === e.id ? akzent : e.t === 'becken' ? 0x7fc4de : e.t === 'ofen' ? 0x8a8f91 : 0xffffff));
+      if (e.t === 'becken' || e.t === 'ofen') continue;
       if (!bad || !['rooms', 'devices', 'check'].includes(z.step)) continue;
       if (e.offen) {
         const q = new Mesh(new CylinderGeometry(bad.brause, bad.brause, bad.hoehe, 24), mat(0x2d86c9, 0.16));

@@ -134,6 +134,9 @@ export interface Regeln {
       /** Gerätearten, die nicht von vornherein ausscheiden */
       erlaubt: Record<'1' | '2', GeraetTyp[]>;
     };
+    /** Schwimmbecken und Sauna. Fehlen in Regeldateien, die älter als Version 0.29 sind. */
+    becken?: { hoehe: number; breite1: number; breite2: number; ip: Record<'0' | '1' | '2', string>; erlaubt: Record<'0' | '1' | '2', GeraetTyp[]> };
+    sauna?: { abstand: number; hoehe: number; erlaubt: Record<'1' | '2' | '3', GeraetTyp[]> };
     /** Mindesttiefe für Erdkabel in m */
     erdtiefe: number;
   };
@@ -293,6 +296,18 @@ export function regelnPruefen(x: unknown): Regeln {
       if (!(bad.ip as Record<string, unknown>)[k]) fehler(`umgebung.bad.ip.${k} fehlt`);
     }
   }
+  const bereiche = (o: Record<string, unknown>, name: string, masse: string[], nummern: string[]) => {
+    for (const k of masse) zahl(o[k], `${name}.${k}`);
+    const e = objekt(o.erlaubt, name + '.erlaubt');
+    for (const k of nummern) if (!Array.isArray(e[k])) fehler(`${name}.erlaubt.${k} muss eine Liste sein`);
+  };
+  const ub = r.umgebung as Record<string, unknown> | undefined;
+  if (ub?.becken !== undefined) {
+    const b = objekt(ub.becken, 'umgebung.becken'), ip = objekt(b.ip, 'umgebung.becken.ip');
+    bereiche(b, 'umgebung.becken', ['hoehe', 'breite1', 'breite2'], ['0', '1', '2']);
+    for (const k of ['0', '1', '2']) if (typeof ip[k] !== 'string' || !/^[0-6X][0-9X]$/.test(ip[k])) fehler(`umgebung.becken.ip.${k} muss eine Schutzart sein`);
+  }
+  if (ub?.sauna !== undefined) bereiche(objekt(ub.sauna, 'umgebung.sauna'), 'umgebung.sauna', ['abstand', 'hoehe'], ['1', '2', '3']);
   if (r.schutz !== undefined) {
     const s = objekt(r.schutz, 'schutz');
     for (const k of ['spdAbstand', 'teSpd1', 'teSpd2', 'teAfdd']) zahl(s[k], 'schutz.' + k);

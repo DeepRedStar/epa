@@ -32,6 +32,8 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
   cable: { name: 'Leitung', bild: '<path d="M4 19c0-9 16-5 16-14"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="5" r="2"/>', hinweis: 'Erst das eine Gerät antippen, dann das andere oder den Verteiler' },
   wanne: { name: 'Wanne', bild: '<path d="M3 11h18v3a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM6 11V6a2 2 0 0 1 4 0"/>', hinweis: 'Badewanne im Raum als Rechteck aufziehen' },
   dusche: { name: 'Dusche', bild: '<path d="M4 4h16v16H4zM4 4l16 16M20 4L4 20"/>', hinweis: 'Dusche im Raum als Rechteck aufziehen' },
+  becken: { name: 'Becken', bild: '<path d="M3 5h18v14H3z"/><path d="M6 11c2-2 4 2 6 0s4 2 6 0M6 15c2-2 4 2 6 0s4 2 6 0"/>', hinweis: 'Schwimmbecken als Rechteck aufziehen' },
+  ofen: { name: 'Saunaofen', bild: '<path d="M5 9h14v11H5zM8 9V6M12 9V4M16 9V6"/>', hinweis: 'Saunaofen im Raum als Rechteck aufziehen' },
   aussen: { name: 'Außenbereich', bild: '<path d="M4 5h16v14H4z" stroke-dasharray="3 2"/><path d="M12 16v-6M9 12l3-3 3 3"/>', hinweis: 'Garten, Terrasse oder Hof als Rechteck aufziehen' },
   erd: { name: 'Erdtrasse', bild: '<path d="M3 8h18M5 8v8h14V8"/><path d="M8 12h8" stroke-dasharray="2 2"/>', hinweis: 'Von der Hauswand zum Ziel ziehen: andere Wand, Außenleuchte oder Trasse' },
   kanal: { name: 'Rohr, Kanal', bild: '<path d="M3 8h18v8H3zM6 10v4M10 10v4M14 10v4M18 10v4"/>', hinweis: 'An einer Wand entlang ziehen' },
@@ -40,7 +42,7 @@ export const WERKZEUGE: Record<Werkzeug, WerkzeugInfo> = {
 
 export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> = {
   import: { name: 'Vorlage', werkzeuge: ['select', 'scale'] },
-  rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name', 'wanne', 'dusche', 'aussen'] },
+  rooms: { name: 'Räume', werkzeuge: ['select', 'room', 'wall', 'name', 'wanne', 'dusche', 'becken', 'ofen', 'aussen'] },
   openings: { name: 'Türen und Fenster', werkzeuge: ['select', 'door', 'window'] },
   devices: { name: 'Geräte', werkzeuge: ['select', 'board', 'sub', 'socket', 'switch', 'lamp', 'big', 'netz', 'schalt'] },
   cables: { name: 'Leitungen', werkzeuge: ['select', 'cable', 'schalt', 'dose', 'kanal', 'erd', 'steig'] },

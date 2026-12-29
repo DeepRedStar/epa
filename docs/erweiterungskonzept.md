@@ -3,7 +3,7 @@
 Dieses Dokument erweitert das [Konzept](konzept.md): von der Planung eines Neubaus zur Begleitung einer Anlage über
 Bestandsaufnahme, Planung, Prüfung und Übergabe.
 
-Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.28.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
+Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.29.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
 Was davon fehlt, steht unter [Noch nicht gebaut](#noch-nicht-gebaut), offene Entscheidungen [am Ende](#offene-entscheidungen).
 
 Normen sind nur mit Nummer und Thema genannt. Vor der Umsetzung ist jeweils die geltende Ausgabe zu prüfen. Grenzwerte
@@ -27,12 +27,12 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Motoren | **vorhanden** seit 0.14.0 | Betriebsart, Anlasser im Verteiler |
 | Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0, Nebengebäude seit 0.19.0 | – |
 | Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Mieterstrom |
-| Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | Sauna, Schwimmbad, eigener Lageplan |
+| Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | – |
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | **vorhanden** seit 0.20.0, siehe [Energie](energie.md) | Gleichstromseite, Rechnung im Ersatzbetrieb |
 | Sprechanlage, Rollladen, Smart-Home | **vorhanden** seit 0.21.0 und 0.22.0, siehe [Schaltungen](schaltungen.md) und [Datennetz](datennetz.md) | Programmierung, Stromversorgung über die Datenleitung |
 | Kabelmanagement | **vorhanden** seit 0.23.0, siehe [Kabelmanagement](kabel.md) | senkrechte Kanäle zu Geräten |
 | Bestandsaufnahme | **vorhanden** seit 0.16.0, Fotos und Arbeiten ohne Netz seit 0.17.0, siehe [Bestandsaufnahme](bestand.md) | – |
-| Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | Import aus Messgeräten |
+| Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | – |
 | Revisionssicherheit | **vorhanden** seit 0.18.0 | fachliche und rechtliche Bestätigung |
 
 ## 1. Schaltungen
@@ -345,7 +345,7 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 | C | Hausanschluss, Leistungsbilanz, Abschaltbedingung, Kurzschluss, Selektivität (fertig, mit Platzhalterwerten) | echte Regelwerte zur Abnahme | groß |
 | D | Bestandsaufnahme, Status, Fotos, Befund (fertig) | Server für Fotos | groß |
 | E | Prüf-, Abnahme- und Übergabeprotokoll, Revisionssicherheit (fertig) | C, für Änderungen auch D | groß |
-| F | Raumarten, Bad, Feuchträume, Außenanlagen, Lageplan (fertig bis auf Lageplan) | – | groß |
+| F | Raumarten, Bad, Feuchträume, Außenanlagen, Lageplan (fertig) | – | groß |
 | G | Wallbox, PV, Speicher, Wärmepumpe, Klima, Anmeldung (fertig) | B, C, Umbau auf mehrere Quellen | groß |
 | H | Rollladen, Sprechanlage, Smart-Home, Datennetz (fertig) | A | groß |
 | I | Kabelliste, Kennzeichnung, Trassen, Dosen (fertig) | A | mittel |
@@ -361,14 +361,14 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 
 | Bereich | Es fehlt |
 | --- | --- |
-| Außenanlagen | eigener Lageplan mit Grundstück; Außenbereiche, Trassen und Nebengebäude gibt es im Grundriss |
-| Besondere Räume | Sauna und Schwimmbad als Raumart mit Schutzbereichen |
+| Außenanlagen | Grundstücke, die nicht rechteckig sind, im Lageplan |
+| Besondere Räume | Unterwasserleuchten und Potentialausgleich am Schwimmbecken |
 | Energie | Gleichstromseite der Photovoltaik, Rechnung im Ersatzbetrieb, Mieterstrom |
 | Schutz | Selektivität nach Kennlinien, äußerer Blitzschutz, Sicherheitsbeleuchtung, Rettungswege |
-| Smart-Home und Netz | Szenen, Programmierung, Export der Geräteliste, Stromversorgung über die Datenleitung |
+| Smart-Home und Netz | Szenen, Programmierung, Stromversorgung über die Datenleitung |
 | Bauablauf | Baustrom, Bauabschnitte, Nachträge mit Freigabe durch den Kunden |
 | Kaufmännisches | Firmenkataloge |
-| Prüfen | Import von Messwerten aus Messgeräten, Erinnerung an Kalibrierung und nächste Prüfung per E-Mail |
+| Prüfen | Erinnerung an Kalibrierung und nächste Prüfung per E-Mail |
 | Regeln | echte Werte und ihre fachliche Abnahme |
 
 ## Entschieden (2026-12-28)

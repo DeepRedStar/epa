@@ -14,7 +14,8 @@ const mass = (k: string, titel: string, wert: number | undefined, min: number, m
 const haken = (k: string, titel: string, an?: boolean) => `<label class="chk"><input type="checkbox" id="u-${k}" data-umg="${k}"${an ? ' checked' : ''}>${titel}</label>`;
 
 export const raumartFeld = (art?: Raumart) => wahl('art', 'Raumart', [['', 'Trocken'], ...Object.entries(RAUMARTEN)], art)
-  + (art === 'bad' && !z.S.einbauten?.length ? '<p class="note">Mit den Werkzeugen „Wanne“ und „Dusche“ zeichnen Sie ein, worauf sich die Schutzbereiche beziehen.</p>' : '');
+  + (art === 'bad' && !z.S.einbauten?.length ? '<p class="note">Mit den Werkzeugen „Wanne“ und „Dusche“ zeichnen Sie ein, worauf sich die Schutzbereiche beziehen.</p>' : '')
+  + ((art === 'schwimmbad' && !z.S.einbauten?.some((e) => e.t === 'becken')) || (art === 'sauna' && !z.S.einbauten?.some((e) => e.t === 'ofen')) ? `<p class="note">Mit dem Werkzeug „${art === 'sauna' ? 'Saunaofen' : 'Becken'}“ zeichnen Sie ein, worauf sich die Schutzbereiche beziehen.</p>` : '');
 
 /** Schutzart, Schutzklasse und was die Umgebung verlangt */
 export function schutzFelder(d: Geraet, meldungen: Zeigen) {
@@ -25,8 +26,9 @@ export function schutzFelder(d: Geraet, meldungen: Zeigen) {
     + (d.t === 'sub' && (d.erdung || z.kreise.liste.some((k) => k.speist === d.id && z.wege.get(k.wurzel)?.erd)) ? haken('erdung', 'Erdung, Potentialausgleich und Überspannungsschutz im Nebengebäude sind geklärt', d.erdung) : '');
 }
 export function einbauFeld(e: Einbau) {
-  return `<div class="two">${mass('eb', 'Breite in m', e.r[2] - e.r[0], 0.4, 5)}${mass('et', 'Tiefe in m', e.r[3] - e.r[1], 0.4, 5)}</div>` + (e.t === 'dusche' ? haken('offen', 'Bodengleich, ohne Duschwanne', e.offen) : '')
-    + (z.regeln?.umgebung ? '<p class="note">Im Plan sind die Schutzbereiche 1 und 2 zu sehen. Geräte darin prüft die App.</p>' : '<p class="warn">Die Regeldatei enthält keine Maße für Schutzbereiche.</p>');
+  const max = e.t === 'becken' ? 50 : 5, min = e.t === 'ofen' ? 0.2 : 0.4;
+  return `<div class="two">${mass('eb', 'Breite in m', e.r[2] - e.r[0], min, max)}${mass('et', 'Tiefe in m', e.r[3] - e.r[1], min, max)}</div>` + (e.t === 'dusche' ? haken('offen', 'Bodengleich, ohne Duschwanne', e.offen) : '')
+    + (z.regeln?.umgebung ? '<p class="note">Im Plan sind die Schutzbereiche zu sehen. Geräte darin prüft die App.</p>' : '<p class="warn">Die Regeldatei enthält keine Maße für Schutzbereiche.</p>');
 }
 export function trasseFelder(t: Trasse, meldungen: Zeigen) {
   const k = [...new Set(z.S.cables.filter((c) => z.wege.get(c.id)?.kanten.some((x) => x.id.split('|').every((y) => y === `T${t.g}:${t.a.map((v) => v.toFixed(2))}` || y === `T${t.g}:${t.b.map((v) => v.toFixed(2))}`))))];

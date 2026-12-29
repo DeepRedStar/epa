@@ -149,7 +149,7 @@ const schutzLesen = (x: unknown): Schutz => {
 const einheitLesen = (x: unknown): Einheit => { const o = obj(x, 'Wohnung'), was = 'Wohnung'; return { id: ganz(o.id, was), name: text(o.name, was, 60), ...optional(o, 'zaehler', (v) => text(v, was, 40)) }; };
 const einbauLesen = (x: unknown): Einbau => {
   const o = obj(x, 'Wanne oder Dusche'), was = 'Wanne oder Dusche', r = rechteckLesen(o.r);
-  return { id: ganz(o.id, was), g: ganz(o.g, was), t: einer(o.t, ['wanne', 'dusche'] as const, was), r: r[0] < r[2] && r[1] < r[3] ? r : fehler(was), ...(o.offen === true ? { offen: true as const } : {}) };
+  return { id: ganz(o.id, was), g: ganz(o.g, was), t: einer(o.t, ['wanne', 'dusche', 'becken', 'ofen'] as const, was), r: r[0] < r[2] && r[1] < r[3] ? r : fehler(was), ...(o.offen === true ? { offen: true as const } : {}) };
 };
 const trasseLesen = (x: unknown): Trasse => {
   const o = obj(x, 'Trasse'), was = 'Trasse';
@@ -274,7 +274,7 @@ export function projektLesen(x: unknown): Projekt {
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),
     ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
-    ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen), ...optional(o, 'angebot', angebotLesen),
+    ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen), ...optional(o, 'angebot', angebotLesen), ...optional(o, 'nord', (v) => zahl(v, 'Norden', 0, 360)),
     ...optional(o, 'aufmass', (v) => liste(v, 'Aufmaß', (x) => { const a = obj(x, 'Aufmaß'); return { key: text(a.key, 'Aufmaß'), name: text(a.name, 'Aufmaß', 200), einheit: text(a.einheit, 'Aufmaß', 20), menge: zahl(a.menge, 'Aufmaß', 0, 1e6) }; }, 1000)),
   };
   const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? [], S.kanaele ?? [], S.einheiten ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));

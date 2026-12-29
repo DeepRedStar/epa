@@ -117,6 +117,7 @@ rechnet die App nicht und nennt den Fehler.
 | `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |
 | `pruefung` | Sollwerte im Prüfprotokoll: Schutzleiterwiderstand in Ω, Isolationswiderstand in MΩ, FI-Auslösezeit in ms, Vorschlag für die nächste Prüfung in Jahren. Darf in älteren Dateien fehlen |
 | `umgebung` | Schutzart je Raumart, Raumarten mit FI-Pflicht, Maße und Regeln der Schutzbereiche, Mindesttiefe für Erdkabel in m. Darf in älteren Dateien fehlen |
+| `umgebung.becken`, `umgebung.sauna` | Abstände, Höhen, Schutzart und erlaubte Gerätearten je Bereich. Dürfen fehlen, dann prüft die App dort nichts und sagt es |
 | `schaltungen.teBusversorgung` | Platzbedarf der Bus-Spannungsversorgung in TE. Darf in älteren Dateien fehlen |
 | `schutz` | Abstand für weiteren Überspannungsschutz, Räume mit Brandschutzschalter, Platzbedarf. Darf fehlen |
 | `ausstattung` | Anschlüsse je Nutzung für drei Stufen, Höhen und Eckabstand für barrierefreies Planen. Darf fehlen |

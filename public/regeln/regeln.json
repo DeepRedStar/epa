@@ -81,6 +81,8 @@
       "ip": { "1": "X5", "2": "X4" },
       "erlaubt": { "1": ["big"], "2": ["big", "lamp"] }
     },
+    "becken": { "hoehe": 2, "breite1": 1.5, "breite2": 1, "ip": { "0": "X7", "1": "X5", "2": "X4" }, "erlaubt": { "0": [], "1": ["big"], "2": ["big", "lamp", "socket", "switch"] } },
+    "sauna": { "abstand": 0.6, "hoehe": 1.2, "erlaubt": { "1": ["big"], "2": ["big", "lamp"], "3": ["lamp"] } },
     "erdtiefe": 0.7
   },
   "schutz": { "spdAbstand": 12, "afddNutzungen": ["schlafen", "kind"], "teSpd1": 7, "teSpd2": 3, "teAfdd": 3 },

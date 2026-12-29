@@ -35,7 +35,7 @@ import { gruppenListe, schaltEingabe, schaltKlick, schaltungenAmGeraet, schaltun
 import { grossEingabe, grossFelder, grossKlick, katalogAuswahl } from './grossfelder';
 import { startseite } from './startseite';
 import { anmeldeEingabe, anmeldeFelder, anmeldeKlick, energieEingabe, hatEnergie, lastmanagementFeld } from './energie';
-import { auswahlDruck, drucken, preisFelder } from './unterlagen';
+import { auswahlDruck, drucken, hatLageplan, preisFelder } from './unterlagen';
 import { anschlussEingabe, anschlussFelder, anschlussKlick, HAK } from './anschluss';
 import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben, verteilerWaehlen } from './verteilerplan';
 import { PROTOKOLL_LESEN, protokollEingabe, protokollFelder, protokollKlick } from './protokolle';
@@ -307,10 +307,11 @@ const INHALT: Record<Schritt, () => string> = {
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
       + `<button class="wide" data-act="mappe">Kundenmappe zusammenstellen</button>${notiz('Deckblatt, Pläne und Tabellen ohne Preise, dazu abgeschlossene Prüf-, Abnahme- und Übergabeprotokolle.')}`
-      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken') + haken('angebot', 'Angebot') + haken('aufmass', 'Aufmaß')
+      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + (hatLageplan() ? haken('lage', 'Lageplan') + (auswahlDruck.lage ? `<label>Norden, Grad im Uhrzeigersinn von oben<input id="f-nord" data-nord type="number" inputmode="decimal" min="0" max="360" value="${z.S.nord ?? ''}" placeholder="nicht angegeben"></label>` : '') : '') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken') + haken('angebot', 'Angebot') + haken('aufmass', 'Aufmaß')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
+      + (z.S.gruppen.some((g) => g.steuerung) ? '<button class="wide" data-kabelact="smartcsv">Smart-Home-Geräteliste als CSV speichern</button>' : '')
       + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m);
   },
 };
@@ -340,7 +341,7 @@ export function seitenleiste() {
   if (z.nurLesen) {
     for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,textarea,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
+      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.kabelact === 'smartcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
@@ -395,6 +396,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   }
   if (el.dataset.prot) return protokollEingabe(el);
   if (el.dataset.einheit) return einheitEingabe(el);
+  if (el.dataset.nord != null) return aendern(() => { const v = parseFloat(el.value); if (Number.isFinite(v)) z.S.nord = Math.max(0, Math.min(360, v)); else delete z.S.nord; });
   if (el.dataset.angebot) return angebotEingabe(el as HTMLInputElement);
   if (el.dataset.schutz) return schutzEingabe(el);
   if (el.id === 'f-afdd') { aendern(() => { const c = S.cables.find((x) => x.id === z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1]?.kreis.wurzel); if (!c) return; const v = { ...c.kreis }; if ((el as HTMLInputElement).checked) v.afdd = true; else delete v.afdd; c.kreis = v; }); return; }

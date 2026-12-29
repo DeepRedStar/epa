@@ -123,3 +123,30 @@ describe('Außenbereich', () => {
     expect(freigabeErstellen(S, r).kunde.projekt.trassen).toHaveLength(2);
   });
 });
+
+describe('Schwimmbecken und Sauna', () => {
+  test('Bereiche am Becken nach Abstand', () => {
+    const S = beispielProjekt();
+    S.labels[1].art = 'schwimmbad';
+    expect(texte(S, 27).map((m) => m.text).join()).toContain('nicht eingezeichnet');
+    S.einbauten = [{ id: ++S.n, g: 60, t: 'becken', r: [5.2, 0.5, 7.5, 2] }];
+    expect(rechnen(S).p.umgebung.get(27)).toMatchObject({ bereich: 1 });
+    expect(texte(S, 27).some((m) => m.stufe === 'unzulaessig' && m.text.includes('Bereich 1 am Schwimmbecken'))).toBe(true);
+    expect(projektLesen(JSON.parse(JSON.stringify(S)))).toEqual(S);
+  });
+  test('Sauna: am Ofen, unten und oben', () => {
+    const S = beispielProjekt(), d = S.devs.find((x) => x.id === 27)! as Geraet & { h: number };
+    S.labels[1].art = 'sauna';
+    S.einbauten = [{ id: ++S.n, g: 60, t: 'ofen', r: [4.8, 2.4, 5.2, 2.8] }];
+    expect(rechnen(S).p.umgebung.get(27)?.bereich).toBe(2);
+    d.h = 2;
+    expect(rechnen(S).p.umgebung.get(27)?.bereich).toBe(3);
+    expect(texte(S, 27).some((m) => m.stufe === 'unzulaessig')).toBe(true);
+  });
+  test('ohne die neuen Abschnitte der Regeldatei bleibt der alte Hinweis', () => {
+    const S = beispielProjekt(), alt = structuredClone(r);
+    delete alt.umgebung!.becken; delete alt.umgebung!.sauna;
+    S.labels[1].art = 'sauna';
+    expect(texte(S, 27, alt).map((m) => m.text).join()).toContain('von Hand klären');
+  });
+});
