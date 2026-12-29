@@ -11,6 +11,9 @@ nimmt keine Werte an.
 
 - Strom je Außenleiter: Je Raum zählt höchstens seine Höchstlast. Die Last der Unterverteiler geht ohne deren eigene
   Gleichzeitigkeit ein, danach gilt einmal die Gleichzeitigkeit der ganzen Anlage.
+- Vorschlag für die Gleichzeitigkeit: nach Anzahl der Wohnungen aus der Regeldatei, je Projekt änderbar.
+- Geräte mit „Läuft lange mit voller Leistung“ zählen am Hausanschluss und in Zuleitungen ohne Abzug.
+- Liegt der Bedarf höchstens um `ueberlastToleranz` über der Sicherung, meldet die App „Prüfen“, darüber „Nicht zulässig“.
 - Verglichen wird mit der kleineren Sicherung aus Hausanschlusskasten und Schutz vor dem Zähler.
 - Reicht der Anschluss nicht, nennt die App Möglichkeiten. Entscheiden muss die Elektrofachkraft mit dem Netzbetreiber.
 
@@ -36,11 +39,10 @@ nimmt keine Werte an.
 ## Noch nicht enthalten
 
 Platz des Kastens im Plan, mehrere Wohnungen mit eigenem Zähler und Verteiler, Hauptleitung und Zählerplatz in der
-Materialliste, zweipolige FI bei einphasigem Anschluss, Prüfung der Abschaltung in IT-Netzen, Vergleich von Bestand und Planung.
+Materialliste, zweipolige FI bei einphasigem Anschluss, Prüfung der Abschaltung in IT-Netzen.
 
 ## Offene Fragen an die fachliche Abnahme
 
-1. Welche Gleichzeitigkeit gilt für Ein- und für Mehrfamilienhäuser?
+1. Welche Faktoren gelten je Anzahl der Wohnungen, und welche Geräte zählen als Dauerläufer?
 2. Genügt der Vergleich der Nennströme als Hinweis zur Selektivität?
-3. Soll ein Stromkreis mit FI, dessen Sicherung beim Kurzschluss zu spät auslöst, zulässig bleiben?
-4. Welcher Kurzschlussstrom ist anzusetzen, wenn der Netzbetreiber keinen nennt?
+3. Welcher Kurzschlussstrom ist anzusetzen, wenn der Netzbetreiber keinen nennt?

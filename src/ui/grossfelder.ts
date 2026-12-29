@@ -25,7 +25,7 @@ const haken = (k: string, titel: string, an: boolean) => `<label class="chk"><in
 
 export function grossFelder(d: WandGeraet): string {
   const m = d.motor, vorhanden = eigene(geraetName(d));
-  return haken('eigen', 'Eigener Stromkreis', !!d.eigen) + haken('steck', 'Anschluss über Steckdose', !!d.steck)
+  return haken('eigen', 'Eigener Stromkreis', !!d.eigen) + haken('dauer', 'Läuft lange mit voller Leistung', !!d.dauer) + haken('steck', 'Anschluss über Steckdose', !!d.steck)
     + wahl('fi', 'FI-Typ laut Hersteller', [['', 'Keine Angabe'], ...FI_ARTEN.map((a): [string, string] => [a, `Typ ${a}`])], d.fi)
     + haken('motor', 'Motor mit Werten vom Typenschild', !!m)
     + (m ? '<h3>Motor</h3><div class="two">' + zahlFeld('eta', 'Wirkungsgrad η', m.eta, 0.05, 1, 0.01, 'zum Beispiel 0,85') + zahlFeld('I', 'Bemessungsstrom in A', m.I, 0.05, 1000, 0.01, 'falls bekannt') + '</div>'
@@ -58,7 +58,7 @@ export function grossEingabe(el: HTMLInputElement | HTMLSelectElement) {
   }
   aendern(() => {
     const m = d.motor;
-    if (k === 'eigen' || k === 'steck') { if (an) d[k] = true; else delete d[k]; }
+    if (k === 'eigen' || k === 'dauer' || k === 'steck') { if (an) d[k] = true; else delete d[k]; }
     else if (k === 'motor') { if (an) d.motor = {}; else delete d.motor; }
     else if (k === 'fi') { if (text) d.fi = text as FiArt; else delete d.fi; }
     else if (k === 'typ' || k === 'link') { if (text) d[k] = text; else delete d[k]; }

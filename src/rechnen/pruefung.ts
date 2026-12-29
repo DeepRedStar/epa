@@ -1,5 +1,5 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
-import type { Aussenleiter, FiArt, Hausanschluss, Kennlinie, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
+import type { Aussenleiter, Baustatus, FiArt, Geraet, Hausanschluss, Kennlinie, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
 import type { Stromkreis, Stromkreise, Weg } from '../modell/leitungswege';
 import { geraet, geraetName, istVerteiler, verteiler } from '../modell/projekt';
 import { adernErmitteln, umwege, verlegteAdern, type Adern } from '../modell/schaltung';
@@ -108,15 +108,16 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const d = geraet(S, id)!;
     return { name: geraetName(d), art: istVerteiler(d) || d.t === 'dose' ? 'switch' : (d.t as Verbraucher['art']), p: aufnahme(d, r), ph: d.ph, ...(d.t === 'big' && d.steck ? { steck: true } : {}), cos: d.cos, f: faktoren.get(raumJe.get(id)?.raum.id ?? -1) };
   };
-  /** Strom je Außenleiter für die Zuleitung: Je Außenleiter zählt ein Raum höchstens mit seiner Höchstlast. */
-  const zuleitungStrom = (eigene: KreisPruefung[], leiter: Record<number, Aussenleiter>) => [1, 2, 3].map((L) => {
+  const istDauer = (id: number) => { const d = geraet(S, id); return d?.t === 'big' && !!d.dauer; };
+  /** Strom je Außenleiter für die Zuleitung: Je Außenleiter zählt ein Raum höchstens mit seiner Höchstlast. Auf Wunsch nur der Anteil der Dauerläufer. */
+  const zuleitungStrom = (eigene: KreisPruefung[], leiter: Record<number, Aussenleiter>, nurDauer = false) => [1, 2, 3].map((L) => {
     const jeRaum = new Map<number, { W: number; I: number }>();
     for (const k of eigene) {
       if (!k.dreiphasig && leiter[k.kreis.wurzel] !== L) continue;
       const { faktoren } = raumTeile(k.kreis);
       for (const a of k.kreis.abschnitte) {
         const v = verbraucher(a.nach, faktoren), id = raumJe.get(a.nach)?.raum.id ?? 0, s = jeRaum.get(id) ?? { W: 0, I: 0 }, g = k.bedingungen.gleich;
-        jeRaum.set(id, { W: s.W + (leistung(v, r) * g) / (v.ph === 3 ? 3 : 1), I: s.I + strom(v, r) * g });
+        jeRaum.set(id, { W: s.W + (leistung(v, r) * g) / (v.ph === 3 ? 3 : 1), I: s.I + (nurDauer && !istDauer(a.nach) ? 0 : strom(v, r) * g) });
       }
     }
     return [...jeRaum].reduce((summe, [id, s]) => summe + s.I * (s.W ? Math.min(1, (raeume.get(id)?.max ?? Infinity) / s.W) : 1), 0);
@@ -150,9 +151,10 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   const ergaenzen = (k: KreisPruefung, neu: Meldung[]) => { for (const x of [k, ...k.teile]) { x.meldungen = [...x.meldungen, ...neu]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); } };
   /** Bilanz am Hausanschluss und Fehlerfall je Stromkreis, von der Einspeisung nach außen */
   const mitAnschluss = (a: Hausanschluss, bId: number): AnschlussPruefung => {
-    const amHaupt = ergebnis.filter((k) => k.kreis.verteiler === bId), direkt = zuleitungStrom(amHaupt.filter((k) => k.kreis.speist == null), haupt.leiter);
-    const strom = direkt.map((i, L) => i + unterLast.reduce((s, l) => s + l[L], 0)) as Leiterstroeme;
-    const e = anschlussPruefen(a, { strom, dreiphasig: ergebnis.some((k) => k.dreiphasig), groessteSicherung: Math.max(0, ...amHaupt.map((k) => k.In)) }, r);
+    const amHaupt = ergebnis.filter((k) => k.kreis.verteiler === bId), endkreise = amHaupt.filter((k) => k.kreis.speist == null);
+    const summe = (l: Leiterstroeme[]) => [0, 1, 2].map((L) => l.reduce((s, x) => s + x[L], 0)) as Leiterstroeme;
+    const strom = summe([zuleitungStrom(endkreise, haupt.leiter), ...unterLast]), dauer = summe([zuleitungStrom(endkreise, haupt.leiter, true), ...unterDauer]);
+    const e = anschlussPruefen(a, { strom, dauer, dreiphasig: ergebnis.some((k) => k.dreiphasig), groessteSicherung: Math.max(0, ...amHaupt.map((k) => k.In)) }, r);
     const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi ? g.kreise.map((k) => k.id) : [])))), Zs = new Map<number, number | undefined>([[bId, e.Zs]]);
     for (const k of [...ergebnis].sort((x, y) => +(x.kreis.speist == null) - +(y.kreis.speist == null))) {
       const zu = k.kreis.speist != null;
@@ -169,7 +171,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     return e;
   };
 
-  const ergebnis: KreisPruefung[] = [], unter: VerteilerPruefung[] = [], unterLast: Leiterstroeme[] = [], einphasig = S.anschluss?.ph === 1;
+  const ergebnis: KreisPruefung[] = [], unter: VerteilerPruefung[] = [], unterLast: Leiterstroeme[] = [], unterDauer: Leiterstroeme[] = [], einphasig = S.anschluss?.ph === 1;
   for (const k of kreise.liste) if (k.speist == null) ergebnis[k.nr] = rechnen(k);
   for (const k of kreise.liste) {
     if (k.speist == null) continue;
@@ -177,8 +179,11 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const d = geraet(S, k.speist) as WandGeraet, eigene = kreise.liste.filter((x) => x.verteiler === k.speist).map((x) => ergebnis[x.nr]);
     const v = verteilerPruefen(vKreise(eigene), d.belegung, d.reihen, r, relaisIn(S, kreise, k.speist, r), einphasig), vorgaben = vorgabenVon(k), bedingungen = bedingungenVon(k, vorgaben);
     const l = wege.get(k.wurzel)?.l ?? null;
-    const last = zuleitungStrom(eigene, v.leiter);
-    unterLast.push(last);
+    const alle = zuleitungStrom(eigene, v.leiter), dauer = zuleitungStrom(eigene, v.leiter, true);
+    unterLast.push(alle);
+    unterDauer.push(dauer);
+    // Dauerläufer so hochgerechnet, dass sie nach der Gleichzeitigkeit der Zuleitung voll zählen
+    const last = alle.map((i, L) => i - dauer[L] + dauer[L] / bedingungen.gleich) as Leiterstroeme;
     const e = zuleitungBerechnen({ id: k.wurzel, l, strom: last, groessteSicherung: Math.max(0, ...eigene.map((x) => x.In)) }, bedingungen, r);
     ergebnis[k.nr] = { ...e, laenge: l, arten: [], kreis: k, vorgaben, bedingungen, haeufungPlan: haeufung[k.nr], strom: last.map((i) => i * bedingungen.gleich) as KreisPruefung['strom'] };
     for (const x of eigene) ergebnis[x.kreis.nr] = rechnen(x.kreis, l == null ? null : e.duMax, l == null ? undefined : { l, A: e.A });
@@ -186,6 +191,21 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   }
   const b = verteiler(S), haupt = verteilerPruefen(vKreise(ergebnis.filter((k) => k.kreis.verteiler === b?.id)), S.belegung, S.reihen, r, b ? relaisIn(S, kreise, b.id, r) : [], einphasig);
   const anschluss = S.anschluss && b ? mitAnschluss(S.anschluss, b.id) : undefined;
+  // Vorhandenes wird mit dem gerechnet, was aufgenommen ist; die Vorschläge der App sind dort keine Tatsachen
+  const vorhanden = (x?: { status?: Baustatus }) => x?.status === 'bestand' || x?.status === 'vermutet', leitung = new Map(S.cables.map((c) => [c.id, c]));
+  for (const k of ergebnis) {
+    const teile = k.kreis.abschnitte, neu: Meldung[] = [], fehlt: string[] = [];
+    if (vorhanden(leitung.get(k.kreis.wurzel)) && k.vorgaben.In == null) fehlt.push(`Sicherung (gerechnet mit ${zahlText(k.In, 0)} A)`);
+    if (teile.some((a) => vorhanden(leitung.get(a.leitung))) && k.vorgaben.A == null) fehlt.push(`Querschnitt (gerechnet mit ${zahlText(k.A).replace(',0', '')} mm²)`);
+    if (fehlt.length) neu.push({ stufe: 'pruefen', text: `Im Bestand nicht aufgenommen: ${fehlt.join(' und ')}.` });
+    if (teile.some((a) => leitung.get(a.leitung)?.status === 'vermutet' || geraet(S, a.nach)?.status === 'vermutet')) neu.push({ stufe: 'pruefen', text: 'Enthält Teile, die nur vermutet sind. Bitte vor Ort klären.' });
+    if (neu.length) ergaenzen(k, neu);
+  }
+  for (const [v, d] of [[haupt, b], ...unter.map((u) => [u, geraet(S, u.id)])] as [VerteilerErgebnis, Geraet | undefined][]) {
+    if (!vorhanden(d) || !v.automatisch || !v.gruppen.length) continue;
+    v.meldungen = [...v.meldungen, { stufe: 'pruefen', text: 'Vorhandener Verteiler: Die Belegung und die FI sind ein Vorschlag der App und nicht aufgenommen. Bitte eintragen, was wirklich eingebaut ist.' }];
+    v.stufe = schlimmste([v.stufe, 'pruefen']);
+  }
   const adern = new Map<number, Adern>();
   for (const k of ergebnis) {
     const leiter = adernErmitteln(S, k.kreis), zuViel: string[] = [];

@@ -50,6 +50,7 @@ async function oeffnen(id: string) {
 function zeigen(id: string, S: Projekt, step: Schritt) {
   z.P = { id };
   z.S = S;
+  z.blick = 'alles';
   z.g = z.v = 0;
   z.ganz = false;
   z.step = step;
@@ -135,7 +136,7 @@ async function ifcUebernehmen(f: File) {
   if (!war || neues) {
     if (neues) zugangEnde();
     await anlegen(name, S);
-  } else aendern(() => { z.S = { ...S, name: z.S.name, waste: z.S.waste, ...(z.S.kunde ? { kunde: z.S.kunde } : {}), ...(z.S.adresse ? { adresse: z.S.adresse } : {}), ...(z.S.anschluss ? { anschluss: z.S.anschluss } : {}) }; z.g = 0; });
+  } else aendern(() => { z.S = { ...S, name: z.S.name, waste: z.S.waste, ...(z.S.kunde ? { kunde: z.S.kunde } : {}), ...(z.S.adresse ? { adresse: z.S.adresse } : {}), ...(z.S.anschluss ? { anschluss: z.S.anschluss } : {}), ...(z.S.art ? { art: z.S.art } : {}), ...(z.S.aufnahme ? { aufnahme: true as const } : {}) }; z.g = 0; });
   // Erst speichern, dann eintragen: Eine Vorlage ohne Datei bliebe leer
   const id = z.P!.id, eintraege: [number, Vorlage][] = [];
   for (const [i, v] of r.vorlagen.entries()) {

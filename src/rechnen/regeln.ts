@@ -71,6 +71,10 @@ export interface Regeln {
     nennstroeme: number[];
     gleichzeitigkeit: number;
     warnungAbAnteil: number;
+    /** Zeilen [ab Anzahl Wohnungen, Gleichzeitigkeit]; fehlt in Regeldateien vor Version 0.16 */
+    gleichzeitigkeitWohnungen?: [number, number][];
+    /** Anteil, um den der geschätzte Bedarf den Nennstrom überschreiten darf und nur gewarnt wird; fehlt vor Version 0.16 */
+    ueberlastToleranz?: number;
     /** Höchstwert für die Hauptleitung */
     spannungsfallProzent: number;
   };
@@ -163,6 +167,14 @@ export function regelnPruefen(x: unknown): Regeln {
     reihe(h.nennstroeme, 'hausanschluss.nennstroeme');
     for (const k of ['gleichzeitigkeit', 'warnungAbAnteil']) if (zahl(h[k], 'hausanschluss.' + k) > 1) fehler(`hausanschluss.${k} darf höchstens 1 sein`);
     zahl(h.spannungsfallProzent, 'hausanschluss.spannungsfallProzent');
+    // 0 ist erlaubt: dann gilt der Nennstrom ohne Spielraum
+    if (h.ueberlastToleranz !== undefined && h.ueberlastToleranz !== 0 && zahl(h.ueberlastToleranz, 'hausanschluss.ueberlastToleranz') > 1) fehler('hausanschluss.ueberlastToleranz darf höchstens 1 sein');
+    const w = h.gleichzeitigkeitWohnungen;
+    if (w !== undefined) {
+      if (!Array.isArray(w) || !w.every((x) => Array.isArray(x) && x.length === 2)) fehler('hausanschluss.gleichzeitigkeitWohnungen braucht Zeilen [ab Anzahl, Faktor]');
+      reihe((w as number[][]).map((x) => x[0]), 'hausanschluss.gleichzeitigkeitWohnungen');
+      for (const x of w as number[][]) if (zahl(x[1], 'hausanschluss.gleichzeitigkeitWohnungen') > 1) fehler('hausanschluss.gleichzeitigkeitWohnungen darf höchstens 1 sein');
+    }
   }
   if (r.kurzschluss !== undefined) {
     const ks = objekt(r.kurzschluss, 'kurzschluss'), af = objekt(ks.ausloesefaktor, 'kurzschluss.ausloesefaktor'), de = ks.durchlassenergie;

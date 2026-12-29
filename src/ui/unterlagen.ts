@@ -1,5 +1,7 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
 import type { Geschoss, Punkt } from '../modell/typen';
+import { blickSicht, mitBestand, type Blick } from '../modell/bestand';
+import { bestandInhalt } from './bestand';
 import { geschossSicht, steigpunkte } from '../modell/geschosse';
 import { dicke } from '../modell/geometrie';
 import { GERAETE } from '../modell/projekt';
@@ -13,14 +15,14 @@ import { aufschrift, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { anschlussTabellen } from './anschluss';
 import { geraetOrtName } from './schaltleiste';
-import { geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
+import { statusZeichen, geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
 import { z } from './zustand';
 
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, anschluss: true, schaltungen: true, gross: true, material: true, preise: false };
+export const auswahlDruck = { plan: true, verteiler: true, bestand: true, anschluss: true, schaltungen: true, gross: true, material: true, preise: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -33,9 +35,10 @@ const QUER_MOEGLICH = CSS.supports('page', 'quer');
 type KreisInfo = { nr: number; A: number; In: number };
 /** Ein Blatt je Geschoss, von unten nach oben */
 export const installationsplaene = (stromkreise: KreisInfo[]) => z.S.geschosse.filter((f) => z.S.walls.some((w) => w.g === f.id)).map((f) => installationsplan(f, stromkreise));
+const rueckbauplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'rueckbau'); return S.devs.length || S.cables.some((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length); }).map((f) => installationsplan(f, [], 'rueckbau'));
 
-function installationsplan(f: Geschoss, stromkreise: KreisInfo[]): Blatt {
-  const S = geschossSicht(z.S, f.id), mehrere = z.S.geschosse.length > 1, ecken = S.walls.flatMap((w) => [w.a, w.b].map((p) => ({ p, d: dicke(w) / 2 })));
+function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick = 'ergebnis'): Blatt {
+  const S = blickSicht(geschossSicht(z.S, f.id), blick), raus = blick === 'rueckbau', mehrere = z.S.geschosse.length > 1, ecken = S.walls.flatMap((w) => [w.a, w.b].map((p) => ({ p, d: dicke(w) / 2 })));
   const x0 = Math.min(...ecken.map((e) => e.p[0] - e.d)), x1 = Math.max(...ecken.map((e) => e.p[0] + e.d));
   const y0 = Math.min(...ecken.map((e) => e.p[1] - e.d)), y1 = Math.max(...ecken.map((e) => e.p[1] + e.d));
   const rand = 0.9, b = x1 - x0 + 2 * rand, h = y1 - y0 + 2 * rand;
@@ -53,7 +56,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[]): Blatt {
   };
   const leitungen = S.cables.map((c) => {
     const nr = z.kreise.vonLeitung.get(c.id), weg = z.wege.get(c.id);
-    return `<path d="${leitungsZuege(z.S, f.id, c, weg, nr).map((p) => 'M' + p.join('L')).join('')}" fill="none" stroke="${farbe(nr, '#7b878b')}" stroke-width="${pt(1.1)}" stroke-linejoin="round"${weg ? '' : ` stroke-dasharray="${pt(4)}"`}/>`;
+    return `<path d="${leitungsZuege(z.S, f.id, c, weg, nr).map((p) => 'M' + p.join('L')).join('')}" fill="none" stroke="${raus ? '#b3202c' : farbe(nr, '#7b878b')}" stroke-width="${pt(1.1)}" stroke-linejoin="round"${c.status === 'vermutet' ? ` stroke-dasharray="${pt(1)} ${pt(3)}"` : weg && !raus ? '' : ` stroke-dasharray="${pt(4)}"`}/>`;
   }).join('');
   const nummern = S.devs.map((d) => {
     const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - GERAETE[d.t].hoehe) > 0.005 ? meter(d.h) : '';
@@ -62,7 +65,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[]): Blatt {
     const [x, y] = d.t === 'lamp' ? [d.x, d.y + 0.2 + pt(8)] : symbolOrt(S, d, 0.36 + pt(3));
     return `<text x="${x}" y="${y + pt(2.6)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="${farbe(nr, 'var(--ink)')}" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${text}</text>`;
   }).join('');
-  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${waendeSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'))).join('')}${nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
+  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${waendeSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
 
   const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
   const eintrag = (bild: string, name: string, h: number) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${bild}</svg>${name}${h ? `, ${meter(h)}` : ''}</span>`;
@@ -71,11 +74,11 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[]): Blatt {
     ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], GERAETE.switch.hoehe)).join('')
     : eintrag(SYMBOLE[t], GERAETE[t].name, GERAETE[t].hoehe) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
     + (mehrere && steigpunkte(z.S).length ? `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true"><circle r=".17"/>${STEIG}</svg>Steigpunkt in andere Geschosse</span>` : '');
-  const hier = new Set(z.S.cables.filter((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length).map((c) => z.kreise.vonLeitung.get(c.id)));
+  const hier = new Set(z.E.cables.filter((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length).map((c) => z.kreise.vonLeitung.get(c.id)));
   const kreise = stromkreise.filter((k) => !mehrere || hier.has(k.nr)).map((k) => `<span><i style="background:${farbe(k.nr, '')}"></i>${k.nr + 1}: ${kurz(k.A)} mm², ${kurz(k.In)} A</span>`).join('');
   return {
-    titel: 'Installationsplan' + (mehrere ? ' ' + f.name : ''), quer,
-    inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. Raumhöhe ${meter(f.H)}. Zahl am Gerät: Stromkreis, Buchstabe: Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.</p>${zeichnung}<div class="legende">${legende}</div><div class="legende">${kreise}</div>`,
+    titel: (raus ? 'Rückbauplan' : 'Installationsplan') + (mehrere ? ' ' + f.name : ''), quer,
+    inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. ${raus ? 'Alles Gezeigte wird ausgebaut, auch Teile, die an derselben Stelle ersetzt werden. Vor Beginn freischalten.' : `Raumhöhe ${meter(f.H)}. Zahl am Gerät: Stromkreis, Buchstabe: Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.${mitBestand(z.S) ? ' Gezeigt ist die Anlage nach den Arbeiten.' : ''}`}</p>${zeichnung}<div class="legende">${legende}</div><div class="legende">${kreise}</div>`,
   };
 }
 
@@ -124,7 +127,7 @@ function schaltungsblatt(): Blatt {
 
 function grossblatt(): Blatt {
   const r = z.regeln!, w = (v: number | undefined, einheit = '') => (v == null ? 'offen' : kurz(v) + einheit);
-  const zeilen = z.S.devs.flatMap((d) => {
+  const zeilen = z.E.devs.flatMap((d) => {
     if (d.t !== 'big') return [];
     const P = geraetLeistung(d, r), m = d.motor, nr = z.kreise.vonGeraet.get(d.id), kreis = nr == null ? undefined : z.pruefung!.kreise[nr];
     const angaben = [
@@ -150,7 +153,7 @@ export function materialblatt(m: Materialliste, preise: boolean): Blatt {
   const summe = preise ? `<tfoot><tr><th colspan="4" scope="row">Summe netto, ohne Umsatzsteuer${m.ohnePreis ? `, ${m.ohnePreis} ${m.ohnePreis === 1 ? 'Position' : 'Positionen'} ohne Preis` : ''}</th><td class="r"><b>${euro(m.summe)}</b></td></tr></tfoot>` : '';
   return {
     titel: 'Materialliste',
-    inhalt: `<table><thead><tr><th>Material</th><th class="r">Menge</th><th>Einheit</th>${preise ? '<th class="r">Einzelpreis</th><th class="r">Betrag</th>' : ''}</tr></thead><tbody>${zeilen.join('')}</tbody>${summe}</table>${m.hinweise.map((h) => `<p><b>${esc(h)}</b></p>`).join('')}<p>Leitungen mit ${kurz(z.S.waste)} % Zuschlag, auf ganze Meter gerundet. Abzweigdosen nur, soweit im Plan gesetzt. Nicht enthalten: Klemmen, Rohre, Befestigung, Rahmen und die Großgeräte selbst. Auslösecharakteristik und Fehlerstrom der Schutzgeräte legt die Elektrofachkraft fest.</p>`,
+    inhalt: `<table><thead><tr><th>Material</th><th class="r">Menge</th><th>Einheit</th>${preise ? '<th class="r">Einzelpreis</th><th class="r">Betrag</th>' : ''}</tr></thead><tbody>${zeilen.join('')}</tbody>${summe}</table>${m.hinweise.map((h) => `<p><b>${esc(h)}</b></p>`).join('')}<p>Leitungen mit ${kurz(z.S.waste)} % Zuschlag, auf ganze Meter gerundet. Abzweigdosen nur, soweit im Plan gesetzt. ${mitBestand(z.S) ? 'Vorhandenes, das bleibt, ist nicht enthalten. ' : ''}Nicht enthalten: Klemmen, Rohre, Befestigung, Rahmen und die Großgeräte selbst. Auslösecharakteristik und Fehlerstrom der Schutzgeräte legt die Elektrofachkraft fest.</p>`,
   };
 }
 
@@ -167,10 +170,11 @@ export function unterlagenZeichnen() {
   if (!material || !pruefung || !verteiler || !regeln) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
   const blaetter = [
     ...(auswahlDruck.plan ? installationsplaene(pruefung.kreise.map((k) => ({ nr: k.kreis.nr, A: k.A, In: k.In }))) : []),
+    ...(auswahlDruck.bestand && mitBestand(z.S) ? [...rueckbauplaene(), { titel: 'Bestand und Befunde', inhalt: bestandInhalt() }] : []),
     ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
     ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
-    ...(auswahlDruck.gross && z.S.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
+    ...(auswahlDruck.gross && z.E.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
   ];
   const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung, ...(pruefung.anschluss ? [pruefung.anschluss] : [])].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;

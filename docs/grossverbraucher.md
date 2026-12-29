@@ -23,6 +23,7 @@ Vorlagen aus dem Browser wandern beim Übernehmen der Projekte auf den Server ni
 | Angabe | Folge |
 | --- | --- |
 | Eigener Stromkreis | „Prüfen“, sobald weitere Verbraucher am selben Stromkreis hängen |
+| Läuft lange mit voller Leistung | zählt am Hausanschluss und in Zuleitungen ohne Abzug für Gleichzeitigkeit, voreingestellt bei Wallbox und Wärmepumpe |
 | Anschluss über Steckdose | Mindest-Sicherung für Steckdosen; Steckdose statt Anschlussdose im Material |
 | FI-Typ | der FI davor bekommt den höchsten verlangten Typ, Reihenfolge A, F, B |
 

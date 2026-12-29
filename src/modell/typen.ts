@@ -82,6 +82,8 @@ export interface Geraetewerte extends Elektrisch {
   link?: string;
   /** Soll allein an einem Stromkreis hängen */
   eigen?: true;
+  /** Läuft lange mit voller Leistung und zählt ohne Abzug für Gleichzeitigkeit */
+  dauer?: true;
   /** Anschluss über eine Steckdose statt fest */
   steck?: true;
   /** Vom Hersteller verlangter FI-Typ */
@@ -91,8 +93,29 @@ export interface Geraetewerte extends Elektrisch {
 /** Vorlage für einen Großverbraucher, aus dem Katalog oder von der Firma */
 export interface GeraeteVorlage extends Geraetewerte { id: string; name: string; h?: number }
 
+/** Fehlt der Status, ist das Element neu. „aendern“: Vorhandenes wird an derselben Stelle ersetzt. */
+export type Baustatus = 'bestand' | 'aendern' | 'rueckbau' | 'vermutet';
+/** Fehlt sie, ist es ein Neubau */
+export type Projektart = 'erweiterung' | 'aenderung' | 'teilneubau' | 'sanierung' | 'bestand';
+
+/** Auffälligkeit im Bestand. Ob etwas bleiben darf, entscheidet eine Person, nie die App. */
+export interface Befund {
+  id: number;
+  stufe: 'gefahr' | 'mangel' | 'empfehlung' | 'ok';
+  text: string;
+  /** Gerät, Leitung oder Raum; ohne gilt der Befund der ganzen Anlage */
+  an?: number;
+  /** JJJJ-MM-TT */
+  frist?: string;
+  /** Entscheidung mit Begründung, und wer sie getroffen hat */
+  entscheidung?: string;
+  wer?: string;
+  erledigt?: true;
+}
+
 export interface WandGeraet extends Geraetewerte {
   id: number;
+  status?: Baustatus;
   t: WandGeraetTyp;
   w: number;
   s: number;
@@ -107,6 +130,7 @@ export interface WandGeraet extends Geraetewerte {
 
 export interface Leuchte extends Elektrisch {
   id: number;
+  status?: Baustatus;
   t: 'lamp';
   /** Geschoss-ID */
   g: number;
@@ -137,6 +161,7 @@ export interface KreisVorgaben {
 
 export interface Leitung {
   id: number;
+  status?: Baustatus;
   a: number;
   b: number;
   /** Nur an der ersten Leitung ab Verteiler: Vorgaben für den ganzen Stromkreis */
@@ -230,6 +255,8 @@ export interface Hausanschluss {
   l?: number;
   A?: number;
   verlegeart?: Verlegeart;
+  /** Wohnungen am Anschluss, daraus schlägt die App die Gleichzeitigkeit vor; fehlt es, gilt eine */
+  wohnungen?: number;
   /** Gleichzeitigkeit über die ganze Anlage, sonst aus der Regeldatei */
   gleich?: number;
   zaehler?: number;
@@ -253,6 +280,10 @@ export interface Projekt {
   cables: Leitung[];
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
+  art?: Projektart;
+  /** Es wird gerade der Bestand erfasst: Was dazukommt, gilt als vorhanden */
+  aufnahme?: true;
+  befunde?: Befund[];
   /** Fehlt, solange der Hausanschluss nicht erfasst ist */
   anschluss?: Hausanschluss;
   /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */

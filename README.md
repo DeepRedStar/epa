@@ -52,7 +52,8 @@ npm run dev
 | 8 | [Schaltungen](docs/schaltungen.md) und Adernzahl | fertig, mit Platzhalterwerten |
 | 9 | [Großverbraucher und Motoren](docs/grossverbraucher.md), eigene Vorlagen | fertig, mit Platzhalterwerten |
 | 10 | [Hausanschluss](docs/hausanschluss.md), Leistungsbilanz, Abschaltung, Kurzschluss | fertig, mit Platzhalterwerten |
-| ab 11 | [Erweiterungen](docs/erweiterungskonzept.md): Bestand, Protokolle, Energie, Gebäudetechnik | Konzept |
+| 11 | [Bestandsaufnahme](docs/bestand.md), Umbau, Befunde | Teil 1 fertig, es fehlen Fotos und Aufnahme ohne Netz |
+| ab 12 | [Erweiterungen](docs/erweiterungskonzept.md): Protokolle, Energie, Gebäudetechnik | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).
@@ -81,6 +82,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Schaltungen](docs/schaltungen.md)
 - [Großverbraucher und Motoren](docs/grossverbraucher.md)
 - [Hausanschluss](docs/hausanschluss.md)
+- [Bestandsaufnahme](docs/bestand.md)
 - [Unterlagen](docs/unterlagen.md)
 - [Etappe 5: Entscheidungen und Plan](docs/etappe-5.md)
 - [Etappe 6: Entscheidungen und Plan](docs/etappe-6.md)

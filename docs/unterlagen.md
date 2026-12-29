@@ -16,6 +16,11 @@ Ein Blatt je Verteiler, bei Unterverteilern mit den Werten der Zuleitung.
 
 Ansicht der Reihen und Tabelle je FI mit Sicherung, Außenleiter, Leitung, Betriebsstrom und Spannungsfall.
 
+## Bestand
+
+Rückbauplan je Geschoss und ein Blatt mit Befunden, offenen Punkten und Rückbauliste. Erscheint nur bei Projekten mit
+[Bestand](bestand.md).
+
 ## Hausanschluss
 
 Angaben zum Anschluss, Bedarf und Reserve, dazu Schleifenimpedanz und Abschaltung je Stromkreis. Erscheint, sobald der

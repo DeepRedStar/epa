@@ -30,7 +30,7 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | Wallbox als einfacher Verbraucher | Erzeuger, Lastmanagement, Anmeldung |
 | Sprechanlage, Rollladen, Smart-Home | nein | Kleinspannung, Bus, Steuergruppen |
 | Kabelmanagement | Leitungswege und Längen | Kabelliste, Kennzeichnung, Rohre und Kanäle |
-| Bestandsaufnahme | Pläne als Vorlage importieren | Status je Bauteil, Befund, Fotos, Rückbau |
+| Bestandsaufnahme | **Teil 1 vorhanden** seit 0.16.0, siehe [Bestandsaufnahme](bestand.md) | Fotos, Aufnahme ohne Netz, eingefrorener Bestand |
 | Prüf- und Abnahmeprotokoll | nein | Messwerte, Bewertung, Unterschriften |
 | Revisionssicherheit | unveränderliche Freigaben, aber mit dem Projekt löschbar | Schutz vor Änderung und Löschung, Nachweis |
 
@@ -125,7 +125,7 @@ Ein Projekt bekommt eine Art: **Neubau, Erweiterung, Änderung, Teilneubau, Sani
 | Status | Plan | Material | Prüfung |
 | --- | --- | --- | --- |
 | Bestand | grau | nein | nach Bedarf |
-| Bestand, wird geändert | grau mit Markierung | nur das Neue | ja |
+| Bestand, wird ersetzt | grau mit Markierung | das neue Teil | ja |
 | Neu | farbig | ja | ja |
 | Rückbau | gestrichelt mit Kreuz | Liste für Rückbau | Nachweis der Freischaltung |
 | Vermutet | gepunktet mit Fragezeichen | nein | vor Ort klären |

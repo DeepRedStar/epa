@@ -6,6 +6,8 @@ import { stromkreiseBilden, wegeBerechnen, type Stromkreise, type Weg } from '..
 import { aufraeumen, leeresProjekt } from '../modell/projekt';
 import { projektPruefen, type Pruefung, type VerteilerPruefung } from '../rechnen/pruefung';
 import { materialErmitteln, type Materialliste } from '../rechnen/material';
+import type { AnschlussPruefung } from '../rechnen/anschluss';
+import { aufnahmeMarkieren, bestandProjekt, blickSicht, ergebnisProjekt, istDa, type Blick } from '../modell/bestand';
 import type { Regeln } from '../rechnen/regeln';
 import { browserAblage, type Ablage } from './ablage';
 
@@ -28,6 +30,10 @@ export const vorlagen: Record<string, VorlagenDatei> = {};
 
 export const z = {
   S: leeresProjekt(),
+  /** Anlage nach den Arbeiten, also ohne Rückbau; damit wird gerechnet. Ohne Rückbau dasselbe Objekt wie S. */
+  E: leeresProjekt(),
+  /** Welchen Teil der Anlage Plan und 3D zeigen */
+  blick: 'alles' as Blick,
   /** Offenes Projekt, null in der Übersicht */
   P: null as { id: string } | null,
   ablage: browserAblage as Ablage,
@@ -64,6 +70,8 @@ export const z = {
   regeln: null as Regeln | null,
   regelFehler: '',
   pruefung: null as Pruefung | null,
+  /** Hausanschluss mit der Last des Bestands, nur bei Umbauten */
+  heute: null as AnschlussPruefung | null,
   /** Geräte-ID des Verteilers, den der Schritt „Verteiler“ zeigt */
   v: 0,
   /** Dessen Ergebnis; alle stehen in z.pruefung.verteiler */
@@ -74,6 +82,8 @@ export const z = {
 /** Geschoss, an dem gearbeitet wird, und das Projekt mit nur diesem Geschoss */
 export const aktuell = () => geschoss(z.S, z.g) ?? z.S.geschosse[0];
 export const sicht = () => geschossSicht(z.S, aktuell().id);
+/** Dasselbe, aber nur was der gewählte Blick zeigt */
+export const planSicht = () => blickSicht(sicht(), z.blick);
 
 /** Lädt fehlende Vorlagen aller Geschosse */
 export async function vorlagenHolen(id: string, S: Projekt) {
@@ -87,10 +97,13 @@ export async function vorlagenHolen(id: string, S: Projekt) {
 export function berechnen() {
   if (!geschoss(z.S, z.g)) z.g = startGeschoss(z.S);
   z.wege = wegeBerechnen(z.S);
-  z.kreise = stromkreiseBilden(z.S);
-  z.pruefung = z.regeln && projektPruefen(z.S, z.wege, z.kreise, z.regeln);
+  z.E = ergebnisProjekt(z.S);
+  z.kreise = stromkreiseBilden(z.E);
+  z.pruefung = z.regeln && projektPruefen(z.E, z.wege, z.kreise, z.regeln);
   z.verteiler = z.pruefung && (z.pruefung.verteiler.find((v) => v.id === z.v) ?? z.pruefung.verteiler[0]);
-  z.material = z.pruefung && z.regeln && materialErmitteln(z.S, z.wege, z.pruefung, z.regeln);
+  z.material = z.pruefung && z.regeln && materialErmitteln(z.E, z.wege, z.pruefung, z.regeln);
+  const B = z.regeln && z.S.anschluss && z.S.devs.some(istDa) ? bestandProjekt(z.S) : null;
+  z.heute = B && (projektPruefen(B, z.wege, stromkreiseBilden(B), z.regeln!).anschluss ?? null);
 }
 
 export function speichern() {
@@ -106,7 +119,9 @@ export const zeichnen = () => zeichner();
 export function aendern(f: () => void) {
   if (z.nurLesen) return zeichnen(); // setzt auch Eingabefelder zurück
   schrittMerken(JSON.stringify(z.S));
+  const n = z.S.n;
   f();
+  aufnahmeMarkieren(z.S, n);
   aufraeumen(z.S);
   speichern();
   zeichnen();

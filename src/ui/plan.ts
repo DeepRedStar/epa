@@ -5,11 +5,11 @@ import { aufraeumen, finden, freieSeiten, geraet, imRaum, istGeraetTyp, naechste
 import type { Stufe } from '../rechnen/stromkreis';
 import { offeneGruppe, schalten } from './schaltleiste';
 import { $, esc, farbe, meter, toast } from './hilfen';
-import { geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg, schaltungenSvg } from './grundriss';
+import { statusStrich, statusZeichen, geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg, schaltungenSvg } from './grundriss';
 import { seitenleiste } from './seitenleiste';
 import { ansichtAusrichten } from './ansicht3d';
 import { leuchteSetzen, setzen, verbinden, werkzeugWaehlen } from './werkzeuge';
-import { aendern, aktuell, berechnen, schrittMerken, sicht, speichern, vorlagen, z, zeichnen } from './zustand';
+import { aendern, aktuell, berechnen, planSicht, schrittMerken, sicht, speichern, vorlagen, z, zeichnen } from './zustand';
 
 const svg = $<SVGSVGElement>('plan');
 
@@ -58,7 +58,7 @@ export function einpassen() {
 }
 
 export function planZeichnen() {
-  const { cam, sel, drag, ptr, tool } = z, S = sicht(), g0 = aktuell().id, k = cam.k;
+  const { cam, sel, drag, ptr, tool } = z, S = planSicht(), g0 = aktuell().id, k = cam.k;
   const bw = (svg.clientWidth || 1) / k, bh = (svg.clientHeight || 1) / k;
   svg.setAttribute('viewBox', `${cam.x - bw / 2} ${cam.y - bh / 2} ${bw} ${bh}`);
   let h = '', g = '';
@@ -81,8 +81,8 @@ export function planZeichnen() {
   for (const c of S.cables) {
     const weg = z.wege.get(c.id), nr = z.kreise.vonLeitung.get(c.id), zuege = leitungsZuege(z.S, g0, c, weg, nr), d = zuege.map((p) => 'M' + p.join('L')).join('');
     if (!d) continue;
-    const art = weg ? '' : ' stroke-dasharray=".12 .12"';
-    h += `<path data-id="${c.id}" d="${d}" fill="none" stroke="transparent" stroke-width=".2"/><path d="${d}" fill="none" stroke="${farbe(nr, '#7b878b')}" stroke-width="${sel === c.id ? 0.08 : 0.04}" stroke-linejoin="round" pointer-events="none"${art}/>`;
+    const st = statusStrich(c.status, z.blick), art = st?.strich ? ` stroke-dasharray="${st.strich}"` : weg ? '' : ' stroke-dasharray=".12 .12"';
+    h += `<path data-id="${c.id}" d="${d}" fill="none" stroke="transparent" stroke-width=".2"/><path d="${d}" fill="none" stroke="${st?.farbe ?? farbe(nr, '#7b878b')}" stroke-width="${sel === c.id ? 0.08 : 0.04}" stroke-linejoin="round" pointer-events="none"${art}/>`;
     if (z.step === 'cables' || z.step === 'check') zeichen += pruefzeichen(c.id, zuege[0]);
   }
 
@@ -92,7 +92,7 @@ export function planZeichnen() {
   if (tool === 'schalt') h += schaltungenSvg(S, offen);
   h += S.devs.map((d) => {
     const an = sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
-    return geraetSvg(S, d, an ? 'var(--acc)' : farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'), an);
+    return geraetSvg(S, d, an ? 'var(--acc)' : statusStrich(d.status, z.blick)?.farbe ?? farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'), an) + statusZeichen(S, d);
   }).join('') + zeichen;
 
   const start = z.from && geraet(S, z.from), von = start && symbolOrt(S, start);
@@ -142,7 +142,7 @@ function fangen(p: Punkt): Punkt {
   return [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10];
 }
 function geraetBei(p: Punkt): Geraet | undefined {
-  return sicht().devs.map((d) => ({ d, l: abstand(p, symbolOrt(z.S, d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
+  return planSicht().devs.map((d) => ({ d, l: abstand(p, symbolOrt(z.S, d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
 }
 function treffer(e: PointerEvent, p: Punkt): number | null {
   const ziel = (e.target as Element).closest<SVGElement>('[data-id]'), id = ziel && +ziel.dataset.id!;

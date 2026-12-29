@@ -1,4 +1,5 @@
 /** Prüft Schaltgruppen: Zusammensetzung, gemeinsamer Stromkreis und Belastung der Schalter. */
+import { istNeu } from '../modell/bestand';
 import type { Projekt, Schaltgruppe } from '../modell/typen';
 import type { Stromkreise } from '../modell/leitungswege';
 import { geraet } from '../modell/projekt';
@@ -16,7 +17,9 @@ export interface SchaltPruefung {
   stufe: Stufe;
   meldungen: Meldung[];
 }
-export interface Relais { key: 'stromstoss' | 'treppenlicht'; name: string; kennung: string; te: number }
+export interface Relais {
+  /** Gehört zu mindestens einem neuen Gerät */
+  neu: boolean; key: 'stromstoss' | 'treppenlicht'; name: string; kennung: string; te: number }
 
 export function relaisIn(S: Projekt, kreise: Stromkreise, verteiler: number, r: Regeln): Relais[] {
   return S.gruppen.flatMap((g) => {
@@ -26,7 +29,7 @@ export function relaisIn(S: Projekt, kreise: Stromkreise, verteiler: number, r: 
 }
 const relais = (S: Projekt, g: Schaltgruppe, r: Regeln): Relais => ({
   ...(g.art === 'treppe' ? { key: 'treppenlicht' as const, name: `Treppenlicht-Zeitschalter, ${zahlText(g.zeit ?? NACHLAUF, 1).replace(',0', '')} min` } : { key: 'stromstoss' as const, name: 'Stromstoßschalter' }),
-  kennung: kennung(S, g), te: r.schaltungen?.teRelais ?? 1,
+  neu: [...g.stellen, ...g.lasten].some((id) => { const d = S.devs.find((x) => x.id === id); return !!d && istNeu(d); }), kennung: kennung(S, g), te: r.schaltungen?.teRelais ?? 1,
 });
 
 export function schaltungenPruefen(S: Projekt, kreise: Stromkreise, sicherung: (nr: number) => number, r: Regeln): SchaltPruefung[] {

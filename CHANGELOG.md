@@ -2,6 +2,29 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.16.0 – 2026-12-29
+
+Bestandsaufnahme, erster Teil (Paket D aus dem Erweiterungskonzept), und Rückmeldungen zum Hausanschluss.
+
+### Neu
+
+- Projektart: Neubau, Erweiterung, Änderung, Teilneubau, Sanierung, nur Bestandsaufnahme
+- Status je Gerät und Leitung: neu, Bestand bleibt, Bestand wird ersetzt, Rückbau, vermutet
+- Umschalter „Ich erfasse“ (Bestand oder Planung) und „Der Plan zeigt“ (Alles, Bestand, Rückbau, Planung, Ergebnis)
+- Gerechnet wird die Anlage nach den Arbeiten; die Materialliste enthält nur, was neu ist oder ersetzt wird
+- Im Bestand nicht aufgenommene Sicherungen, Querschnitte und FI-Belegungen meldet die App als „Prüfen“
+- Befunde mit Einstufung, Ort, Frist, Entscheidung und Person, dazu eine Liste der vor Ort zu klärenden Punkte
+- Neue Unterlagen: Rückbauplan je Geschoss, „Bestand und Befunde“ mit Rückbauliste zum Freischalten
+- Hausanschluss: Bedarf vor und nach den Arbeiten nebeneinander
+- Hausanschluss: Vorschlag für die Gleichzeitigkeit nach Anzahl der Wohnungen
+- Großverbraucher: „Läuft lange mit voller Leistung“ zählt ohne Abzug, bei Wallbox und Wärmepumpe voreingestellt
+
+### Geändert
+
+- Liegt der geschätzte Bedarf nur knapp über der Sicherung im Hausanschluss, meldet die App „Prüfen“ statt „Nicht zulässig“.
+  Die Schwelle steht in der Regeldatei
+- Löschen eines vorhandenen Teils vermerkt es als Rückbau, erst ein zweites Mal entfernt es
+
 ## 0.15.0 – 2026-12-28
 
 Hausanschluss und Prüfungen bis zur Einspeisung (Paket C aus dem Erweiterungskonzept).

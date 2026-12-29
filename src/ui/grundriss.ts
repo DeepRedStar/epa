@@ -1,5 +1,6 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
-import type { Geraet, Leitung, Projekt, Punkt, Rechteck, Schaltgruppe } from '../modell/typen';
+import type { Blick } from '../modell/bestand';
+import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Rechteck, Schaltgruppe } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
 import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
@@ -56,6 +57,21 @@ export function geraetSvg(S: Projekt, d: Geraet, farbe: string, markiert = false
   let a = 0;
   if (d.t !== 'lamp') { const u = richtung(wand(S, d.w)!); a = (Math.atan2(u[0] * d.d, -u[1] * d.d) * 180) / Math.PI - 90; }
   return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${symbol(S, d)}</g>`;
+}
+
+/** Farbe und Strich nach Status. Wo nur Vorhandenes oder das Ergebnis zu sehen ist, bleiben die Farben der Stromkreise. */
+export function statusStrich(s: Baustatus | undefined, blick: Blick): { farbe?: string; strich?: string } | null {
+  if (!s) return null;
+  if (s === 'rueckbau') return { farbe: '#b3202c', strich: '.1 .1' };
+  const farbe = blick === 'bestand' || blick === 'ergebnis' ? {} : { farbe: '#7b878b' };
+  return s === 'vermutet' ? { ...farbe, strich: '.03 .08' } : farbe;
+}
+/** Kreuz für Rückbau, Pfeil für Ersatz, Fragezeichen für Vermutetes */
+export function statusZeichen(S: Projekt, d: Geraet) {
+  if (!d.status || d.status === 'bestand') return '';
+  const [x, y] = symbolOrt(S, d);
+  if (d.status === 'rueckbau') return `<path d="M${x - 0.2} ${y - 0.2}l.4 .4M${x + 0.2} ${y - 0.2}l-.4 .4" stroke="#b3202c" stroke-width=".045" pointer-events="none"/>`;
+  return `<text x="${x + 0.2}" y="${y - 0.12}" font-size=".28" font-weight="700" fill="${d.status === 'vermutet' ? '#8a5a00' : 'var(--ink)'}" stroke="var(--paper)" stroke-width=".06" paint-order="stroke" pointer-events="none">${d.status === 'vermutet' ? '?' : '↻'}</text>`;
 }
 
 /** Wände mit Türen und Fenstern */

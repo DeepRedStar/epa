@@ -56,6 +56,9 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Fertiges Docker-Image über ghcr.io, gebaut bei jeder markierten Version | Start mit einem Befehl |
 | 2026-12-28 | Alte Projekte werden beim Lesen umgewandelt, nicht in der Datenbank | ein Weg für Browser, Server, Versionen und Kundenlinks |
 | 2026-12-28 | Projekte mit mehreren Geschossen und Unterverteilern vor dem IFC-Import | IFC-Modelle enthalten ganze Gebäude, Leitungen laufen zwischen den Geschossen |
+| 2026-12-29 | Bestand, Rückbau und Planung stehen in einem Projekt, mit Status je Bauteil; gerechnet wird der Zustand nach den Arbeiten | keine zwei Pläne, die auseinanderlaufen |
+| 2026-12-29 | Gleichzeitigkeit ist eine Schätzung: Vorschlag nach Wohnungen, Dauerläufer voll, knapp überschritten nur Warnung | Wunsch des Nutzers; Sicherungen lösen bei leichter Überlast verzögert aus |
+| 2026-12-29 | Reicht der Kurzschlussstrom nicht zur sofortigen Abschaltung und ist ein FI vorhanden: „Prüfen“ | Entscheidung des Nutzers |
 | 2026-12-28 | Hausanschluss gehört zum Projekt und ist freiwillig; Prüfungen bis zur Einspeisung nur mit erfassten Werten | vorhandene Projekte rechnen weiter wie bisher, und die App erfindet keine Netzdaten |
 | 2026-12-28 | Eigene Gerätevorlagen je Firma, Pflege durch Meister und Admins | wie bei Freigaben; alle in der Firma planen mit denselben Werten |
 | 2026-12-28 | Klemmstelle je Projekt wählbar, tiefe Gerätedosen voreingestellt; Abzweigdosen sind Geräte im Plan | beides ist üblich; Wege, Längen und Spannungsfall rechnen damit ohne Sonderfall |

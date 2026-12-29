@@ -3,6 +3,7 @@ import type { Projekt, WandGeraet } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
 import { SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
+import { istNeu } from '../modell/bestand';
 import { aufnahme } from './motor';
 import type { Regeln } from './regeln';
 import { strom } from './stromkreis';
@@ -36,9 +37,12 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
     else mengen.set(key, { key, gruppe, name, menge, einheit, preis: S.preise?.[key] });
   };
 
+  // Bestand, der bleibt, wird nicht beschafft
+  const geraete = S.devs.filter(istNeu), neu = new Set([...geraete, ...S.cables.filter(istNeu)].map((x) => x.id));
   let ohneWeg = 0;
   for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.A - b.A)) {
     for (const a of q.kreis.abschnitte) {
+      if (!neu.has(a.leitung)) continue;
       const l = wege.get(a.leitung)?.l;
       if (l == null) ohneWeg++;
       else for (const adern of p.adern.get(a.leitung)!.verlegt) dazu(`leitung-${adern}x${q.A}`, 'Leitungen', `Mantelleitung ${adern} × ${k(q.A)} mm²`, l * (1 + S.waste / 100), 'm');
@@ -46,15 +50,15 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   }
   for (const m of mengen.values()) m.menge = Math.ceil(m.menge - 1e-6);
 
-  const anzahl = (t: string) => S.devs.filter((d) => d.t === t).length;
-  const halb = S.gruppen.reduce((s, g) => s + (g.halb?.length ?? 0), 0);
-  const gross = S.devs.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && d.ph !== 3).length, cee = gross.filter((d) => d.steck && d.ph === 3).length;
+  const anzahl = (t: string) => geraete.filter((d) => d.t === t).length;
+  const halb = S.gruppen.reduce((s, g) => s + (g.halb?.filter((id) => neu.has(id)).length ?? 0), 0);
+  const gross = geraete.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && d.ph !== 3).length, cee = gross.filter((d) => d.steck && d.ph === 3).length;
   dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko);
   dazu('steckdose-halb', 'Geräte', 'Doppelsteckdose, eine Hälfte geschaltet', halb);
-  const schalter = S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus');
+  const schalter = geraete.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus');
   for (const art of Object.keys(SCHALTER) as SchalterArt[]) dazu(art === 'aus' ? 'schalter' : `schalter-${art}`, 'Geräte', SCHALTER[art], schalter.filter((x) => x === art).length);
   // Wo mehrere Leitungen ankommen, wird geklemmt; das braucht Platz hinter dem Einsatz
-  const tief = S.devs.filter((d) => (d.t === 'socket' || d.t === 'switch') && S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1).length;
+  const tief = geraete.filter((d) => (d.t === 'socket' || d.t === 'switch') && S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1).length;
   dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
@@ -67,18 +71,21 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   }
 
   if (S.devs.some((d) => d.t === 'board')) {
-    for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen ? 1 : 0);
-    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}`, 1);
+    for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen && neu.has(v.id) ? 1 : 0);
+    for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi && (neu.has(v.id) || g.kreise.some((x) => neu.has(x.id)))) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}`, 1);
     for (const q of [...p.kreise].sort((a, b) => +a.dreiphasig - +b.dreiphasig || a.In - b.In)) {
+      // In einem neuen Verteiler sind auch die Sicherungen neu
+      if (!neu.has(q.kreis.wurzel) && !neu.has(q.kreis.verteiler)) continue;
       const pole = q.dreiphasig ? 3 : 1;
       if (q.kreis.speist != null) dazu(`vorsicherung-${q.In}`, 'Verteiler', `Vorsicherung für Unterverteiler ${k(q.In)} A, 3-polig`, 1);
       else dazu(`ls-${pole}x${q.In}${q.kennlinie ? '-' + q.kennlinie : ''}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig${q.kennlinie ? ', Kennlinie ' + q.kennlinie : ''}`, 1);
     }
-    for (const v of p.verteiler) for (const x of v.relais) dazu(x.key, 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
+    for (const v of p.verteiler) for (const x of v.relais) if (x.neu || neu.has(v.id)) dazu(x.key, 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
   }
 
   const positionen = [...mengen.values()], offen = S.devs.filter((d) => d.t !== 'board').length - new Set(p.kreise.flatMap((q) => q.kreis.abschnitte.map((a) => a.nach))).size;
   if (offen) hinweise.push(`${offen} ${offen === 1 ? 'Gerät ist' : 'Geräte sind'} nicht angeschlossen, die Leitung dafür fehlt in der Liste.`);
+  if (p.verteiler.some((v) => v.id && !neu.has(v.id) && v.gruppen.some((g) => g.fi && g.kreise.some((x) => neu.has(x.id))))) hinweise.push('Im vorhandenen Verteiler zählt je Gruppe mit neuem Stromkreis ein neuer FI. Bitte streichen, wenn ein vorhandener weiterverwendet wird.');
   if (ohneWeg) hinweise.push(`${ohneWeg} ${ohneWeg === 1 ? 'Leitung hat' : 'Leitungen haben'} keinen Weg und fehlen in der Liste.`);
   return {
     positionen, hinweise, ohnePreis: positionen.filter((x) => x.preis == null).length,

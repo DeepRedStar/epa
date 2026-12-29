@@ -2,6 +2,7 @@
 import type { Projekt } from '../modell/typen';
 import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
 import { aufNeuenStand } from '../modell/geschosse';
+import { BEFUNDE, befundeSortiert, ergebnisProjekt } from '../modell/bestand';
 import { verteiler } from '../modell/projekt';
 import { materialErmitteln, type Position } from './material';
 import { projektPruefen } from './pruefung';
@@ -16,7 +17,7 @@ export interface Kundenstand {
 }
 
 export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundenstand; hinweise: string[] } {
-  const S = aufNeuenStand(daten);
+  const alles = aufNeuenStand(daten), S = ergebnisProjekt(alles);
   const wege = wegeBerechnen(S), kreise = stromkreiseBilden(S), p = projektPruefen(S, wege, kreise, r);
   const m = materialErmitteln(S, wege, p, r);
   const offen = (ms: { stufe: string; text: string }[]) => ms.filter((x) => x.stufe !== 'ok').map((x) => x.text);
@@ -27,6 +28,7 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...offen(p.anschluss?.meldungen ?? []).map((t) => `Hausanschluss: ${t}`),
     ...p.schaltungen.filter((x) => x.stufe !== 'ok').map((x) => `Schaltung ${x.kennung}: ${offen(x.meldungen).join(' ')}`),
     ...offen(p.ohneSchaltung),
+    ...befundeSortiert(alles).filter((b) => !b.erledigt && (b.stufe === 'gefahr' || b.stufe === 'mangel')).map((b) => `Offener Befund, ${BEFUNDE[b.stufe]}: ${b.text}`),
     ...m.hinweise,
   ];
   const projekt: Projekt = {

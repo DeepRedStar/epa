@@ -122,6 +122,8 @@ export function aufraeumen(S: Projekt) {
   for (const d of S.devs) if (d.t !== 'lamp') klemmen(d, 0.05);
   S.cables = S.cables.filter((c) => geraet(S, c.a) && geraet(S, c.b));
   gruppenAufraeumen(S);
+  // Der Befund bleibt, auch wenn das Teil gelöscht ist
+  for (const b of S.befunde ?? []) if (b.an != null && !finden(S, b.an)) delete b.an;
 }
 
 const aufRand = (r: Rechteck, p: Punkt) => {

@@ -67,7 +67,7 @@ export function geschossWaehlen(g: number) {
   zeichnen();
 }
 
-export const offeneGeraete = () => z.S.devs.filter((d) => d.t !== 'board' && !z.kreise.vonGeraet.has(d.id));
+export const offeneGeraete = () => z.E.devs.filter((d) => d.t !== 'board' && !z.kreise.vonGeraet.has(d.id));
 
 const verteilerOk = () => !!z.pruefung?.verteiler.every((v) => v.stufe === 'ok');
 
@@ -75,7 +75,7 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   import: () => sicht().walls.length > 0,
   rooms: () => z.S.walls.length > 0,
   openings: () => z.S.opens.length > 0,
-  devices: () => !!verteiler(z.S) && z.S.devs.length > 1,
+  devices: () => !!verteiler(z.E) && z.S.devs.length > 1,
   cables: () => z.S.cables.length > 0 && !offeneGeraete().length,
   verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
   check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && verteilerOk(),
@@ -102,7 +102,7 @@ export function schrittWaehlen(k: Schritt) {
   z.sel = k === 'rooms' ? sicht().labels.filter((l) => l.r).pop()?.id ?? null : null;
   $('tools').innerHTML = SCHRITTE[k].werkzeuge.filter((t) => (!z.nurLesen || t === 'select') && (t !== 'steig' || z.S.geschosse.length > 1)).map((t) =>
     `<button data-t="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${WERKZEUGE[t].bild}</svg>${WERKZEUGE[t].name}</button>`).join('');
-  const start: Partial<Record<Schritt, Werkzeug>> = { openings: 'door', devices: verteiler(z.S) ? 'socket' : 'board', cables: 'cable' };
+  const start: Partial<Record<Schritt, Werkzeug>> = { openings: 'door', devices: verteiler(z.E) ? 'socket' : 'board', cables: 'cable' };
   speichern();
   werkzeugWaehlen(z.nurLesen ? 'select' : k === 'import' && aktuell().bg?.k === 'img' ? 'scale' : start[k] ?? 'select');
   $('panel').scrollTop = 0;
@@ -115,8 +115,9 @@ export function verbinden(d?: Geraet) {
   if (a == null || a === d.id) z.from = a == null ? d.id : null;
   else {
     z.from = null;
-    const verboten = verbindungVerboten(z.S, a, d.id);
-    if (verbunden(z.S, a, d.id)) toast('Diese beiden sind bereits verbunden.');
+    const verboten = verbindungVerboten(z.E, a, d.id);
+    if (!geraet(z.E, a) || !geraet(z.E, d.id)) toast('Eines der beiden Geräte wird zurückgebaut.');
+    else if (verbunden(z.E, a, d.id)) toast('Diese beiden sind bereits verbunden.');
     else if (verboten) toast(verboten, 6000);
     else {
       aendern(() => {
@@ -176,7 +177,7 @@ export function setzen(n: Projektion) {
   });
   if (imWeg) return toast('Hier ist eine Tür oder ein Fenster.');
   aendern(() => {
-    const vorhanden = typ === 'board' ? verteiler(z.S) : undefined, lage = { w: n.w.id, s, d: n.d, h };
+    const da = typ === 'board' ? verteiler(z.E) : undefined, vorhanden = da && (geraet(z.S, da.id) as WandGeraet), lage = { w: n.w.id, s, d: n.d, h };
     if (vorhanden) { Object.assign(vorhanden, lage); z.sel = vorhanden.id; return; }
     const d: WandGeraet = { id: neueId(z.S), t: typ, ...lage, ...(typ === 'sub' ? { name: unterName(n.w.g) } : {}) };
     z.S.devs.push(d);

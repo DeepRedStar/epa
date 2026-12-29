@@ -13,6 +13,8 @@ export interface AnschlussPruefung {
   /** Bedarf je Außenleiter in A, die Gleichzeitigkeit eingerechnet; einphasig steht alles in L1 */
   bedarf: Leiterstroeme;
   gleich: number;
+  /** Darin enthaltene Dauerläufer je Außenleiter in A */
+  dauer: Leiterstroeme;
   /** Kleinste Absicherung vor dem Hauptverteiler in A */
   grenze?: number;
   /** Freie Reserve auf dem am stärksten belasteten Außenleiter in A */
@@ -31,9 +33,17 @@ export interface AnschlussPruefung {
 export const schleife = (l: number, A: number, r: Regeln) => ((2 * l) / (r.leitfaehigkeit * A)) * (r.kurzschluss?.erwaermungsfaktor ?? 1);
 const A0 = (v: number) => z(v).replace(',0', '');
 
+/** Vorschlag für die Gleichzeitigkeit der ganzen Anlage nach Anzahl der Wohnungen */
+export function gleichVorschlag(wohnungen: number | undefined, r: Regeln) {
+  const h = r.hausanschluss;
+  return h?.gleichzeitigkeitWohnungen?.filter(([ab]) => ab <= (wohnungen ?? 1)).at(-1)?.[1] ?? h?.gleichzeitigkeit ?? 1;
+}
+
 export interface AnschlussEingabe {
   /** Strom je Außenleiter ohne Gleichzeitigkeit */
   strom: Leiterstroeme;
+  /** Davon Geräte, die lange mit voller Leistung laufen: zählen ohne Abzug */
+  dauer?: Leiterstroeme;
   /** Dreiphasige Geräte oder Unterverteiler vorhanden */
   dreiphasig: boolean;
   /** Größte Sicherung im Hauptverteiler in A */
@@ -42,8 +52,8 @@ export interface AnschlussEingabe {
 
 export function anschlussPruefen(a: Hausanschluss, e: AnschlussEingabe, r: Regeln): AnschlussPruefung {
   const meldungen: Meldung[] = [], melde = (stufe: Stufe, text: string) => void meldungen.push({ stufe, text });
-  const h = r.hausanschluss, ks = r.kurzschluss, einphasig = a.ph === 1, gleich = a.gleich ?? h?.gleichzeitigkeit ?? 1;
-  const voll = e.strom.map((i) => i * gleich) as Leiterstroeme, bedarf: Leiterstroeme = einphasig ? [voll[0] + voll[1] + voll[2], 0, 0] : voll, max = Math.max(...bedarf);
+  const h = r.hausanschluss, ks = r.kurzschluss, einphasig = a.ph === 1, gleich = a.gleich ?? gleichVorschlag(a.wohnungen, r), dauer = e.dauer ?? [0, 0, 0];
+  const voll = e.strom.map((i, L) => (i - dauer[L]) * gleich + dauer[L]) as Leiterstroeme, bedarf: Leiterstroeme = einphasig ? [voll[0] + voll[1] + voll[2], 0, 0] : voll, max = Math.max(...bedarf);
   if (!h) melde('pruefen', 'Die Regeldatei enthält keine Werte für den Hausanschluss. Gerechnet ohne Abzug für Gleichzeitigkeit.');
   if (einphasig && e.dreiphasig) melde('unzulaessig', 'Der Anschluss ist einphasig, geplant sind aber dreiphasige Geräte oder Unterverteiler.');
 
@@ -52,7 +62,9 @@ export function anschlussPruefen(a: Hausanschluss, e: AnschlussEingabe, r: Regel
   if (a.In == null) melde('pruefen', 'Absicherung im Hausanschlusskasten fehlt.');
   if (grenze != null) {
     const text = `Bedarf ${z(max)} A von ${A0(grenze)} A`;
-    if (!passt(max, grenze)) melde('unzulaessig', `${text}: Der Anschluss reicht nicht. Möglich sind Lastmanagement, Lasten umverteilen oder den Anschluss erhöhen lassen. Das entscheidet die Elektrofachkraft mit dem Netzbetreiber.`);
+    const spielraum = h?.ueberlastToleranz ?? 0;
+    if (!passt(max, grenze) && passt(max, grenze * (1 + spielraum))) melde('pruefen', `${text}: knapp darüber. Die Sicherung löst bei leichter Überlast erst nach längerer Zeit aus, auf Dauer reicht der Anschluss aber nicht. Bitte die Schätzung prüfen.`);
+    else if (!passt(max, grenze)) melde('unzulaessig', `${text}: Der Anschluss reicht nicht. Möglich sind Lastmanagement, Lasten umverteilen oder den Anschluss erhöhen lassen. Das entscheidet die Elektrofachkraft mit dem Netzbetreiber.`);
     else melde(h && max > grenze * h.warnungAbAnteil ? 'pruefen' : 'ok', `${text}, frei bleiben ${z(grenze - max)} A`);
   }
 
@@ -90,7 +102,7 @@ export function anschlussPruefen(a: Hausanschluss, e: AnschlussEingabe, r: Regel
   if (a.In != null && a.sls != null) selektiv('Sicherung im Hausanschlusskasten', a.In, 'Schutz vor dem Zähler', a.sls, r, melde);
   if (grenze != null && e.groessteSicherung) selektiv(a.sls != null && a.sls === grenze ? 'Schutz vor dem Zähler' : 'Sicherung im Hausanschlusskasten', grenze, 'größte Sicherung im Hauptverteiler', e.groessteSicherung, r, melde);
   return {
-    bedarf, gleich, ...(grenze == null ? {} : { grenze, reserve: grenze - max }), ...(Iz == null ? {} : { Iz, du }), ...(Zs == null ? {} : { Zs }), ...(Ik == null ? {} : { Ik }),
+    bedarf, gleich, dauer: einphasig ? [dauer[0] + dauer[1] + dauer[2], 0, 0] : dauer, ...(grenze == null ? {} : { grenze, reserve: grenze - max }), ...(Iz == null ? {} : { Iz, du }), ...(Zs == null ? {} : { Zs }), ...(Ik == null ? {} : { Ik }),
     meldungen, stufe: schlimmste(meldungen.map((m) => m.stufe)),
   };
 }

@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Anlaufart, Aussenleiter, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
+import type { Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { istLink } from './grossgeraete';
 
@@ -53,7 +53,7 @@ const motorLesen = (x: unknown): Motor => {
 const werteLesen = (o: Obj, was: string): Geraetewerte => ({
   ...elektrischLesen(o, was), ...optional(o, 'typ', (v) => text(v, was)),
   ...optional(o, 'link', (v) => { const l = text(v, was, 500); return istLink(l) ? l : fehler('Webadresse'); }),
-  ...(o.eigen === true ? { eigen: true as const } : {}), ...(o.steck === true ? { steck: true as const } : {}),
+  ...(o.eigen === true ? { eigen: true as const } : {}), ...(o.dauer === true ? { dauer: true as const } : {}), ...(o.steck === true ? { steck: true as const } : {}),
   ...optional(o, 'fi', (v) => einer(v, ['A', 'F', 'B'] as const, was)), ...optional(o, 'motor', motorLesen),
 });
 /** Vorlage einer Firma, die ID vergibt die Ablage */
@@ -61,12 +61,13 @@ export function geraeteVorlageLesen(x: unknown): Omit<GeraeteVorlage, 'id'> {
   const o = obj(x, 'Vorlage'), name = text(o.name, 'Name der Vorlage', 40).trim();
   return { ...werteLesen(o, 'Vorlage'), name: name || fehler('Name der Vorlage'), ...optional(o, 'h', (v) => zahl(v, 'Vorlage', 0, 100)) };
 }
+const statusLesen = (o: Record<string, unknown>) => optional(o, 'status', (v) => einer<Baustatus>(v, ['bestand', 'aendern', 'rueckbau', 'vermutet'], 'Status'));
 const geraetLesen = (x: unknown): Geraet => {
   const o = obj(x, 'Gerät'), was = 'Gerät', elektrisch = o.t === 'big' ? werteLesen(o, was) : elektrischLesen(o, was);
-  if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch };
+  if (o.t === 'lamp') return { id: ganz(o.id, was), t: 'lamp', g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was), ...elektrisch, ...statusLesen(o) };
   return {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
-    d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch,
+    d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch, ...statusLesen(o),
     ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen) } : {}),
   };
 };
@@ -80,7 +81,7 @@ const vorgabenLesen = (x: unknown): KreisVorgaben => {
 };
 const leitungLesen = (x: unknown): Leitung => {
   const o = obj(x, 'Leitung');
-  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'kreis', vorgabenLesen) };
+  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'kreis', vorgabenLesen), ...statusLesen(o) };
 };
 const rechteckLesen = (v: unknown): Rechteck => {
   const r = liste(v, 'Raum', (z) => zahl(z, 'Raum'), 4);
@@ -134,7 +135,15 @@ const anschlussLesen = (x: unknown): Hausanschluss => {
     ...optional(o, 'netz', (v) => einer<Netzform>(v, ['TN-C-S', 'TN-S', 'TT', 'IT'], was)), ...optional(o, 'pen', (v) => einer(v, ['hak', 'zaehler', 'verteiler'] as const, was)),
     ...optional(o, 'Zs', z(1000)), ...optional(o, 'Ik', z(1000)), ...optional(o, 'herkunft', (v) => einer(v, ['netzbetreiber', 'messung'] as const, was)), ...optional(o, 'RA', z(100000)),
     ...optional(o, 'l', z(10000)), ...optional(o, 'A', z(1000)), ...optional(o, 'verlegeart', (v) => einer<Verlegeart>(v, ['A2', 'B2', 'C'], was)), ...optional(o, 'gleich', z(1)),
-    ...optional(o, 'zaehler', (v) => ganz(v, was, 1, 100)), ...optional(o, 'zaehlerplatz', t), ...optional(o, 'netzbetreiber', t),
+    ...optional(o, 'wohnungen', (v) => ganz(v, was, 1, 500)), ...optional(o, 'zaehler', (v) => ganz(v, was, 1, 100)), ...optional(o, 'zaehlerplatz', t), ...optional(o, 'netzbetreiber', t),
+  };
+};
+const befundLesen = (x: unknown): Befund => {
+  const o = obj(x, 'Befund'), was = 'Befund';
+  return {
+    id: ganz(o.id, was), stufe: einer(o.stufe, ['gefahr', 'mangel', 'empfehlung', 'ok'] as const, was), text: text(o.text, was, 500), ...optional(o, 'an', (v) => ganz(v, was)),
+    ...optional(o, 'frist', (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : fehler(was))), ...optional(o, 'entscheidung', (v) => text(v, was, 1000)), ...optional(o, 'wer', (v) => text(v, was)),
+    ...(o.erledigt === true ? { erledigt: true as const } : {}),
   };
 };
 const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
@@ -145,11 +154,13 @@ export function projektLesen(x: unknown): Projekt {
     name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
+    ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
+    ...optional(o, 'befunde', (v) => liste(v, 'Befunde', befundLesen, 2000)),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
-  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
   const geschosse = new Set(S.geschosse.map((g) => g.id));

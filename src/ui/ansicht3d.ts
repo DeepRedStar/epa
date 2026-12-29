@@ -1,4 +1,6 @@
 /** 3D-Ansicht mit Three.js; fällt ohne WebGL still weg. */
+import { blickSicht } from '../modell/bestand';
+import { statusStrich } from './grundriss';
 import {
   BoxGeometry, Color, ColorManagement, CylinderGeometry, DirectionalLight, Group, HemisphereLight, LinearSRGBColorSpace,
   Mesh, MeshBasicMaterial, MeshLambertMaterial, PerspectiveCamera, Raycaster, Scene, SphereGeometry, Vector2, Vector3, WebGLRenderer,
@@ -180,7 +182,7 @@ export function ansichtBauen() {
     }
 
     const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
-    for (const d of S.devs) {
+    for (const d of blickSicht(S, z.blick).devs) {
       const an = z.sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
       if (d.t === 'lamp') {
         const k = new Mesh(new SphereGeometry(0.15, 20, 14), new MeshBasicMaterial({ color: an ? akzent : 0xffd77a }));
@@ -190,7 +192,7 @@ export function ansichtBauen() {
         continue;
       }
       const [a, h, c] = AUSSEHEN[d.t], w = wand(S, d.w)!;
-      const q = quader(w, d.s - a / 2, d.s + a / 2, d.h - h / 2, d.h + h / 2, 0.05, mat(an ? akzent : c), d.d * (dicke(w) / 2 + 0.02));
+      const q = quader(w, d.s - a / 2, d.s + a / 2, d.h - h / 2, d.h + h / 2, 0.05, mat(an ? akzent : d.status === 'rueckbau' ? 0xb3202c : c), d.d * (dicke(w) / 2 + 0.02));
       if (q) q.userData.d = d.id;
       // Größere unsichtbare Fläche, damit kleine Geräte gut zu treffen sind
       const p = anStelle(w, d.s), k = new Mesh(new SphereGeometry(0.22, 8, 6), unsichtbar);
@@ -210,11 +212,11 @@ export function ansichtBauen() {
     g.add(r);
   }
 
-  for (const c of z.S.cables) {
+  for (const c of blickSicht(z.S, z.blick).cables) {
     const weg = z.wege.get(c.id);
     if (!weg) continue;
     const nr = z.kreise.vonLeitung.get(c.id), versatz = (((nr ?? 0) % 4) - 1.5) * 0.03;
-    const m = new MeshBasicMaterial({ color: z.sel === c.id ? akzent : farbe(nr, '#7b878b') });
+    const m = new MeshBasicMaterial({ color: z.sel === c.id ? akzent : statusStrich(c.status, z.blick)?.farbe ?? farbe(nr, '#7b878b') });
     const v = weg.pts.map((p) => new Vector3(p[0], p[2] - null0 + versatz, p[1]));
     for (let i = 1; i < v.length; i++) {
       if (!z.ganz && (weg.g[i] !== z.g || weg.g[i - 1] !== z.g)) continue;

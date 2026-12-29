@@ -5,6 +5,7 @@ import { stromkreiseBilden, wegeBerechnen } from '../src/modell/leitungswege';
 import { projektLesen } from '../src/modell/pruefen';
 import { beispielProjekt, leeresProjekt, raumAnlegen } from '../src/modell/projekt';
 import type { Hausanschluss, Projekt, WandGeraet, WandGeraetTyp } from '../src/modell/typen';
+import { gleichVorschlag } from '../src/rechnen/anschluss';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import { projektPruefen } from '../src/rechnen/pruefung';
 import { regelnPruefen, type Regeln } from '../src/rechnen/regeln';
@@ -44,6 +45,29 @@ describe('Leistungsbilanz', () => {
     S.devs.push({ ...(S.devs[1] as WandGeraet), id: ++S.n, s: 15 });
     S.cables.push({ id: ++S.n, a: S.devs[0].id, b: S.devs[2].id });
     expect(texte(pruefen(S).anschluss!.meldungen, 'unzulaessig')).toContain('Der Anschluss reicht nicht');
+  });
+  it('warnt nur, wenn der Bedarf knapp über der Sicherung liegt', () => {
+    const t = (In: number, r = R) => pruefen(anlage({ ...VOLL, In }, { p: 25000, ph: 3 }), r).anschluss!, ohne = structuredClone(DATEI); // 36,1 A
+    expect(texte(t(35).meldungen, 'pruefen')).toContain('knapp darüber');
+    expect(texte(t(32).meldungen, 'unzulaessig')).toContain('Der Anschluss reicht nicht');
+    delete ohne.hausanschluss.ueberlastToleranz;
+    expect(texte(t(35, regelnPruefen(ohne)).meldungen, 'unzulaessig')).toContain('Der Anschluss reicht nicht');
+  });
+  it('schlägt den Faktor nach Wohnungen vor und rechnet Dauerläufer voll', () => {
+    expect([undefined, 1, 4, 5, 99].map((n) => gleichVorschlag(n, R))).toEqual([0.7, 0.7, 0.6, 0.5, 0.4]);
+    const { gleich, ...a } = VOLL, S = anlage({ ...a, wohnungen: 2 }, { p: 11000, ph: 3, dauer: true }, { p: 11000, ph: 3 }), I = 11000 / (Math.sqrt(3) * 400);
+    expect(pruefen(S).anschluss!.bedarf[0]).toBeCloseTo(I + 0.6 * I, 9);
+    expect(pruefen(S).anschluss!.dauer[0]).toBeCloseTo(I, 9);
+    S.anschluss!.gleich = 0.3;
+    expect(pruefen(S).anschluss!.bedarf[0]).toBeCloseTo(1.3 * I, 9);
+  });
+  it('rechnet Dauerläufer auch in der Zuleitung voll', () => {
+    const S = anlage(VOLL, { t: 'sub' }, { p: 11000, ph: 3, dauer: true }, { p: 11000, ph: 3 }), I = 11000 / (Math.sqrt(3) * 400);
+    S.cables[1].a = S.cables[2].a = S.devs[1].id;
+    const zu = pruefen(S).kreise.find((k) => k.kreis.speist != null)!;
+    expect(zu.Ib).toBeCloseTo(I * (1 + zu.bedingungen.gleich), 9);
+    expect(zu.bedingungen.gleich).toBeLessThan(1);
+    expect(pruefen(S).anschluss!.bedarf[0]).toBeCloseTo(2 * I, 9);
   });
   it('legt bei einphasigem Anschluss alles auf einen Außenleiter', () => {
     const S = anlage({ ...VOLL, ph: 1 }, { p: 2300 }, { p: 2300 }), p = pruefen(S);
