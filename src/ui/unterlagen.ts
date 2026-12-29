@@ -1,4 +1,5 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { portBlaetter } from './netz';
 import { systemName } from '../modell/smarthome';
 import { istVerteiler } from '../modell/projekt';
 import { umgebungVon } from '../modell/raumarten';
@@ -220,7 +221,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.stromlauf ? stromlaufBlaetter() : []),
     ...(auswahlDruck.gross && z.E.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.energie && hatEnergie() ? [{ titel: 'Energie und Anmeldungen', inhalt: energieInhalt() }] : []),
-    ...(auswahlDruck.kabel ? kabelBlaetter() : []),
+    ...(auswahlDruck.kabel ? [...kabelBlaetter(), ...portBlaetter()] : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
     ...(auswahlDruck.angebot ? [angebotBlatt(material)] : []),
     ...(auswahlDruck.aufmass ? [aufmassBlatt(material)] : []),

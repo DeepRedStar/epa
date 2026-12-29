@@ -1,4 +1,5 @@
 /** Werkzeuge, Schritte und die Aktionen, die Plan und 3D-Ansicht gemeinsam nutzen. */
+import { datenVorgabe } from '../modell/datennetz';
 import { alsGeraet, istBustaster, knoten, NETZ, netzgeraet, netzVerboten } from '../modell/netz';
 import type { Geraet, Leitung, Oeffnung, Punkt, WandGeraet, WandGeraetTyp } from '../modell/typen';
 import { geschoss, geschossVon, steigAnschluss, steigVorhanden } from '../modell/geschosse';
@@ -203,7 +204,7 @@ export function setzen(n: Projektion) {
   if (t === 'netz') {
     const h = Math.min(NETZ[z.netzArt].h, geschoss(z.S, n.w.g)!.H - 0.1);
     if (inOeffnung(n, s, h)) return toast('Hier ist eine Tür oder ein Fenster.');
-    return aendern(() => { z.sel = neueId(z.S); (z.S.netz ??= []).push({ id: z.sel, k: z.netzArt, w: n.w.id, s, d: n.d, h }); });
+    return aendern(() => { z.sel = neueId(z.S); const vorgabe = datenVorgabe(z.S, z.netzArt); (z.S.netz ??= []).push({ id: z.sel, k: z.netzArt, w: n.w.id, s, d: n.d, h, ...vorgabe }); });
   }
   if (!istGeraetTyp(t) || t === 'lamp') return;
   const typ: WandGeraetTyp = t, h = typ === 'dose' ? dosenHoehe(geschoss(z.S, n.w.g)!.H) : GERAETE[typ].hoehe;

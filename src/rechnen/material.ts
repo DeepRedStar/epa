@@ -1,4 +1,5 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
+import { datenkabel } from '../modell/datennetz';
 import { kanal } from './schaltungen';
 import { bauart, SYSTEMARTEN, SYSTEME, zentralen } from '../modell/smarthome';
 import { zaehlerZahl } from './einheiten';
@@ -123,10 +124,11 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   }
 
   for (const x of netzMaterial(S)) dazu(`netz-${x.k}`, 'Netz', x.name, x.menge);
-  dazu('netz-dose', 'Netz', 'Gerätedose für Daten, Antenne und Sprechstelle', (S.netz ?? []).filter((n) => istNeu(n) && ['daten', 'telefon', 'tv', 'innenstelle', 'sensor'].includes(n.k)).length);
-  const netzM = new Map<string, number>();
-  for (const l of S.netzleitungen ?? []) if (istNeu(l) && familieVon(S, l) !== 'haupt') { const w = p.netz.wege.get(l.id)?.l, f = familieVon(S, l); if (w == null) ohneWeg++; else netzM.set(f, (netzM.get(f) ?? 0) + w * (1 + S.waste / 100)); }
-  for (const [f, m] of netzM) dazu(`netzleitung-${f}`, 'Netz', FAMILIEN[f as 'daten'].leitung, Math.ceil(m - 1e-6), 'm');
+  dazu('netz-dose', 'Netz', 'Gerätedose für Daten, Antenne und Sprechstelle', (S.netz ?? []).filter((n) => istNeu(n) && ['daten', 'lwl', 'telefon', 'tv', 'innenstelle', 'sensor'].includes(n.k)).length);
+  const netzM = new Map<string, { f: string; m: number }>();
+  for (const l of S.netzleitungen ?? []) if (istNeu(l) && familieVon(S, l) !== 'haupt') { const w = p.netz.wege.get(l.id), f = familieVon(S, l), q = datenkabel(S, l, w?.erd), name = q?.typ ?? FAMILIEN[f].leitung; if (w == null) ohneWeg++; else netzM.set(name, { f, m: (netzM.get(name)?.m ?? 0) + w.l * (q?.n ?? 1) * (1 + S.waste / 100) }); }
+  // Ohne nähere Angaben bleibt der Schlüssel der alte, damit eingetragene Preise gelten
+  for (const [name, { f, m }] of netzM) dazu(name === FAMILIEN[f as 'daten'].leitung ? `netzleitung-${f}` : `netzleitung-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, 'Netz', name, Math.ceil(m - 1e-6), 'm');
 
   if (S.devs.some((d) => d.t === 'board')) {
     for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen && neu.has(v.id) ? 1 : 0);

@@ -2,6 +2,7 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
+import type { Faser } from '../modell/typen';
 import type { GeraetTyp, Kennlinie, Raumart, Kanal, Raumnutzung, Verlegeart } from '../modell/typen';
 
 export const VERLEGEARTEN: Verlegeart[] = ['A2', 'B2', 'C'];
@@ -160,6 +161,9 @@ export interface Regeln {
   netz?: {
     /** Höchste Länge einer Datenleitung und der ganzen Buslinie in m */
     datenLaenge: number;
+    /** Seit Version 0.34: Cat 8 und Glasfaser je Fasertyp, in m */
+    cat8Laenge?: number | null;
+    lwlLaenge?: Partial<Record<Faser, number | null>>;
     busLaenge: number;
     /** Nutzungen, für die ein Rauchwarnmelder vorgesehen ist */
     rauchmelder: Raumnutzung[];
@@ -329,6 +333,8 @@ export function regelnPruefen(x: unknown): Regeln {
   if (r.netz !== undefined) {
     const n = objekt(r.netz, 'netz');
     for (const k of ['datenLaenge', 'busLaenge']) zahl(n[k], 'netz.' + k);
+    if (n.cat8Laenge != null) zahl(n.cat8Laenge, 'netz.cat8Laenge');
+    if (n.lwlLaenge != null) for (const [k, v] of Object.entries(objekt(n.lwlLaenge, 'netz.lwlLaenge'))) if (v != null) zahl(v, 'netz.lwlLaenge.' + k);
     if (!Array.isArray(n.rauchmelder)) fehler('netz.rauchmelder muss eine Liste sein');
   }
   if (r.energie !== undefined) for (const k of ['spannungsanhebungProzent', 'schieflastVA']) zahl(objekt(r.energie, 'energie')[k], 'energie.' + k);

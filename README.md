@@ -68,6 +68,7 @@ npm run dev
 | 24 | [Gleichstromseite der Photovoltaik, Ersatzbetrieb](docs/energie.md#gleichstromseite) | fertig, mit Platzhalterwerten |
 | 25 | [Seite für eigene Grenzwerte](docs/grenzwerte.md) | fertig, nur mit eigenem Server |
 | 26 | [Smart-Home-Systeme](docs/schaltungen.md#systeme), Prüferlaubnis für Meister | fertig |
+| 27 | [Datennetz mit Kupfer, Glasfaser und Patchfeldern](docs/datennetz.md#leitungen-dosen-und-patchfelder) | fertig, mit Platzhalterwerten |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

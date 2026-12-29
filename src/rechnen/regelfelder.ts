@@ -2,6 +2,7 @@
  * Aufbau der Eingabeseite für Grenzwerte: welche Werte es gibt, wie sie heißen, in welchem Abschnitt sie stehen.
  * Hier stehen nur Namen und Einheiten, keine Werte. Läuft im Browser und auf dem Server.
  */
+import { FASERN } from '../modell/datennetz';
 import { NUTZUNGEN } from '../modell/netz';
 import { RAUMARTEN } from '../modell/raumarten';
 import { regelnPruefen } from './regeln';
@@ -28,7 +29,7 @@ const zahl = (pfad: string, titel: string, einheit = ''): Regelfeld => ({ pfad, 
 const GERAETE = { socket: 'Steckdosen', lamp: 'Leuchten', big: 'Großgeräte' }, IM_BEREICH = { ...GERAETE, switch: 'Schalter', board: 'Verteiler' };
 const erlaubt = (pfad: string, titel: string): Regelfeld => ({ pfad, titel, art: 'auswahl', wahl: IM_BEREICH });
 const ip = (pfad: string, titel: string): Regelfeld => ({ pfad, titel, art: 'ip' });
-const DURCHMESSER: Record<string, string> = { daten: 'Datenleitung', tv: 'Antennenleitung', sprech: 'Leitung für Sprechanlage', bus: 'Busleitung', melder: 'Melderleitung' };
+const DURCHMESSER: Record<string, string> = { daten: 'Datenleitung', lwl: 'Glasfaserleitung', tv: 'Antennenleitung', sprech: 'Leitung für Sprechanlage', bus: 'Busleitung', melder: 'Melderleitung' };
 const ANSCHLUESSE: Record<string, string> = { socket: 'Steckdosen', lamp: 'Leuchten', daten: 'Datendosen', tv: 'Antennendosen' };
 const VERLEGUNG = { A2: 'In gedämmter Wand', B2: 'Im Rohr oder Kanal', C: 'In oder auf der Wand', D: 'Im Erdreich' };
 export const BELASTUNG = (Object.keys(VERLEGUNG) as (keyof typeof VERLEGUNG)[]).flatMap((v) => (['zweiAdern', 'dreiAdern'] as const).map((a) => ({ v, a, name: VERLEGUNG[v] })));
@@ -68,7 +69,7 @@ export const ABSCHNITTE: Abschnitt[] = [
     ...Object.entries(NUTZUNGEN).flatMap(([k, t]) => Object.entries(ANSCHLUESSE).map(([a, n]): Regelfeld => ({ pfad: `ausstattung/raeume/${k}/${a}`, titel: `${t}: ${n}`, art: 'reihe', frei: true }))),
     zahl('ausstattung/barrierefrei/von', 'Barrierefrei: Bedienhöhe von', 'm'), zahl('ausstattung/barrierefrei/bis', 'Barrierefrei: Bedienhöhe bis', 'm'), zahl('ausstattung/barrierefrei/ecke', 'Barrierefrei: Abstand zur Ecke', 'm')] },
   { k: 'kabel', titel: 'Rohre, Kanäle und Leitungsmaße', pflicht: false, hinweis: 'Fehlt ein Außendurchmesser, prüft die App die Füllung an dieser Stelle nicht.', felder: [zahl('kabel/fuellgrad/rohr', 'Füllgrad Rohr', '0 bis 1'), zahl('kabel/fuellgrad/kanal', 'Füllgrad Kanal', '0 bis 1'), zahl('kabel/fuellgrad/rinne', 'Füllgrad Rinne', '0 bis 1')] },
-  { k: 'netz', titel: 'Datennetz und Rauchwarnmelder', pflicht: false, felder: [zahl('netz/datenLaenge', 'Datenleitung höchstens', 'm'), zahl('netz/busLaenge', 'Buslinie höchstens', 'm'), { pfad: 'netz/rauchmelder', titel: 'Räume mit Rauchwarnmelder', art: 'auswahl', wahl: NUTZUNGEN }] },
+  { k: 'netz', titel: 'Datennetz und Rauchwarnmelder', pflicht: false, felder: [zahl('netz/datenLaenge', 'Datenleitung aus Kupfer höchstens', 'm'), { ...zahl('netz/cat8Laenge', 'Datenleitung Cat 8 höchstens', 'm'), frei: true }, ...(Object.keys(FASERN) as (keyof typeof FASERN)[]).map((k): Regelfeld => ({ ...zahl('netz/lwlLaenge/' + k, `Glasfaser ${FASERN[k]} höchstens`, 'm'), frei: true })), zahl('netz/busLaenge', 'Buslinie höchstens', 'm'), { pfad: 'netz/rauchmelder', titel: 'Räume mit Rauchwarnmelder', art: 'auswahl', wahl: NUTZUNGEN }] },
   { k: 'energie', titel: 'Photovoltaik und Einspeisung', pflicht: false, felder: [zahl('energie/spannungsanhebungProzent', 'Höchste Spannungsanhebung', '%'), zahl('energie/schieflastVA', 'Höchste Schieflast', 'VA'), zahl('energie/pv/kalt', 'Kälteste Zelle', '°C'), zahl('energie/pv/warm', 'Wärmste Zelle', '°C'), zahl('energie/pv/spannungsfall', 'Höchster Spannungsfall der Gleichstromleitung', '%')] },
   { k: 'anmeldung', titel: 'Anmeldungen nach Gesetz', pflicht: false, hinweis: 'Diese Werte sind nicht erfunden. Bitte trotzdem mit der aktuellen Fassung vergleichen.', felder: [{ pfad: 'anmeldung/stand', titel: 'Zuletzt verglichen am', art: 'tag' }, zahl('anmeldung/ladenZustimmungKva', 'Zustimmung für Ladeeinrichtungen über', 'kVA'), zahl('anmeldung/steuerbarKw', 'Steuerbare Verbrauchseinrichtung über', 'kW'), zahl('anmeldung/registerMonate', 'Frist Marktstammdatenregister', 'Monate'),
     ...[['laden', 'Ladeeinrichtungen'], ['steuerbar', 'Steuerbarkeit'], ['register', 'Register']].map(([k, t]): Regelfeld => ({ pfad: 'anmeldung/quellen/' + k, titel: `Quelle ${t}`, art: 'text' }))] },

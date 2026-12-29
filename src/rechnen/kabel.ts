@@ -1,4 +1,5 @@
 /** Kabelliste, Füllgrad von Rohren und Kanälen, Durchführungen, Klemmen und Ringe. */
+import { datenkabel, istLwl } from '../modell/datennetz';
 import { anWand, deckeVon, imKanal, kabelnummern, KANALARTEN } from '../modell/kabel';
 import { FAMILIEN, familieVon, knoten } from '../modell/netz';
 import { geschoss } from '../modell/geschosse';
@@ -33,6 +34,8 @@ export interface Bestellung { typ: string; ringe: number; stuecke: number[]; res
 export interface Kabelplan { liste: Kabel[]; nummern: Map<number, string>; doppelt: string[]; kanaele: KanalErgebnis[]; durchfuehrungen: Durchfuehrung[]; klemmen: Klemmstelle[]; bestellung: Bestellung[]; stufe: Stufe }
 
 const k = (v: number) => String(v).replace('.', ',');
+/** Gleiche Leitungen zusammengefasst: „2 × Datenleitung“ */
+export const typenText = (typen: string[]) => [...new Set(typen)].map((t) => { const n = typen.filter((x) => x === t).length; return n > 1 ? `${n} × ${t}` : t; }).join(' + ');
 const ortVon = (S: Projekt, id: number) => {
   const d = knoten(S, id);
   if (!d) return '';
@@ -57,8 +60,8 @@ export function kabelPlanen(S: Projekt, wege: Map<number, Weg | null>, kreise: S
     };
   });
   for (const l of S.netzleitungen ?? []) {
-    const f = familieVon(S, l);
-    liste.push({ id: l.id, nr: nummern.get(l.id)!, typen: [FAMILIEN[f].leitung], von: ortVon(S, l.a), nach: ortVon(S, l.b), l: p.netz.wege.get(l.id)?.l ?? null, verlegeart: '', ...(l.status ? { status: l.status } : {}), d: t?.durchmesser[f] ?? null });
+    const f = familieVon(S, l), q = datenkabel(S, l, p.netz.wege.get(l.id)?.erd), n = q?.n ?? 1, d = t?.durchmesser[q?.lwl ? 'lwl' : f];
+    liste.push({ id: l.id, nr: nummern.get(l.id)!, typen: Array.from({ length: n }, () => q?.typ ?? FAMILIEN[f].leitung), von: ortVon(S, l.a), nach: ortVon(S, l.b), l: p.netz.wege.get(l.id)?.l ?? null, verlegeart: '', ...(l.status ? { status: l.status } : {}), d: d == null ? null : d * Math.sqrt(n) });
   }
   liste.sort((a, b) => a.nr.localeCompare(b.nr, 'de', { numeric: true }));
   const jeId = new Map(liste.map((x) => [x.id, x])), zaehlt = new Map<string, number>();
@@ -77,7 +80,7 @@ export function kabelPlanen(S: Projekt, wege: Map<number, Weg | null>, kreise: S
       const dick = Math.max(...kabel.map((x) => x.d!));
       if (dick >= Math.min(...K.m)) meldungen.push({ stufe: 'unzulaessig', text: `Die dickste Leitung misst ${z(dick)} mm und passt nicht hinein.` });
     }
-    const netz = new Set((S.netzleitungen ?? []).map((l) => l.id)), beide = leitungen.some((id) => netz.has(id)) && leitungen.some((id) => !netz.has(id));
+    const netz = new Set((S.netzleitungen ?? []).filter((l) => !istLwl(S, l)).map((l) => l.id)), beide = leitungen.some((id) => netz.has(id)) && leitungen.some((id) => S.cables.some((c) => c.id === id));
     if (beide && !K.trenn) meldungen.push({ stufe: 'pruefen', text: 'Strom- und Datenleitungen liegen zusammen. Bitte Trennsteg vorsehen oder zwei Kanäle.' });
     return { kanal: K, leitungen, belegt, erlaubt: grenze ?? null, meldungen, stufe: schlimmste(meldungen.map((m) => m.stufe)) };
   });

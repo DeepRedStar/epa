@@ -1,4 +1,5 @@
 /** Bedienung und Blätter für Kabelliste, Rohre und Kanäle, Durchführungen, Klemmen und Ringe. */
+import { typenText } from '../rechnen/kabel';
 import { bauart, systemName } from '../modell/smarthome';
 import { SCHALTUNGEN, STEUERUNG } from '../modell/schaltung';
 import { geraetOrtName } from './schaltleiste';
@@ -47,7 +48,7 @@ export function kabelLeiste() {
   return `<details data-merk="kabel"${auf ? ' open' : ''}><summary>Kabelliste und Kanäle</summary>`
     + (p.doppelt.length ? `<p class="warn">Doppelte Nummern: ${esc(p.doppelt.join(', '))}</p>` : '')
     + p.kanaele.map((k) => `<button class="row" data-sel="${k.kanal.id}"><span>${esc(kanalTitel(k.kanal))}<small>${k.belegt == null ? (k.leitungen.length ? 'Füllgrad offen' : 'leer') : `${zahl(k.belegt * 100, 0)} % gefüllt`}</small><div class="stufe ${k.stufe}"><span>${STUFEN[k.stufe]}</span></div></span><b>${meter(kanalLaenge(S, k.kanal))}</b></button>`).join('')
-    + p.liste.map((k) => `<button class="row" data-sel="${k.id}"><span><b>${esc(k.nr)}</b> ${esc(k.typen.join(' + '))}<small>${esc(k.von)} bis ${esc(k.nach)}</small></span><b>${k.l == null ? 'kein Weg' : meter(k.l, 1)}</b></button>`).join('')
+    + p.liste.map((k) => `<button class="row" data-sel="${k.id}"><span><b>${esc(k.nr)}</b> ${esc(typenText(k.typen))}<small>${esc(k.von)} bis ${esc(k.nach)}</small></span><b>${k.l == null ? 'kein Weg' : meter(k.l, 1)}</b></button>`).join('')
     + wahl('gebinde', 'Ringe bestellen zu', [['50', '50 m'], ['', '100 m'], ['250', '250 m'], ['500', '500 m']], S.gebinde ? String(S.gebinde) : '')
     + `<button class="wide" data-kabelact="${fest ? 'frei' : 'fest'}">${fest ? 'Nummern wieder automatisch' : 'Nummern festschreiben'}</button><button class="wide" data-kabelact="csv">Kabelliste als CSV speichern</button></details>`;
 }
@@ -106,7 +107,7 @@ export function kabelEingabe(el: HTMLInputElement | HTMLSelectElement) {
   });
 }
 
-function speichern(name: string, inhalt: string) {
+export function speichern(name: string, inhalt: string) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([inhalt], { type: 'text/csv;charset=utf-8' }));
   a.download = `${z.S.name.replace(/[\\/:*?"<>|]/g, '_')} – ${name}.csv`;
@@ -116,7 +117,7 @@ function speichern(name: string, inhalt: string) {
 const kopf = ['Nummer', 'Leitung', 'Von', 'Nach', 'Länge in m', 'Verlegeart', 'Stromkreis', 'Status'];
 export function kabelKlick(el: HTMLElement) {
   const was = el.dataset.kabelact, p = z.kabel, S = z.S;
-  if (was === 'csv' && p) return speichern('Kabelliste', csv([kopf, ...p.liste.map((x) => [x.nr, x.typen.join(' + '), x.von, x.nach, x.l, x.verlegeart, x.kreis == null ? null : x.kreis + 1, x.status ? STATUS[x.status] : 'Neu'])]));
+  if (was === 'csv' && p) return speichern('Kabelliste', csv([kopf, ...p.liste.map((x) => [x.nr, typenText(x.typen), x.von, x.nach, x.l, x.verlegeart, x.kreis == null ? null : x.kreis + 1, x.status ? STATUS[x.status] : 'Neu'])]));
   if (was === 'matcsv' && z.material) return speichern('Materialliste', csv([['Gruppe', 'Material', 'Menge', 'Einheit', 'Einzelpreis netto in Euro'], ...z.material.positionen.map((x) => [x.gruppe, x.name, x.menge, x.einheit, x.preis ?? null])]));
   if (was === 'smartcsv') return speichern('Smart-Home', csv([['Schaltung', 'Funktion', 'System', 'Bauart', 'Rolle', 'Gerät und Ort', 'Stromkreis', 'Adresse oder Kanal'], ...(z.pruefung?.schaltungen ?? []).filter((x) => bauart(x.gruppe)).flatMap((x) => {
     const g = x.gruppe, zeile = (rolle: string) => (id: number) => [x.kennung, SCHALTUNGEN[g.art].name + (g.dimmen ? ', dimmbar' : ''), systemName(g) || 'offen', g.steuerung ? `${STEUERUNG[g.steuerung]}, Aktor im Verteiler` : 'Aktor in der Dose', rolle, geraetOrtName(id), z.kreise.vonGeraet.has(id) ? z.kreise.vonGeraet.get(id)! + 1 : null, null];
@@ -136,7 +137,7 @@ export function kabelBlaetter(): Blatt[] {
   if (!p?.liste.length) return [];
   const r: Blatt[] = [{
     titel: 'Kabelliste',
-    inhalt: `<table><thead><tr><th>Nr.</th><th>Leitung</th><th>Von</th><th>Nach</th><th class="r">Länge</th><th>Art</th></tr></thead><tbody>${p.liste.map((x) => `<tr><td><b>${esc(x.nr)}</b></td><td>${esc(x.typen.join(' + '))}</td><td>${esc(x.von)}</td><td>${esc(x.nach)}</td><td class="r">${x.l == null ? 'offen' : meter(x.l, 1)}</td><td>${[x.verlegeart, x.status ? STATUS[x.status] : ''].filter(Boolean).join(', ')}</td></tr>`).join('')}</tbody></table><p>Längen aus dem Plan ohne Zuschlag. W steht für Stromkreis, D für Daten, A für Antenne, S für Sprechanlage, B für Bus, M für Melder.</p>
+    inhalt: `<table><thead><tr><th>Nr.</th><th>Leitung</th><th>Von</th><th>Nach</th><th class="r">Länge</th><th>Art</th></tr></thead><tbody>${p.liste.map((x) => `<tr><td><b>${esc(x.nr)}</b></td><td>${esc(typenText(x.typen))}</td><td>${esc(x.von)}</td><td>${esc(x.nach)}</td><td class="r">${x.l == null ? 'offen' : meter(x.l, 1)}</td><td>${[x.verlegeart, x.status ? STATUS[x.status] : ''].filter(Boolean).join(', ')}</td></tr>`).join('')}</tbody></table><p>Längen aus dem Plan ohne Zuschlag. W steht für Stromkreis, D für Daten, A für Antenne, S für Sprechanlage, B für Bus, M für Melder.</p>
 <h3>Bestellung in Ringen zu ${kurz(z.S.gebinde ?? 100)} m</h3><table><thead><tr><th>Leitung</th><th class="r">Bedarf</th><th class="r">Ringe</th><th>Meterware</th><th class="r">Rest auf den Ringen</th></tr></thead><tbody>${p.bestellung.map((b) => `<tr><td>${esc(b.typ)}</td><td class="r">${b.meter} m</td><td class="r">${b.ringe}</td><td>${b.stuecke.map((m) => m + ' m').join(', ')}</td><td class="r">${meter(b.rest, 0)}</td></tr>`).join('')}</tbody></table><p>Bedarf mit ${kurz(z.S.waste)} % Zuschlag. Jede Strecke wird aus einem Stück geschnitten.</p>`,
   }];
   if (p.klemmen.length || p.kanaele.length || p.durchfuehrungen.length) r.push({
@@ -148,4 +149,4 @@ export function kabelBlaetter(): Blatt[] {
   return r;
 }
 /** Zwei Schilder je Leitung, eines für jedes Ende, zum Ausschneiden */
-export const etiketten = (): Blatt[] => (z.kabel?.liste.length ? [{ titel: 'Etiketten', inhalt: `<p>Je Leitung zwei Schilder, eines für jedes Ende.</p><div class="etiketten">${z.kabel.liste.filter((x) => x.status !== 'rueckbau').flatMap((x) => Array(2).fill(`<div><b>${esc(x.nr)}</b><span>${esc(x.typen.join(' + '))}</span><span>${esc(x.von)} – ${esc(x.nach)}</span></div>`)).join('')}</div>` }] : []);
+export const etiketten = (): Blatt[] => (z.kabel?.liste.length ? [{ titel: 'Etiketten', inhalt: `<p>Je Leitung zwei Schilder, eines für jedes Ende.</p><div class="etiketten">${z.kabel.liste.filter((x) => x.status !== 'rueckbau').flatMap((x) => (x.typen.length > 1 && x.kreis == null ? x.typen.map((_, i) => `${x.nr}/${i + 1}`) : [x.nr]).flatMap((nr) => Array(2).fill(`<div><b>${esc(nr)}</b><span>${esc(x.kreis == null ? x.typen[0] : typenText(x.typen))}</span><span>${esc(x.von)} – ${esc(x.nach)}</span></div>`))).join('')}</div>` }] : []);

@@ -2,6 +2,29 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.34.0 – 2026-12-29
+
+Datennetz mit Kupfer, Glasfaser und Patchfeldern
+
+### Neu
+
+- Datendosen mit 1 bis 4 Anschlüssen, jeder mit eigener Leitung. Neue Dosen sind Doppeldosen. [Mehr dazu](docs/datennetz.md)
+- Kupferleitungen Cat 5e bis Cat 8 mit Schirmung U/UTP, F/UTP, U/FTP oder S/FTP; Dosen und Patchfelder Cat 5e, 6, 6A oder 8
+- Glasfaserdose und Glasfaserleitungen OM3, OM4, OS2 mit 2 bis 24 Fasern
+- Patchfelder mit Portbelegung am Bildschirm, als Unterlage und als CSV. „Nummern festschreiben“ hält auch die Ports fest.
+- Mehrere Netzwerkverteiler lassen sich mit Kupfer oder Glasfaser verbinden.
+- Prüfungen: schwächstes Teil der Strecke, Schirm am Potentialausgleich, Länge je Leitungsart, verschiedene Fasern, Kupfer im Erdreich, nicht verbundene Verteiler
+
+### Geändert
+
+- Glasfaser braucht keine Trennung von Stromleitungen.
+- Mehrere gleiche Leitungen stehen in der Kabelliste als „2 × …“ statt hintereinander.
+
+### Beim Aktualisieren
+
+- Vorhandene Projekte bleiben, wie sie sind, bis Sie im Schritt „Leitungen“ eine Leitungsart wählen.
+- Die Regeldatei kennt neue, freiwillige Werte: `netz.cat8Laenge`, `netz.lwlLaenge` und `kabel.durchmesser.lwl`. Haben Sie eigene Grenzwerte freigegeben, fehlen sie dort. Bis zur nächsten Fassung stehen Glasfaser und Cat 8 auf „Prüfen“.
+
 ## 0.33.0 – 2026-12-29
 
 Smart-Home-Systeme und Prüferlaubnis für Meister

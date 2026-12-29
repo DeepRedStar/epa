@@ -13,6 +13,7 @@ export const NETZ: Record<NetzArt, Info> = {
   daten: { name: 'Datendose', familie: 'daten', zeichen: 'D', h: 0.3 },
   telefon: { name: 'Telefondose', familie: 'daten', zeichen: 'T', h: 0.3 },
   glas: { name: 'Glasfaserübergabe', familie: 'daten', zeichen: 'GF', h: 1.4 },
+  lwl: { name: 'Glasfaserdose', familie: 'daten', zeichen: 'LD', h: 0.3 },
   ap: { name: 'WLAN-Zugangspunkt', familie: 'daten', zeichen: 'AP', h: 2.3, decke: true },
   kamera: { name: 'Kamera', familie: 'daten', zeichen: 'K', h: 2.3 },
   tv: { name: 'Antennendose', familie: 'tv', zeichen: 'TV', h: 0.3 },

@@ -444,7 +444,7 @@ export interface Protokoll {
 
 export type Raumnutzung = 'wohnen' | 'schlafen' | 'kind' | 'kueche' | 'bad' | 'wc' | 'flur' | 'buero' | 'hausarbeit' | 'keller' | 'garage' | 'aussen';
 export type Netzfamilie = 'daten' | 'tv' | 'sprech' | 'bus' | 'melder' | 'haupt';
-export type NetzArt = 'hak' | 'zaehler' | 'patch' | 'daten' | 'telefon' | 'glas' | 'ap' | 'kamera' | 'tv' | 'sprechnetz' | 'aussenstelle' | 'innenstelle' | 'tueroeffner' | 'sensor' | 'wetter' | 'rauch' | 'waerme' | 'alarm' | 'kontakt' | 'bewegung';
+export type NetzArt = 'hak' | 'zaehler' | 'patch' | 'daten' | 'telefon' | 'glas' | 'lwl' | 'ap' | 'kamera' | 'tv' | 'sprechnetz' | 'aussenstelle' | 'innenstelle' | 'tueroeffner' | 'sensor' | 'wetter' | 'rauch' | 'waerme' | 'alarm' | 'kontakt' | 'bewegung';
 /** Teil des Netzes für Daten, Sprechanlage, Bus und Melder: an der Wand (w, s, d, h) oder an der Decke (g, x, y) */
 export interface Netzgeraet {
   id: number;
@@ -457,9 +457,26 @@ export interface Netzgeraet {
   kamera?: true;
   /** Bildbereich der Kamera ist mit dem Kunden geklärt */
   geklaert?: true;
+  /** Datendose: Anschlüsse, ohne Angabe einer */
+  ports?: number;
+  /** Netzwerkverteiler: Ports je Patchfeld für Kupfer und Glasfaser, Mindestzahl der Kupfer-Patchfelder, Schirm am Potentialausgleich */
+  panel?: number; panelLwl?: number; felder?: number; geerdet?: true;
 }
 /** Verbindet Netzgeräte, Bustaster und beim Bus den Hauptverteiler */
-export interface Netzleitung { id: number; a: number; b: number; nr?: string; status?: Baustatus }
+export interface Netzleitung {
+  id: number; a: number; b: number; nr?: string; status?: Baustatus;
+  /** Nur Datenleitungen: Glasfaser statt Kupfer, dazu Abweichungen von `netzkabel` */
+  m?: 'lwl'; kat?: Kategorie; schirm?: Schirm; faser?: Faser; fasern?: number;
+  /** Zwischen zwei Netzwerkverteilern: Zahl der Kupferleitungen */
+  n?: number;
+  /** Festgeschriebener erster Port am Patchfeld bei a und b */
+  port?: { a?: number; b?: number };
+}
+export type Kategorie = '5e' | '6' | '6a' | '7' | '7a' | '8';
+export type Schirm = 'utp' | 'futp' | 'uftp' | 'sftp';
+export type Faser = 'om3' | 'om4' | 'os2';
+/** Leitungsarten im Datennetz; `dose` gilt für Dosen und Patchfelder */
+export interface Netzkabel { kat: Kategorie; schirm: Schirm; dose: Kategorie; faser: Faser; fasern: number }
 
 /** Erdung, Potentialausgleich und Schutzgeräte der Anlage; was fehlt, ist offen */
 export interface Schutz {
@@ -506,6 +523,7 @@ export interface Projekt {
   gebinde?: number;
   netz?: Netzgeraet[];
   netzleitungen?: Netzleitung[];
+  netzkabel?: Netzkabel;
   /** Starkstrom und Netz werden getrennt verlegt */
   netzGetrennt?: true;
   trassen?: Trasse[];

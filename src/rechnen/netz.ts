@@ -1,9 +1,10 @@
 /** Prüft das Netz für Daten, Fernsehen, Sprechanlage, Bus und Melder. */
+import { datenkabel, FASERN, istLwl, KATEGORIEN, patchfelder, rang, zwischenVerteilern } from '../modell/datennetz';
 import { hauptKette, alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ, netzgeraet, netzName, netzOffen, nutzungVon, zentraleVon } from '../modell/netz';
 import { wegeBerechnen, type Weg } from '../modell/leitungswege';
 import { hatFlaeche } from '../modell/projekt';
 import { raumVon } from '../modell/raeume';
-import type { Netzfamilie, Projekt } from '../modell/typen';
+import type { Netzfamilie, Netzgeraet, Projekt } from '../modell/typen';
 import type { Regeln } from './regeln';
 import { passt, schlimmste, zahlText as z, type Meldung, type Stufe } from './stromkreis';
 
@@ -36,9 +37,30 @@ export function netzPruefen(S: Projekt, r: Regeln): NetzErgebnis {
   for (const l of leitungen) {
     const f = familieVon(S, l), weg = wege.get(l.id), enden = [l.a, l.b].map((id) => netzgeraet(S, id));
     if (!weg) { an(l.id, 'pruefen', 'Kein Weg gefunden.'); continue; }
-    if (f === 'daten' && n) an(l.id, passt(weg.l, n.datenLaenge) ? 'ok' : 'unzulaessig', `${z(weg.l)} m von höchstens ${z(n.datenLaenge, 0)} m`);
+    const k = datenkabel(S, l);
+    if (k && n) {
+      const max = k.lwl ? k.faser && n.lwlLaenge?.[k.faser] : k.kat === '8' ? n.cat8Laenge : n.datenLaenge;
+      if (max) an(l.id, passt(weg.l, max) ? 'ok' : 'unzulaessig', `${z(weg.l)} m von höchstens ${z(max, 0)} m`);
+      else an(l.id, 'pruefen', `${k.typ}: Die Regeldatei nennt keine höchste Länge.`);
+    }
+    if (k && !k.lwl) {
+      const dose = S.netzkabel?.dose;
+      if (dose && k.kat && rang(k.kat) < rang(dose)) an(l.id, 'pruefen', `Die Leitung ist nur ${KATEGORIEN[k.kat]}, Dosen und Patchfelder sind ${KATEGORIEN[dose]}. Es zählt das schwächste Teil.`);
+      if (weg.erd) an(l.id, 'pruefen', 'Kupferleitung im Erdreich: Überspannungsschutz vorsehen. Zwischen Gebäuden ist Glasfaser meist die bessere Wahl.');
+    }
     if ((f === 'daten' || f === 'tv') && !enden.some((x) => x?.k === 'patch')) an(l.id, 'pruefen', 'Führt nicht zum Netzwerkverteiler. Daten- und Antennenleitungen laufen sternförmig dorthin.');
   }
+
+  const patches = netz.filter((x) => x.k === 'patch');
+  // Alle Netzwerkverteiler müssen untereinander erreichbar sein
+  if (patches.length > 1) {
+    const da = new Set([patches[0].id]);
+    for (let alt = 0; alt < da.size;) { alt = da.size; for (const l of leitungen) if (zwischenVerteilern(S, l) && (da.has(l.a) || da.has(l.b))) { da.add(l.a); da.add(l.b); } }
+    if (patches.some((x) => !da.has(x.id))) melde('pruefen', 'Nicht alle Netzwerkverteiler sind miteinander verbunden. Tippen Sie im Schritt „Leitungen“ zwei davon nacheinander an.');
+  }
+  for (const x of patches) if (!x.geerdet && leitungen.some((l) => { const k = (l.a === x.id || l.b === x.id) && datenkabel(S, l); return k && !k.lwl && k.schirm && k.schirm !== 'utp'; })) an(x.id, 'pruefen', 'Geschirmte Leitungen: Schirm und Patchfeld gehören an den Potentialausgleich. Bitte vorsehen und bestätigen.');
+  const fasern = new Set(leitungen.flatMap((l) => { const k = datenkabel(S, l); return k?.faser ? [FASERN[k.faser]] : []; }));
+  if (fasern.size > 1) melde('pruefen', `Verschiedene Fasern im Projekt: ${[...fasern].join(' und ')}. Sie lassen sich nicht direkt miteinander verbinden.`);
 
   if (bus.length) {
     // Eine Buslinie darf sich verzweigen, aber keinen Ring bilden
@@ -52,7 +74,7 @@ export function netzPruefen(S: Projekt, r: Regeln): NetzErgebnis {
 
   if (leitungen.length && S.cables.length) {
     const stark = new Set(S.cables.flatMap((c) => (alle.get(c.id)?.kanten ?? []).map((k) => k.id)));
-    const neben = leitungen.filter((l) => familieVon(S, l) !== 'haupt').reduce((s, l) => s + (wege.get(l.id)?.kanten ?? []).reduce((t, k) => t + (stark.has(k.id) ? k.l : 0), 0), 0);
+    const neben = leitungen.filter((l) => familieVon(S, l) !== 'haupt' && !istLwl(S, l)).reduce((s, l) => s + (wege.get(l.id)?.kanten ?? []).reduce((t, k) => t + (stark.has(k.id) ? k.l : 0), 0), 0);
     if (neben > 0.5) melde(S.netzGetrennt ? 'ok' : 'pruefen', `${z(neben)} m Leitung laufen auf demselben Weg wie Stromleitungen. ${S.netzGetrennt ? 'Die Trennung ist vorgesehen.' : 'Bitte getrennt verlegen: eigener Kanal, Trennsteg oder Abstand.'}`);
   }
 
@@ -69,5 +91,21 @@ export function netzPruefen(S: Projekt, r: Regeln): NetzErgebnis {
   const kette = hauptKette(S), haupt = kette?.reduce<number | null>((s, id) => { const w = wege.get(id); return s == null || !w ? null : s + w.l; }, 0) ?? undefined;
   return { wege, je, meldungen, ohneMelder, ...(haupt == null ? {} : { haupt }), stufe: schlimmste([...meldungen, ...[...je.values()].flat()].map((m) => m.stufe)) };
 }
-export const netzText = (S: Projekt, id: number) => { const x = netzgeraet(S, id); return x ? netzName(x) : FAMILIEN[familieVon(S, S.netzleitungen!.find((l) => l.id === id)!)].leitung; };
-export const netzMaterial = (S: Projekt) => Object.entries(NETZ).filter(([, i]) => i.familie !== 'haupt').map(([k, i]) => ({ k, name: i.name, menge: (S.netz ?? []).filter((n) => n.k === k && (!n.status || n.status === 'aendern')).length })).filter((x) => x.menge);
+export const netzText = (S: Projekt, id: number) => { const x = netzgeraet(S, id); if (x) return netzName(x); const l = S.netzleitungen!.find((y) => y.id === id)!; return datenkabel(S, l)?.typ ?? FAMILIEN[familieVon(S, l)].leitung; };
+const neu = (n: Netzgeraet) => !n.status || n.status === 'aendern';
+/** Datendosen und Patchfelder nach Zahl der Anschlüsse, Kategorie und Schirmung */
+function datenMaterial(S: Projekt): { k: string; name: string; menge: number }[] {
+  const P = S.netzkabel, m = new Map<string, { k: string; name: string; menge: number }>();
+  const dazu = (k: string, name: string, menge: number) => { if (menge > 0) m.set(k, { k, name, menge: (m.get(k)?.menge ?? 0) + menge }); };
+  const art = P ? `-${P.dose}${P.schirm === 'utp' ? '' : '-s'}` : '', wort = P ? ` ${KATEGORIEN[P.dose]}${P.schirm === 'utp' ? '' : ', geschirmt'}` : '';
+  for (const n of (S.netz ?? []).filter(neu)) {
+    if (n.k === 'daten') { const p = n.ports ?? 1; dazu(p === 1 && !P ? 'daten' : `daten-${p}${art}`, p === 1 && !P ? 'Datendose' : `Datendose, ${p} × RJ45${wort}`, 1); }
+    if (n.k === 'patch' && P) {
+      const f = patchfelder(S, n);
+      dazu(`patchfeld-${f.panel}${art}`, `Patchfeld, ${f.panel} × RJ45${wort}`, f.felder);
+      dazu(`patchfeld-lwl-${f.panelLwl}`, `Patchfeld für Glasfaser, ${f.panelLwl} Doppelports`, f.felderLwl);
+    }
+  }
+  return [...m.values()];
+}
+export const netzMaterial = (S: Projekt) => [...datenMaterial(S), ...Object.entries(NETZ).filter(([k, i]) => i.familie !== 'haupt' && k !== 'daten').map(([k, i]) => ({ k, name: i.name, menge: (S.netz ?? []).filter((n) => n.k === k && neu(n)).length })).filter((x) => x.menge)];

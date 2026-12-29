@@ -4,6 +4,8 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
+import type { Faser, Netzkabel, Schirm } from './typen';
+import { DOSENKAT, FASERN, LEITUNGSKAT, SCHIRME } from './datennetz';
 import { SYSTEMARTEN } from './smarthome';
 import type { Angebot, Einheit, Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
@@ -123,10 +125,21 @@ const netzLesen = (x: unknown): Netzgeraet => {
   return {
     id: ganz(o.id, was), k: einer<NetzArt>(o.k, Object.keys(NETZ) as NetzArt[], was), ...optional(o, 'name', (v) => text(v, was)), ...statusLesen(o),
     ...(o.w != null ? { w: ganz(o.w, was), s: zahl(o.s, was), d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100) } : { g: ganz(o.g, was), x: zahl(o.x, was), y: zahl(o.y, was) }),
-    ...(o.kamera === true ? { kamera: true as const } : {}), ...(o.geklaert === true ? { geklaert: true as const } : {}),
+    ...(o.kamera === true ? { kamera: true as const } : {}), ...(o.geklaert === true ? { geklaert: true as const } : {}), ...(o.geerdet === true ? { geerdet: true as const } : {}),
+    ...optional(o, 'ports', (v) => stueck(v, 4)), ...optional(o, 'panel', (v) => stueck(v, 96)), ...optional(o, 'panelLwl', (v) => stueck(v, 96)), ...optional(o, 'felder', (v) => stueck(v, 50)),
   };
 };
-const netzleitungLesen = (x: unknown): Netzleitung => { const o = obj(x, 'Netzleitung'), was = 'Netzleitung'; return { id: ganz(o.id, was), a: ganz(o.a, was), b: ganz(o.b, was), ...optional(o, 'nr', (v) => text(v, was, 20)), ...statusLesen(o) }; };
+const stueck = (v: unknown, max: number) => { const n = ganz(v, 'Anzahl'); return n >= 1 && n <= max ? n : fehler('Anzahl'); };
+const katLesen = (v: unknown) => einer(v, LEITUNGSKAT, 'Kategorie'), schirmLesen = (v: unknown) => einer(v, Object.keys(SCHIRME) as Schirm[], 'Schirmung'), faserLesen = (v: unknown) => einer(v, Object.keys(FASERN) as Faser[], 'Faser');
+const netzleitungLesen = (x: unknown): Netzleitung => {
+  const o = obj(x, 'Netzleitung'), was = 'Netzleitung';
+  return {
+    id: ganz(o.id, was), a: ganz(o.a, was), b: ganz(o.b, was), ...optional(o, 'nr', (v) => text(v, was, 20)), ...statusLesen(o),
+    ...optional(o, 'm', (v) => einer(v, ['lwl'] as const, was)), ...optional(o, 'kat', katLesen), ...optional(o, 'schirm', schirmLesen), ...optional(o, 'faser', faserLesen), ...optional(o, 'fasern', (v) => stueck(v, 288)), ...optional(o, 'n', (v) => stueck(v, 96)),
+    ...optional(o, 'port', (v) => { const p = obj(v, was); return { ...optional(p, 'a', (y) => stueck(y, 9999)), ...optional(p, 'b', (y) => stueck(y, 9999)) }; }),
+  };
+};
+const netzkabelLesen = (x: unknown): Netzkabel => { const o = obj(x, 'Leitungsarten'); return { kat: katLesen(o.kat), schirm: schirmLesen(o.schirm), dose: einer(o.dose, DOSENKAT, 'Kategorie'), faser: faserLesen(o.faser), fasern: stueck(o.fasern, 288) }; };
 const kanalLesen = (x: unknown): Kanal => {
   const o = obj(x, 'Kanal'), was = 'Kanal', art = einer(o.art, ['rohr', 'kanal', 'rinne'] as const, was), m = liste(o.m, was, (v) => zahl(v, was, 1, 1000), 2);
   if (m.length !== (art === 'rohr' ? 1 : 2)) fehler(was);
@@ -265,7 +278,7 @@ export function projektLesen(x: unknown): Projekt {
     name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
-    ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
+    ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...optional(o, 'netzkabel', netzkabelLesen), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
     ...optional(o, 'schutz', schutzLesen), ...optional(o, 'einheiten', (v) => liste(v, 'Wohnungen', einheitLesen, 100)), ...optional(o, 'ausstattung', (v) => einer(v, [1, 2, 3] as const, 'Ausstattung')), ...(o.barrierefrei === true ? { barrierefrei: true as const } : {}),
     ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'gebinde', (v) => zahl(v, 'Ringlänge', 10, 5000)),
     ...optional(o, 'einbauten', (v) => liste(v, 'Einbauten', einbauLesen, 500)), ...optional(o, 'trassen', (v) => liste(v, 'Trassen', trasseLesen, 1000)),

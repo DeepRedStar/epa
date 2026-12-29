@@ -77,6 +77,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-29 | Einspeisung verringert den Bedarf am Hausanschluss nie; gesetzliche Schwellen stehen mit Quelle in der Regeldatei | sichere Seite; Gesetze sind frei zugänglich, Normen nicht |
 | 2026-12-29 | Erdtrassen sind Teil derselben Wegesuche wie die Wände | eine Rechnung für Länge, Häufung und Material |
 | 2026-12-29 | Prüfprotokolle schließen Meister und eingetragene Prüfer ab, nie mit Platzhalterwerten | Entscheidung des Auftraggebers; vorher nur eingetragene Prüfer |
+| 2026-12-29 | Datennetz: Vorschlag Cat 7 S/FTP mit Dosen Cat 6A und Glasfaser OS2, Doppeldosen | verbreitete Ausführung im Wohnbau, je Projekt und Leitung änderbar |
 | 2026-12-29 | Gängige Smart-Home-Systeme zur Auswahl, ohne Bestellnummern und Höchstlasten | Produktdaten veralten und gehören ins Datenblatt |
 | 2026-12-29 | Isolationswert je Stromkreis, Dokumente ohne Fristangabe dauerhaft | Entscheidung des Auftraggebers |
 | 2026-12-29 | Aufbewahrungsfristen stellt der Betrieb ein, ohne Angabe dauerhaft; externer Zeitstempel freiwillig | Fristen hängen vom Betrieb ab; ohne Dienst fließen keine Daten ab |

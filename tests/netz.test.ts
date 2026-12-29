@@ -10,6 +10,9 @@ import type { Netzgeraet, NetzArt, Projekt, WandGeraet } from '../src/modell/typ
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import { materialErmitteln } from '../src/rechnen/material';
 import { projektPruefen } from '../src/rechnen/pruefung';
+import { datenkabel, datenVorgabe, patchfelder, portBelegung, portName, portsFestschreiben, VORGABE } from '../src/modell/datennetz';
+import { nummernFreigeben } from '../src/modell/kabel';
+import { kabelPlanen, typenText } from '../src/rechnen/kabel';
 import { regelnPruefen } from '../src/rechnen/regeln';
 
 const r = regelnPruefen(regelDatei);
@@ -132,5 +135,95 @@ describe('Netz im Projekt', () => {
     netzOffeneVerbinden(S);
     expect(S.netzleitungen!.map((l) => l.b)).toEqual([a.id, b.id]);
     expect(netzOffen(ergebnisProjekt(S))).toEqual([]);
+  });
+});
+
+describe('Datennetz: Kupfer, Glasfaser, Patchfelder', () => {
+  const plan = () => { const S = beispielProjekt(); S.netzkabel = { ...VORGABE }; S.netzGetrennt = true; const p = dazu(S, 'patch', { h: 1.4, geerdet: true }), a = dazu(S, 'daten', { s: 2, ports: 2 }), b = dazu(S, 'daten', { s: 3, ports: 4 }); netzVerbinden(S); return { S, p, a, b }; };
+  const l = (S: Projekt, id: number) => S.netzleitungen!.find((x) => x.a === id || x.b === id)!;
+  test('jeder Anschluss braucht eine Leitung und einen Port', () => {
+    const { S, p, a, b } = plan(), { n, m } = rechnen(S), menge = (k: string) => m.positionen.find((x) => x.key === k)?.menge;
+    expect(portBelegung(S, p.id).kupfer.map((x) => [x.nr, x.ziel, x.teil])).toEqual([[1, a.id, 1], [2, a.id, 2], [3, b.id, 1], [4, b.id, 2], [5, b.id, 3], [6, b.id, 4]]);
+    const wege = n.wege.get(l(S, a.id).id)!.l * 2 + n.wege.get(l(S, b.id).id)!.l * 4;
+    expect(menge('netzleitung-datenleitung-cat-7-s-ftp')).toBe(Math.ceil(wege * (1 + S.waste / 100) - 1e-6));
+    expect([menge('netz-daten-2-6a-s'), menge('netz-daten-4-6a-s'), menge('netz-patchfeld-24-6a-s')]).toEqual([1, 1, 1]);
+    expect(n.stufe).toBe('ok');
+    const kabel = kabelPlanen(S, wegeBerechnen(S), stromkreiseBilden(S), rechnen(S).p, r).liste.find((x) => x.id === l(S, a.id).id)!;
+    expect(typenText(kabel.typen)).toBe('2 × Datenleitung Cat 7 S/FTP');
+    expect(kabel.d).toBeCloseTo(r.kabel!.durchmesser.daten * Math.SQRT2);
+  });
+  test('zu wenige Ports geben ein weiteres Patchfeld', () => {
+    const { S, p } = plan();
+    p.panel = 4;
+    expect(patchfelder(S, p).felder).toBe(2);
+    expect([portName(4, 4, 2), portName(5, 4, 2), portName(5, 24, 1)]).toEqual(['1.4', '2.1', '5']);
+    p.felder = 3;
+    expect(patchfelder(S, p).felder).toBe(3);
+  });
+  test('festgeschriebene Ports bleiben, wenn eine Dose wegfällt', () => {
+    const { S, p, a, b } = plan();
+    portsFestschreiben(S);
+    expect(projektLesen(JSON.parse(JSON.stringify(S)))).toEqual(S);
+    loeschen(S, a.id); aufraeumen(S);
+    expect(portBelegung(S, p.id).kupfer.map((x) => x.nr)).toEqual([3, 4, 5, 6]);
+    const c = dazu(S, 'daten', { s: 4 });
+    netzVerbinden(S);
+    expect(portBelegung(S, p.id).kupfer[0]).toMatchObject({ nr: 1, ziel: c.id });
+    nummernFreigeben(S);
+    expect(portBelegung(S, p.id).kupfer[0]).toMatchObject({ nr: 1, ziel: b.id });
+  });
+  test('Glasfaser: eigene Länge, eigenes Patchfeld, keine Trennung vom Strom nötig', () => {
+    const { S, p } = plan(), g = dazu(S, 'lwl', { s: 4 });
+    netzVerbinden(S);
+    const x = l(S, g.id);
+    expect(datenkabel(S, x)).toMatchObject({ lwl: true, typ: 'Glasfaserleitung OS2, 4 Fasern' });
+    expect(portBelegung(S, p.id).lwl.map((q) => q.nr)).toEqual([1, 2]);
+    expect(rechnen(S).m.positionen.map((q) => q.key)).toEqual(expect.arrayContaining(['netz-lwl', 'netz-patchfeld-lwl-12', 'netzleitung-glasfaserleitung-os2-4-fasern']));
+    expect(rechnen(S, { ...r, netz: { ...r.netz!, lwlLaenge: { os2: 0.1 } } }).n.je.get(x.id)![0].stufe).toBe('unzulaessig');
+    const { lwlLaenge: _, ...alt } = r.netz!;
+    expect(rechnen(S, { ...r, netz: alt }).n.je.get(x.id)![0]).toMatchObject({ stufe: 'pruefen' });
+    x.faser = 'om4';
+    dazu(S, 'lwl', { s: 5 });
+    netzVerbinden(S);
+    expect(texte(S)).toContain('Verschiedene Fasern');
+  });
+  test('schwächstes Teil, Schirm und Verbindung der Verteiler werden geprüft', () => {
+    const { S, p, a } = plan();
+    l(S, a.id).kat = '5e';
+    expect(texte(S)).toMatch(/pruefen: Die Leitung ist nur Cat 5e/);
+    delete p.geerdet;
+    expect(texte(S)).toContain('Potentialausgleich');
+    S.netzkabel!.schirm = 'utp';
+    expect(texte(S)).not.toContain('Potentialausgleich');
+    const q = dazu(S, 'patch', { s: 5 });
+    expect(texte(S)).toContain('Nicht alle Netzwerkverteiler');
+    expect(netzVerboten(S, p.id, q.id)).toBeNull();
+    S.netzleitungen!.push({ id: ++S.n, a: p.id, b: q.id, n: 3 });
+    expect(texte(S)).not.toContain('Nicht alle Netzwerkverteiler');
+    expect(portBelegung(S, q.id).kupfer).toHaveLength(3);
+    Object.assign(S.netzleitungen!.at(-1)!, { m: 'lwl' });
+    expect(portBelegung(S, q.id)).toMatchObject({ kupfer: [], lwl: [{ nr: 1 }, { nr: 2 }] });
+  });
+  test('Projekte ohne Leitungsarten bleiben, wie sie waren', () => {
+    const S = beispielProjekt();
+    S.netzGetrennt = true;
+    dazu(S, 'patch'); dazu(S, 'daten', { s: 3 });
+    netzVerbinden(S);
+    expect(rechnen(S).m.positionen.filter((q) => q.gruppe === 'Netz').map((q) => q.key)).toEqual(expect.arrayContaining(['netz-daten', 'netz-patch', 'netzleitung-daten']));
+    expect(rechnen(S).n.stufe).toBe('ok');
+    expect(datenVorgabe(S, 'daten')).toEqual({ ports: 2 });
+    expect(S.netzkabel).toBeUndefined();
+    const T = beispielProjekt();
+    datenVorgabe(T, 'patch');
+    expect(T.netzkabel).toEqual(VORGABE);
+  });
+  test('Unsinn wird nicht gelesen, Kunden sehen keine Portdaten', () => {
+    const { S, a } = plan();
+    portsFestschreiben(S);
+    expect(() => projektLesen({ ...S, netzkabel: { ...S.netzkabel, kat: '9' } })).toThrow();
+    expect(() => projektLesen({ ...S, netz: S.netz!.map((n) => (n.id === a.id ? { ...n, ports: 0 } : n)) })).toThrow();
+    const k = freigabeErstellen(S, r).kunde.projekt;
+    expect(JSON.stringify(k)).not.toMatch(/"ports?"|netzkabel/);
+    expect(() => projektLesen(JSON.parse(JSON.stringify(k)))).not.toThrow();
   });
 });

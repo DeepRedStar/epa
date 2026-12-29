@@ -147,7 +147,7 @@ export function aufraeumen(S: Projekt) {
   S.durchgaenge = S.durchgaenge?.filter((x) => orte.has(x.an) && (x.g == null || S.geschosse.some((g) => g.id === x.g)));
   if (!S.kanaele?.length) delete S.kanaele;
   if (!S.durchgaenge?.length) delete S.durchgaenge;
-  if (!S.netz?.length) delete S.netz;
+  if (!S.netz?.length) { delete S.netz; delete S.netzkabel; }
   if (!S.netzleitungen?.length) delete S.netzleitungen;
   if (!S.einbauten?.length) delete S.einbauten;
   if (!S.trassen?.length) delete S.trassen;

@@ -1,4 +1,5 @@
 /** Kabelnummern, Rohre und Kanäle: was wo liegt. */
+import { portsFestschreiben } from './datennetz';
 import type { Kanal, Leitung, Netzfamilie, Netzleitung, Projekt, Punkt } from './typen';
 import { auf, laenge } from './geometrie';
 import { geschoss, hoehenlagen } from './geschosse';
@@ -30,8 +31,9 @@ export function kabelnummern(S: Projekt, kreise: Stromkreise): Map<number, strin
 /** Hält die heutigen Nummern fest, damit sie bei späteren Änderungen bleiben */
 export function nummernFestschreiben(S: Projekt, nummern: Map<number, string>) {
   for (const c of [...S.cables, ...(S.netzleitungen ?? [])]) { const n = nummern.get(c.id); if (n) c.nr = n; }
+  portsFestschreiben(S);
 }
-export function nummernFreigeben(S: Projekt) { for (const c of [...S.cables, ...(S.netzleitungen ?? [])]) delete c.nr; }
+export function nummernFreigeben(S: Projekt) { for (const c of [...S.cables, ...(S.netzleitungen ?? [])]) delete c.nr; for (const l of S.netzleitungen ?? []) delete l.port; }
 
 /** Leitungen, die in einem Rohr oder Kanal liegen: gleiche Wand, gleiche Höhe, mindestens 10 cm gemeinsam. Im Schacht alle am Steigpunkt. */
 export function imKanal(S: Projekt, k: Kanal, wege: Map<number, Weg | null>): number[] {
