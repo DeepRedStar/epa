@@ -210,6 +210,8 @@ export interface KreisVorgaben {
   gleich?: number;
   /** Auslösekennlinie der Sicherung */
   kennlinie?: Kennlinie;
+  /** Mit Brandschutzschalter */
+  afdd?: true;
 }
 
 export interface Leitung {
@@ -310,6 +312,8 @@ export interface Beschriftung {
   p?: Punkt[];
   /** Fehlt sie, ist der Raum trocken */
   art?: Raumart;
+  /** Zusätzlicher Potentialausgleich im Bad */
+  pa?: 'ja' | 'entfaellt';
   /** Wofür der Raum da ist; fehlt sie, schlägt die App sie aus dem Namen vor */
   nutzung?: Raumnutzung;
   /** Höchste gleichzeitige Leistung im Raum in W; fehlt sie, gilt die Summe der Geräte */
@@ -435,6 +439,20 @@ export interface Netzgeraet {
 /** Verbindet Netzgeräte, Bustaster und beim Bus den Hauptverteiler */
 export interface Netzleitung { id: number; a: number; b: number; nr?: string; status?: Baustatus }
 
+/** Erdung, Potentialausgleich und Schutzgeräte der Anlage; was fehlt, ist offen */
+export interface Schutz {
+  erder?: 'fundament' | 'ring' | 'tiefe' | 'alt';
+  /** Hauptpotentialausgleich je Teil: verbunden oder nicht vorhanden */
+  pa?: Record<string, 'ja' | 'nein'>;
+  spd?: 'typ1' | 'typ2' | 'ohne';
+  spdGrund?: string;
+  /** Unterverteiler mit eigenem Überspannungsschutz */
+  spdUv?: number[];
+  /** Risikobewertung für Brandschutzschalter */
+  risiko?: 'afdd' | 'ohne';
+  risikoGrund?: string;
+}
+
 export interface Projekt {
   name: string;
   /** Von unten nach oben, mindestens eines */
@@ -452,6 +470,10 @@ export interface Projekt {
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
   einbauten?: Einbau[];
+  schutz?: Schutz;
+  /** Ausstattungsstufe zum Vergleich */
+  ausstattung?: 1 | 2 | 3;
+  barrierefrei?: true;
   kanaele?: Kanal[];
   durchgaenge?: Durchgang[];
   /** Ringlänge für die Bestellung in m, sonst 100 */

@@ -116,6 +116,8 @@ rechnet die App nicht und nennt den Fehler.
 | `pruefung` | Sollwerte im Prüfprotokoll: Schutzleiterwiderstand in Ω, Isolationswiderstand in MΩ, FI-Auslösezeit in ms, Vorschlag für die nächste Prüfung in Jahren. Darf in älteren Dateien fehlen |
 | `umgebung` | Schutzart je Raumart, Raumarten mit FI-Pflicht, Maße und Regeln der Schutzbereiche, Mindesttiefe für Erdkabel in m. Darf in älteren Dateien fehlen |
 | `schaltungen.teBusversorgung` | Platzbedarf der Bus-Spannungsversorgung in TE. Darf in älteren Dateien fehlen |
+| `schutz` | Abstand für weiteren Überspannungsschutz, Räume mit Brandschutzschalter, Platzbedarf. Darf fehlen |
+| `ausstattung` | Anschlüsse je Nutzung für drei Stufen, Höhen und Eckabstand für barrierefreies Planen. Darf fehlen |
 | `kabel` | Füllgrade für Rohr, Kanal und Rinne, Außendurchmesser der Leitungen. Darf in älteren Dateien fehlen |
 | `netz` | Höchstlängen für Datenleitung und Buslinie, Nutzungen mit Rauchwarnmelder. Darf in älteren Dateien fehlen |
 | `energie` | Grenzen für Spannungsanhebung in % und Schieflast der Einspeisung in VA. Darf in älteren Dateien fehlen |

@@ -79,6 +79,9 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
+  const pa = S.schutz ? Object.values(S.schutz.pa ?? {}).filter((x) => x === 'ja').length + S.labels.filter((l) => l.pa === 'ja').length : 0;
+  dazu('pa-schiene', 'Verteiler', 'Haupterdungsschiene', pa ? 1 : 0);
+  dazu('pa-anschluss', 'Verteiler', 'Anschlussklemme für Potentialausgleich', pa);
   // Klemmen und Kanäle
   const kabel = kabelPlanen(S, wege, stromkreiseBilden(S), p, r);
   for (const x of klemmenMaterial(kabel.klemmen.filter((s) => S.cables.some((c) => neu.has(c.id) && (c.a === s.id || c.b === s.id)))).values()) dazu(`klemme-${x.n}x${x.A}`, 'Geräte', `Verbindungsklemme, ${x.n} Leiter bis ${k(x.A)} mm²`, x.menge);

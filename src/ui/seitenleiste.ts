@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { ausstattungFelder, schutzEingabe, schutzFelderAnlage, schutzKlick, schutzZeile } from './schutz';
 import { brandFeld, durchfuehrungListe, kabelEingabe, kabelKlick, kabelLeiste, kabelToggle, kanalFelder, kanalTitel, nummerFeld, steigKanal } from './kabel';
 import { netzEingabe, netzFelder, netzKlick, netzleitungFelder, netzLeitungsliste, netzPruefliste, netzTitel, netzWahl, nutzungFeld } from './netz';
 import type { Aussenleiter, Geraet, Kennlinie, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
@@ -103,7 +104,7 @@ function kreisFelder(k: KreisPruefung) {
     feld('ktemp', 'Umgebung in °C', b.temp, 1, 90, 1),
     feld('khaeufung', 'Gehäufte Kreise', v.haeufung, 1, 50, 1, `aus Plan: ${k.haeufungPlan}`),
   ) + feld('kgleich', 'Gleichzeitigkeit (1 = alles zugleich an)', b.gleich, 0.05, 1)
-    + (k.kreis.speist == null ? auswahl('kkennlinie', 'Kennlinie der Sicherung', [['', k.kennlinie && !v.kennlinie ? `Auto (${k.kennlinie})` : 'Auto, bei Motoren nach Anlaufstrom'], ...KENNLINIEN.map((x): [string, string] => [x, x])], v.kennlinie) : '');
+    + (k.kreis.speist == null ? `<label class="chk"><input type="checkbox" id="f-afdd"${v.afdd ? ' checked' : ''}>Mit Brandschutzschalter</label>` + auswahl('kkennlinie', 'Kennlinie der Sicherung', [['', k.kennlinie && !v.kennlinie ? `Auto (${k.kennlinie})` : 'Auto, bei Motoren nach Anlaufstrom'], ...KENNLINIEN.map((x): [string, string] => [x, x])], v.kennlinie) : '');
 }
 
 /** Einbauort des gewählten Stromkreises im Verteiler */
@@ -258,7 +259,7 @@ const INHALT: Record<Schritt, () => string> = {
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
-    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen) + lastmanagementFeld() + anmeldeFelder();
+    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen) + lastmanagementFeld() + anmeldeFelder() + schutzFelderAnlage(meldungen);
     const reihen = Array.from({ length: Math.max(6, e.reihen) }, (_, i): [number, string] => [i + 1, `${i + 1} ${i ? 'Reihen' : 'Reihe'}`]);
     const zu = e.zuleitung == null ? null : z.pruefung!.kreise[e.zuleitung];
     return (z.pruefung!.verteiler.length > 1 ? `<h3 style="margin-top:0">${esc(e.name)}</h3>` : '') + '<p>Stromkreise auf einen anderen FI ziehen, oder antippen und hier zuordnen.</p>' + platzhalter()
@@ -275,8 +276,9 @@ const INHALT: Record<Schritt, () => string> = {
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
       + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
-      + umgebungListe(meldungen) + netzPruefliste(meldungen) + durchfuehrungListe()
+      + umgebungListe(meldungen) + netzPruefliste(meldungen) + durchfuehrungListe() + ausstattungFelder()
       + `<button class="row" data-hakzeigen><span>Hausanschluss${z.pruefung?.anschluss ? `<div class="stufe ${z.pruefung.anschluss.stufe}"><span>${STUFEN[z.pruefung.anschluss.stufe]}</span></div>` : '<small>noch nicht erfasst</small>'}</span><b>ansehen</b></button>`
+      + schutzZeile()
       + (z.pruefung?.anmeldungen.length ? `<button class="row" data-hakzeigen><span>Anmeldungen<small>${z.pruefung.anmeldungen.filter((a) => a.stand === 'offen').length} offen</small></span><b>ansehen</b></button>` : '')
       + stromkreise() + (verteiler(z.E) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
       + (offeneListe() || (z.S.cables.length ? '<p><b>Alle Geräte sind angeschlossen.</b></p>' : ''))
@@ -291,7 +293,7 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
@@ -324,7 +326,7 @@ export function seitenleiste() {
   if (z.nurLesen) {
     for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,textarea,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.act === 'drucken' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
+      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.act === 'drucken' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
@@ -377,6 +379,8 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.schutz) return schutzEingabe(el);
+  if (el.id === 'f-afdd') { aendern(() => { const c = S.cables.find((x) => x.id === z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1]?.kreis.wurzel); if (!c) return; const v = { ...c.kreis }; if ((el as HTMLInputElement).checked) v.afdd = true; else delete v.afdd; c.kreis = v; }); return; }
   if (el.dataset.kabel) return kabelEingabe(el);
   if (el.dataset.netz) return netzEingabe(el);
   if (el.dataset.umg) return umgebungEingabe(el);
@@ -536,6 +540,7 @@ export function seitenleisteStarten() {
     const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
+    else if (b.dataset.schutzact) schutzKlick(b.dataset.schutzact);
     else if (b.dataset.kabelact) kabelKlick(b);
     else if (b.dataset.netzact) netzKlick(b.dataset.netzact);
     else if (b.dataset.schalt) schaltKlick(b);

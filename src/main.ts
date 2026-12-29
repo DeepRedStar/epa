@@ -1,3 +1,4 @@
+import { ebenenStarten, ebenenZeichnen } from './ui/ebenen';
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
@@ -26,6 +27,7 @@ zeichnerSetzen(() => {
   berechnen();
   ansichtWaehlen(z.view);
   vorlageZeichnen();
+  ebenenZeichnen();
   planZeichnen();
   verteilerZeichnen();
   unterlagenZeichnen();
@@ -76,6 +78,7 @@ addEventListener('keydown', (e) => {
 });
 
 planStarten();
+ebenenStarten();
 seitenleisteStarten();
 verteilerplanStarten();
 startseiteStarten();

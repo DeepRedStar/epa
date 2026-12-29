@@ -1,4 +1,5 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
+import { schutzPruefen } from './schutz';
 import type { Aussenleiter, Baustatus, FiArt, Geraet, Hausanschluss, Kennlinie, KreisVorgaben, Projekt, Verlegeart, WandGeraet } from '../modell/typen';
 import type { Stromkreis, Stromkreise, Weg } from '../modell/leitungswege';
 import { geraet, geraetName, istVerteiler, verteiler } from '../modell/projekt';
@@ -11,7 +12,7 @@ import { anlaufPruefen, aufnahme, motorHinweise } from './motor';
 import { anschlussPruefen, fehlerfallPruefen, selektiv, type AnschlussPruefung, type Fehlerfall, type Leiterstroeme } from './anschluss';
 import type { Regeln } from './regeln';
 import { ohneSchaltung, relaisIn, schaltungenPruefen, type SchaltPruefung } from './schaltungen';
-import { kreisBerechnen, leistung, schlimmste, strom, zahlText, type Bedingungen, type KreisErgebnis, type Meldung, type TeilErgebnis, type Verbraucher } from './stromkreis';
+import { kreisBerechnen, leistung, schlimmste, strom, zahlText, type Bedingungen, type KreisErgebnis, type Meldung, type Stufe, type TeilErgebnis, type Verbraucher } from './stromkreis';
 import { verteilerPruefen, vKreise, type VerteilerErgebnis } from './verteiler';
 import { geraetLeistung, raumFaktor, raumlasten } from './raumlast';
 import { raumVon } from '../modell/raeume';
@@ -70,6 +71,8 @@ export interface Pruefung {
   zuteilung: Zuteilung[];
   anmeldungen: AnmeldePunkt[];
   netz: NetzErgebnis;
+  /** Erst wenn der Abschnitt erfasst ist */
+  schutz?: { meldungen: Meldung[]; stufe: Stufe };
 }
 
 /**
@@ -267,7 +270,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
   const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi ? g.kreise.map((k) => k.id) : []))));
   return {
     umgebung: umgebungPruefen(S, kreise, wege, fiKreise, r),
-    ...(anschluss ? { anschluss } : {}), zuteilung: zuteilen(S, r), anmeldungen: anmeldungen(S, r), netz: netzPruefen(S, r),
+    ...(anschluss ? { anschluss } : {}), zuteilung: zuteilen(S, r), anmeldungen: anmeldungen(S, r), netz: netzPruefen(S, r), ...(S.schutz ? { schutz: schutzPruefen(S, kreise, wege, r) } : {}),
     geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d))]]).filter((x) => x[1].length)),
     adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),
     kreise: ergebnis, leitungen: new Map(ergebnis.flatMap((e) => e.teile.map((t) => [t.id, t]))),

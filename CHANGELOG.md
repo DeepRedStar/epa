@@ -2,6 +2,17 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.24.0 – 2026-12-29
+
+Erdung, Schutzgeräte und Ausstattung. [Mehr dazu](docs/schutz.md)
+
+### Neu
+
+- Erder, Potentialausgleich, Überspannungsschutz und Brandschutzschalter mit Prüfung, Platz im Verteiler und Material
+- Vergleich der Ausstattung je Raum mit drei Stufen
+- Prüfung von Höhen und Abständen für barrierefreies Planen
+- Ebenen und Filter nach Stromkreis in Plan und 3D-Ansicht
+
 ## 0.23.0 – 2026-12-29
 
 Kabelmanagement (Paket I). [Mehr dazu](docs/kabel.md)

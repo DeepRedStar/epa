@@ -1,4 +1,5 @@
 /** 3D-Ansicht mit Three.js; fällt ohne WebGL still weg. */
+import { ebenenSicht } from './ebenen';
 import { FAMILIEN, familieVon, knoten, NETZ } from '../modell/netz';
 import { deckeSetzen } from './netz';
 import { blickSicht } from '../modell/bestand';
@@ -202,7 +203,7 @@ export function ansichtBauen() {
       } else { klotz(e.r, bad.hoehe, mat(0x2d86c9, 0.2)); klotz(bereichFlaeche(S, e, bad), bad.hoehe, mat(0x2d86c9, 0.12)); }
     }
 
-    for (const n of blickSicht(S, z.blick).netz ?? []) {
+    for (const n of ebenenSicht(blickSicht(S, z.blick)).netz ?? []) {
       const c = z.sel === n.id || z.from === n.id ? akzent : parseInt(FAMILIEN[NETZ[n.k].familie].farbe.slice(1), 16), w = n.w == null ? undefined : wand(S, n.w);
       const q = n.w == null ? new Mesh(new CylinderGeometry(0.09, 0.09, 0.05, 20), mat(c)) : quader(w!, n.s! - 0.06, n.s! + 0.06, n.h! - 0.06, n.h! + 0.06, 0.05, mat(c), n.d! * (dicke(w!) / 2 + 0.02));
       if (q) q.userData.d = n.id;
@@ -213,7 +214,7 @@ export function ansichtBauen() {
       g.add(k);
     }
     const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
-    for (const d of blickSicht(S, z.blick).devs) {
+    for (const d of ebenenSicht(blickSicht(S, z.blick)).devs) {
       const an = z.sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
       if (d.t === 'lamp') {
         const k = new Mesh(new SphereGeometry(0.15, 20, 14), new MeshBasicMaterial({ color: an ? akzent : 0xffd77a }));
@@ -243,7 +244,7 @@ export function ansichtBauen() {
     g.add(r);
   }
 
-  const B = blickSicht(z.S, z.blick), netzfarbe = new Map((B.netzleitungen ?? []).map((l) => [l.id, FAMILIEN[familieVon(z.S, l)].farbe]));
+  const B = ebenenSicht(blickSicht(z.S, z.blick)), netzfarbe = new Map((B.netzleitungen ?? []).map((l) => [l.id, FAMILIEN[familieVon(z.S, l)].farbe]));
   for (const c of [...B.cables, ...(B.netzleitungen ?? [])]) {
     const weg = z.wege.get(c.id) ?? z.netzwege.get(c.id);
     if (!weg) continue;

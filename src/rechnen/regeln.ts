@@ -129,6 +129,15 @@ export interface Regeln {
     /** Mindesttiefe für Erdkabel in m */
     erdtiefe: number;
   };
+  /** Schutzgeräte. Dieser und der nächste Abschnitt fehlen in Regeldateien, die älter als Version 0.24 sind. */
+  schutz?: { spdAbstand: number; afddNutzungen: Raumnutzung[]; teSpd1: number; teSpd2: number; teAfdd: number };
+  ausstattung?: {
+    stufen: [string, string, string];
+    /** Anzahl je Nutzung für die drei Stufen */
+    raeume: Partial<Record<Raumnutzung, Partial<Record<'socket' | 'lamp' | 'daten' | 'tv', [number, number, number]>>>>;
+    /** Bedienhöhe von und bis, Abstand zur Raumecke in m */
+    barrierefrei: { von: number; bis: number; ecke: number };
+  };
   /** Kabel in Rohren und Kanälen. Fehlt in Regeldateien, die älter als Version 0.23 sind. */
   kabel?: {
     /** Größter Anteil der lichten Fläche, der belegt sein darf */
@@ -267,6 +276,17 @@ export function regelnPruefen(x: unknown): Regeln {
       if (!Array.isArray(erlaubt[k])) fehler(`umgebung.bad.erlaubt.${k} muss eine Liste sein`);
       if (!(bad.ip as Record<string, unknown>)[k]) fehler(`umgebung.bad.ip.${k} fehlt`);
     }
+  }
+  if (r.schutz !== undefined) {
+    const s = objekt(r.schutz, 'schutz');
+    for (const k of ['spdAbstand', 'teSpd1', 'teSpd2', 'teAfdd']) zahl(s[k], 'schutz.' + k);
+    if (!Array.isArray(s.afddNutzungen)) fehler('schutz.afddNutzungen muss eine Liste sein');
+  }
+  if (r.ausstattung !== undefined) {
+    const a = objekt(r.ausstattung, 'ausstattung'), b = objekt(a.barrierefrei, 'ausstattung.barrierefrei');
+    if (!Array.isArray(a.stufen) || a.stufen.length !== 3 || a.stufen.some((x) => typeof x !== 'string')) fehler('ausstattung.stufen braucht drei Namen');
+    for (const [k, v] of Object.entries(objekt(a.raeume, 'ausstattung.raeume'))) for (const [art, n] of Object.entries(objekt(v, 'ausstattung.raeume.' + k))) if (!Array.isArray(n) || n.length !== 3 || n.some((x) => !Number.isInteger(x) || x < 0)) fehler(`ausstattung.raeume.${k}.${art} braucht drei ganze Zahlen`);
+    for (const k of ['von', 'bis', 'ecke']) zahl(b[k], 'ausstattung.barrierefrei.' + k);
   }
   if (r.kabel !== undefined) {
     const k = objekt(r.kabel, 'kabel'), f = objekt(k.fuellgrad, 'kabel.fuellgrad'), d = objekt(k.durchmesser, 'kabel.durchmesser');

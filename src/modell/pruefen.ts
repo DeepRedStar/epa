@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
 import { NETZ, NUTZUNGEN } from './netz';
@@ -100,7 +100,7 @@ const vorgabenLesen = (x: unknown): KreisVorgaben => {
   return {
     ...optional(o, 'A', z), ...optional(o, 'In', z), ...optional(o, 'verlegeart', (v) => einer<Verlegeart>(v, ['A2', 'B2', 'C'], was)),
     ...optional(o, 'temp', z), ...optional(o, 'haeufung', z), ...optional(o, 'gleich', (v) => zahl(v, was, 0, 1)),
-    ...optional(o, 'kennlinie', (v) => einer<Kennlinie>(v, ['B', 'C', 'D'], was)),
+    ...optional(o, 'kennlinie', (v) => einer<Kennlinie>(v, ['B', 'C', 'D'], was)), ...(o.afdd === true ? { afdd: true as const } : {}),
   };
 };
 const leitungLesen = (x: unknown): Leitung => {
@@ -113,7 +113,7 @@ const rechteckLesen = (v: unknown): Rechteck => {
 };
 const beschriftungLesen = (x: unknown): Beschriftung => {
   const o = obj(x, 'Raum');
-  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'nutzung', (v) => einer<Raumnutzung>(v, Object.keys(NUTZUNGEN) as Raumnutzung[], 'Raum')), ...optional(o, 'r', rechteckLesen), ...optional(o, 'p', umrissLesen), ...optional(o, 'art', (v) => einer(v, Object.keys(RAUMARTEN) as Raumart[], 'Raumart')), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
+  return { id: ganz(o.id, 'Raum'), g: ganz(o.g, 'Raum'), x: zahl(o.x, 'Raum'), y: zahl(o.y, 'Raum'), name: text(o.name, 'Raum'), ...optional(o, 'pa', (v) => einer(v, ['ja', 'entfaellt'] as const, 'Raum')), ...optional(o, 'nutzung', (v) => einer<Raumnutzung>(v, Object.keys(NUTZUNGEN) as Raumnutzung[], 'Raum')), ...optional(o, 'r', rechteckLesen), ...optional(o, 'p', umrissLesen), ...optional(o, 'art', (v) => einer(v, Object.keys(RAUMARTEN) as Raumart[], 'Raumart')), ...optional(o, 'max', (v) => zahl(v, 'Raum', 1, 100000)) };
 };
 const netzLesen = (x: unknown): Netzgeraet => {
   const o = obj(x, 'Netzgerät'), was = 'Netzgerät';
@@ -136,6 +136,14 @@ const kanalLesen = (x: unknown): Kanal => {
 const durchgangLesen = (x: unknown): Durchgang => {
   const o = obj(x, 'Durchführung'), was = 'Durchführung';
   return { an: ganz(o.an, was), ...optional(o, 'g', (v) => ganz(v, was)), art: einer(o.art, ['brandschott', 'abdichtung', 'luftdicht', 'ohne'] as const, was), ...optional(o, 'system', (v) => text(v, was, 300)), ...optional(o, 'fertig', (v) => text(v, was, 10)), ...optional(o, 'fotos', (v) => liste(v, was, vorlagenId, 20)) };
+};
+const schutzLesen = (x: unknown): Schutz => {
+  const o = obj(x, 'Schutz'), was = 'Schutz';
+  return {
+    ...optional(o, 'erder', (v) => einer(v, ['fundament', 'ring', 'tiefe', 'alt'] as const, was)), ...optional(o, 'spd', (v) => einer(v, ['typ1', 'typ2', 'ohne'] as const, was)), ...optional(o, 'risiko', (v) => einer(v, ['afdd', 'ohne'] as const, was)),
+    ...optional(o, 'pa', (v) => Object.fromEntries(Object.entries(obj(v, was)).filter(([k]) => /^[a-z]{1,20}$/.test(k)).map(([k, w]) => [k, einer(w, ['ja', 'nein'] as const, was)]))),
+    ...optional(o, 'spdGrund', (v) => text(v, was, 300)), ...optional(o, 'risikoGrund', (v) => text(v, was, 300)), ...optional(o, 'spdUv', (v) => liste(v, was, (y) => ganz(y, was))),
+  };
 };
 const einbauLesen = (x: unknown): Einbau => {
   const o = obj(x, 'Wanne oder Dusche'), was = 'Wanne oder Dusche', r = rechteckLesen(o.r);
@@ -240,6 +248,7 @@ export function projektLesen(x: unknown): Projekt {
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
+    ...optional(o, 'schutz', schutzLesen), ...optional(o, 'ausstattung', (v) => einer(v, [1, 2, 3] as const, 'Ausstattung')), ...(o.barrierefrei === true ? { barrierefrei: true as const } : {}),
     ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'gebinde', (v) => zahl(v, 'Ringlänge', 10, 5000)),
     ...optional(o, 'einbauten', (v) => liste(v, 'Einbauten', einbauLesen, 500)), ...optional(o, 'trassen', (v) => liste(v, 'Trassen', trasseLesen, 1000)),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),

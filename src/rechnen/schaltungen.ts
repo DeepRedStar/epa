@@ -1,4 +1,5 @@
 /** Prüft Schaltgruppen: Zusammensetzung, gemeinsamer Stromkreis und Belastung der Schalter. */
+import { schutzgeraete } from './schutz';
 import { istNeu } from '../modell/bestand';
 import type { Projekt, Schaltgruppe } from '../modell/typen';
 import type { Stromkreise } from '../modell/leitungswege';
@@ -20,16 +21,16 @@ export interface SchaltPruefung {
 }
 export interface Relais {
   /** Gehört zu mindestens einem neuen Gerät */
-  neu: boolean; key: 'stromstoss' | 'treppenlicht' | 'aktor' | 'antriebsaktor' | 'funkaktor' | 'funkantriebsaktor' | 'busversorgung'; name: string; kennung: string; te: number }
+  neu: boolean; key: 'stromstoss' | 'treppenlicht' | 'aktor' | 'antriebsaktor' | 'funkaktor' | 'funkantriebsaktor' | 'busversorgung' | 'spd-typ1' | 'spd-typ2' | 'afdd'; name: string; kennung: string; te: number }
 
 /** Kurzes Wort für die Aufschrift im Verteiler */
-export const relaisWort = (k: Relais['key']) => (k === 'treppenlicht' ? 'Zeit' : k === 'stromstoss' ? 'Stoß' : k === 'busversorgung' ? 'Netzteil' : 'Aktor');
+export const relaisWort = (k: Relais['key']) => (k === 'treppenlicht' ? 'Zeit' : k === 'stromstoss' ? 'Stoß' : k === 'busversorgung' ? 'Netzteil' : k === 'afdd' ? 'Brand' : k.startsWith('spd') ? 'Ableiter' : 'Aktor');
 
 export function relaisIn(S: Projekt, kreise: Stromkreise, verteiler: number, r: Regeln): Relais[] {
   // Der Bus braucht eine Spannungsversorgung, sie sitzt im Hauptverteiler
   const bus = S.gruppen.filter((g) => g.steuerung === 'bus'), haupt = S.devs.find((d) => d.id === verteiler)?.t === 'board';
   const versorgung: Relais[] = bus.length && haupt ? [{ key: 'busversorgung', name: 'Spannungsversorgung für den Bus', kennung: 'Bus', te: r.schaltungen?.teBusversorgung ?? 4, neu: bus.some((g) => relais(S, g, r).neu) }] : [];
-  return versorgung.concat(S.gruppen.flatMap((g) => {
+  return schutzgeraete(S, kreise, verteiler, r).concat(versorgung, S.gruppen.flatMap((g) => {
     const nr = (g.steuerung ? g.lasten : g.stellen).map((id) => kreise.vonGeraet.get(id)).find((x) => x != null);
     return (g.steuerung || mitTaster(g.art)) && nr != null && kreise.liste[nr].verteiler === verteiler ? [relais(S, g, r)] : [];
   }));

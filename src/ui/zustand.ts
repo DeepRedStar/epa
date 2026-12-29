@@ -69,6 +69,9 @@ export const z = {
   cam: { x: 4, y: 3, k: 60 },
   view: (innerWidth <= 620 ? 'plan' : 'both') as 'plan' | 'both' | 'd3',
   xray: true,
+  /** Ausgeblendete Ebenen und der einzige gezeigte Stromkreis */
+  aus: new Set<string>(),
+  nurKreis: null as number | null,
   undo: [] as string[],
   redo: [] as string[],
   // Berechnetes

@@ -1,4 +1,5 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
+import { ebenenSicht, zeigt } from './ebenen';
 import { KANALMASS } from '../modell/kabel';
 import { kanaeleSvg } from './grundriss';
 import { knoten, mitNetz, NETZ } from '../modell/netz';
@@ -65,7 +66,7 @@ export function einpassen() {
 }
 
 export function planZeichnen() {
-  const { cam, sel, drag, ptr, tool } = z, S = planSicht(), g0 = aktuell().id, k = cam.k;
+  const { cam, sel, drag, ptr, tool } = z, S = ebenenSicht(planSicht()), g0 = aktuell().id, k = cam.k;
   const bw = (svg.clientWidth || 1) / k, bh = (svg.clientHeight || 1) / k;
   svg.setAttribute('viewBox', `${cam.x - bw / 2} ${cam.y - bh / 2} ${bw} ${bh}`);
   let h = '', g = '';
@@ -91,10 +92,10 @@ export function planZeichnen() {
     if (!d) continue;
     const st = statusStrich(c.status, z.blick), art = st?.strich ? ` stroke-dasharray="${st.strich}"` : weg ? '' : ' stroke-dasharray=".12 .12"';
     h += `<path data-id="${c.id}" d="${d}" fill="none" stroke="transparent" stroke-width=".2"/><path d="${d}" fill="none" stroke="${st?.farbe ?? farbe(nr, '#7b878b')}" stroke-width="${sel === c.id ? 0.08 : 0.04}" stroke-linejoin="round" pointer-events="none"${art}/>`;
-    if (z.step === 'cables' || z.step === 'check') zeichen += pruefzeichen(c.id, zuege[0]);
+    if (zeigt('zeichen') && (z.step === 'cables' || z.step === 'check')) zeichen += pruefzeichen(c.id, zuege[0]);
   }
 
-  h += raeumeSvg(S, sel);
+  if (zeigt('namen')) h += raeumeSvg(S, sel);
   if (z.S.geschosse.length > 1 && z.step !== 'rooms' && z.step !== 'openings') h += steigSvg(z.S, sel);
   const offen = offeneGruppe(), inGruppe = offen && [...offen.stellen, ...offen.lasten];
   if (tool === 'schalt') h += schaltungenSvg(S, offen);
@@ -151,7 +152,7 @@ function fangen(p: Punkt): Punkt {
 }
 const netzDecke = () => z.tool === 'netz' && !!NETZ[z.netzArt].decke;
 function geraetBei(p: Punkt, netz = false): Geraet | undefined {
-  const S = planSicht();
+  const S = ebenenSicht(planSicht());
   return (netz ? mitNetz(S) : S).devs.map((d) => ({ d, l: abstand(p, symbolOrt(z.S, d)) })).filter((x) => x.l < Math.max(0.28, 18 / z.cam.k)).sort((a, b) => a.l - b.l)[0]?.d;
 }
 function treffer(e: PointerEvent, p: Punkt): number | null {
