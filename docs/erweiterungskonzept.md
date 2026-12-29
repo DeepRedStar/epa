@@ -29,7 +29,7 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | Sauna, Schwimmbad, eigener Lageplan |
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | **vorhanden** seit 0.20.0, siehe [Energie](energie.md) | Gleichstromseite, Rechnung im Ersatzbetrieb |
 | Sprechanlage, Rollladen, Smart-Home | **vorhanden** seit 0.21.0 und 0.22.0, siehe [Schaltungen](schaltungen.md) und [Datennetz](datennetz.md) | Programmierung, Stromversorgung über die Datenleitung |
-| Kabelmanagement | Leitungswege und Längen | Kabelliste, Kennzeichnung, Rohre und Kanäle |
+| Kabelmanagement | **vorhanden** seit 0.23.0, siehe [Kabelmanagement](kabel.md) | senkrechte Kanäle zu Geräten |
 | Bestandsaufnahme | **vorhanden** seit 0.16.0, Fotos und Arbeiten ohne Netz seit 0.17.0, siehe [Bestandsaufnahme](bestand.md) | – |
 | Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | wiederkehrende Prüfung als eigene Art |
 | Revisionssicherheit | **vorhanden** seit 0.18.0 | fachliche und rechtliche Bestätigung |
@@ -347,7 +347,7 @@ Jedes Paket ist für sich nutzbar. Aufwand ist eine grobe relative Einschätzung
 | F | Raumarten, Bad, Feuchträume, Außenanlagen, Lageplan (fertig bis auf Lageplan) | – | groß |
 | G | Wallbox, PV, Speicher, Wärmepumpe, Klima, Anmeldung (fertig) | B, C, Umbau auf mehrere Quellen | groß |
 | H | Rollladen, Sprechanlage, Smart-Home, Datennetz (fertig) | A | groß |
-| I | Kabelliste, Kennzeichnung, Trassen, Dosen | A | mittel |
+| I | Kabelliste, Kennzeichnung, Trassen, Dosen (fertig) | A | mittel |
 
 **Empfehlung:** A und B zuerst, weil fast alles andere darauf aufbaut. Danach C, D und E als zusammenhängender Weg von der
 Bestandsaufnahme bis zum Protokoll. Die Grundlagen der Revisionssicherheit entstehen mit E, das Löschverbot kann früher kommen.
@@ -365,7 +365,7 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 | Unterschrift | auf dem Bildschirm reicht, keine qualifizierte Signatur |
 | Baustelle ohne Netz | Bestandsaufnahme läuft ohne Verbindung weiter, auch bei kurzen Unterbrechungen |
 | Gebäudearten | zunächst nur Ein- und Mehrfamilienhäuser |
-| Kabelmanagement | auch Rohre, Kanäle und Dosen, nicht nur Kabelliste und Beschriftung |
+| Kabelmanagement | **vorhanden** seit 0.23.0, siehe [Kabelmanagement](kabel.md) | senkrechte Kanäle zu Geräten |
 
 ## Offene Entscheidungen
 

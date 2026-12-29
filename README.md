@@ -57,7 +57,8 @@ npm run dev
 | 13 | [Räume, Bäder, Außenbereich](docs/raeume.md), Erdkabel | fertig, mit Platzhalterwerten |
 | 14 | [Wallbox, Photovoltaik, Speicher](docs/energie.md), Lastmanagement, Anmeldungen | fertig, mit Platzhalterwerten |
 | 15 | [Rollladen, Smart-Home](docs/schaltungen.md), [Daten, Sprechanlage, Bus, Melder](docs/datennetz.md) | fertig, mit Platzhalterwerten |
-| ab 16 | [Erweiterungen](docs/erweiterungskonzept.md): Kabelmanagement, weitere Aspekte | Konzept |
+| 16 | [Kabelmanagement](docs/kabel.md): Kabelliste, Kanäle, Durchführungen, Etiketten | fertig, mit Platzhalterwerten |
+| ab 17 | [Erweiterungen](docs/erweiterungskonzept.md): weitere Aspekte | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).
@@ -83,6 +84,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Räume, Bäder und Außenbereich](docs/raeume.md)
 - [Energie](docs/energie.md)
 - [Daten, Sprechanlage, Bus und Melder](docs/datennetz.md)
+- [Kabelmanagement](docs/kabel.md)
 - [Protokolle und Nachweise](docs/protokolle.md)
 - [Erweiterungskonzept](docs/erweiterungskonzept.md)
 - [Rechenkern und Regeldatei](docs/rechenkern.md)

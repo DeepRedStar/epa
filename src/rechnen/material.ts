@@ -1,4 +1,7 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
+import { KANALARTEN, kanalLaenge } from '../modell/kabel';
+import { stromkreiseBilden } from '../modell/leitungswege';
+import { kabelPlanen, klemmenMaterial } from './kabel';
 import type { Geraet, Projekt, WandGeraet } from '../modell/typen';
 import type { Weg } from '../modell/leitungswege';
 import type { Pruefung } from './pruefung';
@@ -76,6 +79,10 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
+  // Klemmen und Kanäle
+  const kabel = kabelPlanen(S, wege, stromkreiseBilden(S), p, r);
+  for (const x of klemmenMaterial(kabel.klemmen.filter((s) => S.cables.some((c) => neu.has(c.id) && (c.a === s.id || c.b === s.id)))).values()) dazu(`klemme-${x.n}x${x.A}`, 'Geräte', `Verbindungsklemme, ${x.n} Leiter bis ${k(x.A)} mm²`, x.menge);
+  for (const q of S.kanaele ?? []) dazu(`kanal-${q.art}-${q.m.join('x')}${q.trenn ? '-t' : ''}`, 'Leitungen', `${KANALARTEN[q.art]} ${q.m.map(k).join(' × ')} mm innen${q.trenn ? ', mit Trennsteg' : ''}`, Math.ceil(kanalLaenge(S, q) * (q.n ?? 1) - 1e-6), 'm');
   const leuchten = jeIp(geraete.filter((d) => d.t === 'lamp'));
   dazu('leuchte', 'Geräte', 'Leuchtenanschluss', anzahl('lamp') - leuchten.reduce((s, x) => s + x[1], 0));
   for (const [ip, n] of leuchten) dazu(`leuchte-ip${ip}`, 'Geräte', `Leuchtenanschluss, Leuchte mit mindestens IP${ip}`, n);

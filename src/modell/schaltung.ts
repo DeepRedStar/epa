@@ -110,11 +110,8 @@ const imKreis = (S: Projekt, k: Stromkreis) => {
   return S.gruppen.map((g) => ({ g, stellen: g.stellen.filter((x) => da.has(x)), lasten: g.lasten.filter((x) => da.has(x)) }));
 };
 
-/**
- * Ein Leiter liegt in jeder Leitung, auf deren beiden Seiten er gebraucht wird. Weil ein Stromkreis ein Baum ist,
- * genügt es, je Leitung die Anschlussstellen dahinter zu zählen.
- */
-export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
+/** Welcher Leiter an welchen Geräten gebraucht wird, ohne Schutzleiter */
+export function leiterBedarf(S: Projekt, k: Stromkreis): [string, number[]][] {
   const V = k.verteiler, geraete = k.abschnitte.map((a) => geraet(S, a.nach)!), gruppen = imKreis(S, k).filter((x) => x.g.steuerung ? x.lasten.length : x.stellen.length), selbst = gruppen.filter((x) => !x.g.steuerung);
   const geschaltet = new Set(gruppen.flatMap(({ g, lasten }) => lasten.filter((id) => !g.halb?.includes(id)))), folgende = new Set(selbst.flatMap(({ g, stellen }) => (mitTaster(g.art) ? [] : stellen.slice(1))));
   const erste = new Set(selbst.flatMap(({ g, stellen }) => (mitTaster(g.art) ? stellen : stellen.slice(0, 1))));
@@ -140,6 +137,15 @@ export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
   const mehrere = sechs.size > 1;
   [...sechs].forEach((id, i) => { for (const l of ['U1', 'V1', 'W1', 'U2', 'V2', 'W2']) braucht(mehrere ? `${l} Motor ${i + 1}` : l, [V, id]); });
   braucht('N', [V, ...geraete.filter((d) => d.t !== 'dose' && !sechs.has(d.id) && (d.t !== 'switch' || (S.nSchalter && !sender.has(d.id)))).map((d) => d.id)]);
+  return leiter;
+}
+
+/**
+ * Ein Leiter liegt in jeder Leitung, auf deren beiden Seiten er gebraucht wird. Weil ein Stromkreis ein Baum ist,
+ * genügt es, je Leitung die Anschlussstellen dahinter zu zählen.
+ */
+export function adernErmitteln(S: Projekt, k: Stromkreis): string[][] {
+  const V = k.verteiler, leiter = leiterBedarf(S, k);
 
   const stelle = new Map(k.abschnitte.map((a, i) => [a.nach, i])), r = k.abschnitte.map((): string[] => []);
   for (const [name, ids] of leiter) {

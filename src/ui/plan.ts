@@ -1,4 +1,6 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
+import { KANALMASS } from '../modell/kabel';
+import { kanaeleSvg } from './grundriss';
 import { knoten, mitNetz, NETZ } from '../modell/netz';
 import { netzSvg } from './grundriss';
 import { deckeSetzen } from './netz';
@@ -81,7 +83,7 @@ export function planZeichnen() {
   for (const l of S.labels) if (l.r && sel === l.id) h += `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="var(--acc)" opacity=".14"/>`;
     else if (l.p && sel === l.id) h += `<path d="M${l.p.join('L')}Z" fill="var(--acc)" opacity=".14"/>`;
   h = h + aussenSvg(S) + waendeSvg(S, sel) + einbautenSvg(S, ['rooms', 'devices', 'check'].includes(z.step) ? z.regeln?.umgebung?.bad : undefined, sel);
-  if (z.step !== 'openings' && z.step !== 'import') h += trassenSvg(S, sel);
+  if (z.step !== 'openings' && z.step !== 'import') h += trassenSvg(S, sel) + (z.step === 'rooms' ? '' : kanaeleSvg(S, sel));
 
   let zeichen = '';
   for (const c of S.cables) {
@@ -164,6 +166,8 @@ function treffer(e: PointerEvent, p: Punkt): number | null {
   return (da.find((l) => l.art !== 'aussen') ?? da[0])?.id ?? null;
 }
 
+/** Wand, an der gerade ein Kanal gezogen wird */
+let kanalWand = 0;
 function druecken(e: PointerEvent) {
   if (e.button) return;
   const p = planPunkt(e), { tool, S } = z;
@@ -176,6 +180,13 @@ function druecken(e: PointerEvent) {
     return;
   }
   try { svg.setPointerCapture(e.pointerId); } catch { /* Zeiger schon losgelassen */ }
+  if (tool === 'kanal') {
+    const n = naechsteWand(S, z.g, p);
+    if (!n || n.dist > 0.5) return toast('Bitte an einer Wand beginnen.');
+    kanalWand = n.w.id;
+    z.drag = { k: 'wall', p: anStelle(n.w, n.s), q: anStelle(n.w, n.s) };
+    return;
+  }
   if (tool === 'room' || tool === 'wall' || tool === 'erd' || tool === 'wanne' || tool === 'dusche' || tool === 'aussen') {
     const q = tool === 'erd' ? trasseFangen(S, z.g, p) : fangen(p);
     z.drag = { k: tool === 'wall' || tool === 'erd' ? 'wall' : 'room', p: q, q: [...q] };
@@ -250,8 +261,8 @@ function bewegen(e: PointerEvent) {
     aufraeumen(z.S);
     berechnen();
   } else {
-    d.q = z.tool === 'erd' ? trasseFangen(z.S, z.g, p) : fangen(p);
-    if (d.k === 'wall' && z.tool !== 'erd') {
+    d.q = z.tool === 'kanal' ? (() => { const w = wand(z.S, kanalWand)!; return anStelle(w, auf(w, p).s); })() : z.tool === 'erd' ? trasseFangen(z.S, z.g, p) : fangen(p);
+    if (d.k === 'wall' && z.tool !== 'erd' && z.tool !== 'kanal') {
       // Fast waagerechte und senkrechte Wände gerade ziehen
       const x = Math.abs(d.q[0] - d.p[0]), y = Math.abs(d.q[1] - d.p[1]);
       if (y < x * 0.18) d.q[1] = d.p[1]; else if (x < y * 0.18) d.q[0] = d.p[0];
@@ -283,6 +294,10 @@ function loslassen(e: PointerEvent) {
     werkzeugWaehlen('select');
   } else if (d.k === 'wall') {
     if (abstand(d.p, d.q) < 0.2) return planZeichnen();
+    if (z.tool === 'kanal') {
+      const w = wand(z.S, kanalWand)!, [a, b] = [auf(w, d.p).s, auf(w, d.q).s].sort((x, y) => x - y);
+      return aendern(() => { z.sel = neueId(z.S); (z.S.kanaele ??= []).push({ id: z.sel, art: 'kanal', m: [...KANALMASS.kanal], w: w.id, a, b }); });
+    }
     if (z.tool === 'erd') { aendern(() => { z.sel = neueId(z.S); (z.S.trassen ??= []).push({ id: z.sel, g: z.g, a: d.p, b: d.q }); }); return; }
     aendern(() => { wandAnlegen(z.S, z.g, d.p, d.q); z.sel = (z.S.walls.at(-1) as Wand | undefined)?.id ?? null; });
   }

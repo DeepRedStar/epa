@@ -1,4 +1,5 @@
 /** Gemeinsamer Zustand der Oberfläche, Speicherung und Rückgängig. */
+import { kabelPlanen, type Kabelplan } from '../rechnen/kabel';
 import { netzWege } from '../rechnen/netz';
 import type { NetzArt } from '../modell/typen';
 import type { GeraeteVorlage, Projekt, Punkt } from '../modell/typen';
@@ -17,7 +18,7 @@ export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | '
 /** Messgerät der Firma, `bis` ist die nächste Kalibrierung */
 export interface Messgeraet { id: string; name: string; nr: string; bis: string }
 export type Werkzeug =
-  'netz' | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'aussen' | 'erd';
+  'netz' | 'kanal' | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'aussen' | 'erd';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
 export interface Konto { id?: string; name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string; pruefer?: boolean; qualifikation?: string }
@@ -84,6 +85,7 @@ export const z = {
   /** Dessen Ergebnis; alle stehen in z.pruefung.verteiler */
   verteiler: null as VerteilerPruefung | null,
   material: null as Materialliste | null,
+  kabel: null as Kabelplan | null,
 };
 
 /** Geschoss, an dem gearbeitet wird, und das Projekt mit nur diesem Geschoss */
@@ -109,6 +111,7 @@ export function berechnen() {
   z.kreise = stromkreiseBilden(z.E);
   z.pruefung = z.regeln && projektPruefen(z.E, z.wege, z.kreise, z.regeln);
   z.verteiler = z.pruefung && (z.pruefung.verteiler.find((v) => v.id === z.v) ?? z.pruefung.verteiler[0]);
+  z.kabel = z.pruefung && z.regeln && kabelPlanen(z.E, z.wege, z.kreise, z.pruefung, z.regeln);
   z.material = z.pruefung && z.regeln && materialErmitteln(z.E, z.wege, z.pruefung, z.regeln);
   const B = z.regeln && z.S.anschluss && z.S.devs.some(istDa) ? bestandProjekt(z.S) : null;
   z.heute = B && (projektPruefen(B, z.wege, stromkreiseBilden(B), z.regeln!).anschluss ?? null);

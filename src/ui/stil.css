@@ -135,6 +135,8 @@ dialog .platz ul,dialog details ul{margin:6px 0;padding-left:20px}dialog details
 .blatt .legende{display:flex;flex-wrap:wrap;gap:1mm 5mm;margin-top:2mm;font-size:8.5pt}.blatt .legende span{display:flex;align-items:center;gap:1.5mm}.blatt .legende svg{width:7mm;height:6mm}.blatt .legende i{width:3mm;height:3mm;border-radius:50%}
 .blatt table{width:100%;border-collapse:collapse;margin:2mm 0;font-variant-numeric:tabular-nums}.blatt th,.blatt td{text-align:left;padding:1.2mm 1.5mm;border-bottom:.2mm solid var(--line);vertical-align:top}.blatt .r{text-align:right;white-space:nowrap}.blatt .zwischen th{background:#eef1f1}.blatt tr{break-inside:avoid}
 .blatt footer{display:flex;justify-content:space-between;margin-top:auto;padding-top:3mm;font-size:8pt;color:var(--mute)}
+.blatt h3{font-size:12pt;margin:4mm 0 0}.blatt figcaption{font-size:8pt}
+.etiketten{display:grid;grid-template-columns:repeat(3,62mm)}.etiketten div{height:22mm;box-sizing:border-box;border:.2mm dashed var(--line);padding:1.5mm;display:flex;flex-direction:column;overflow:hidden;font-size:7.5pt;line-height:1.2;break-inside:avoid}.etiketten b{font-size:13pt}
 @page{size:A4;margin:12mm}
 @page quer{size:A4 landscape;margin:12mm}
 @media print{

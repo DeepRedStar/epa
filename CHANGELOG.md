@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.23.0 – 2026-12-29
+
+Kabelmanagement (Paket I). [Mehr dazu](docs/kabel.md)
+
+### Neu
+
+- Kabelnummern, Kabelliste, Etiketten und Export als CSV, auch für die Materialliste
+- Rohre, Kanäle und Schächte mit Füllgrad, Reserve und Trennsteg
+- Durchführungen durch Decken, Brandwände und ins Erdreich mit System, Datum und Fotos
+- Klemmenplan je Dose, Bestellung in Ringen mit Rest
+
+### Geändert
+
+- Die Materialliste enthält jetzt Verbindungsklemmen, Rohre und Kanäle
+
 ## 0.22.0 – 2026-12-29
 
 Daten, Fernsehen, Sprechanlage, Bus und Melder (Paket H, Teil 2). [Mehr dazu](docs/datennetz.md)

@@ -159,3 +159,11 @@ export function netzSvg(P: Projekt, S: Projekt, wege: Map<number, Weg | null>, g
 }
 /** Kürzel im Kasten, an der Decke im Kreis */
 export const netzSymbol = (k: NetzArt, c: string) => (NETZ[k].decke ? '<circle r=".17"' : '<rect x="-.17" y="-.13" width=".34" height=".26" rx=".03"') + ` fill="var(--paper)" stroke="${c}" stroke-width=".03"/><text y=".055" text-anchor="middle" font-size=".16" font-weight="700" stroke="none" fill="${c}">${NETZ[k].zeichen}</text>`;
+
+/** Rohre und Kanäle als breites Band auf der Wand */
+export const kanaeleSvg = (S: Projekt, sel: number | null = null) => (S.kanaele ?? []).map((k) => {
+  const w = wand(S, k.w!);
+  if (!w) return '';
+  const d = `M${anStelle(w, k.a!)}L${anStelle(w, k.b!)}`, c = sel === k.id ? 'var(--acc)' : 'var(--mute)';
+  return `<path data-id="${k.id}" d="${d}" stroke="${c}" stroke-opacity=".45" stroke-width=".2" fill="none"${k.art === 'rohr' ? ' stroke-linecap="round"' : ''}/>`;
+}).join('');

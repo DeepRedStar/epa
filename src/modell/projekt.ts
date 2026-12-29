@@ -1,4 +1,4 @@
-import type { Beschriftung, Einbau, Netzgeraet, Netzleitung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Trasse, Wand } from './typen';
+import type { Kanal, Beschriftung, Einbau, Netzgeraet, Netzleitung, Geraet, GeraetTyp, Projekt, Punkt, Rechteck, Trasse, Wand } from './typen';
 import { gruppenAufraeumen } from './schaltung';
 import { anStelle, auf, imVieleck, laenge, richtung, WANDDICKE } from './geometrie';
 
@@ -133,6 +133,17 @@ export function aufraeumen(S: Projekt) {
   for (const n of S.netz ?? []) if (n.w != null) klemmen(n as { w: number; s: number }, 0.05);
   const da = new Set([...S.devs, ...(S.netz ?? [])].map((x) => x.id));
   S.netzleitungen = S.netzleitungen?.filter((l) => da.has(l.a) && da.has(l.b));
+  // Verschwundene Orte nehmen Kanäle und Einträge zu Durchführungen mit; 0 ist der vorgeschlagene Steigpunkt
+  const orte = new Set([0, ...S.steig.map((s) => s.id), ...S.walls.map((w) => w.id), ...(S.trassen ?? []).map((t) => t.id)]);
+  S.kanaele = S.kanaele?.filter((k) => {
+    if (k.steig != null) return orte.has(k.steig);
+    const w = wand(S, k.w!);
+    if (w) { k.b = Math.min(k.b!, laenge(w)); k.a = Math.max(0, k.a!); }
+    return w && k.b! - k.a! > 0.1;
+  });
+  S.durchgaenge = S.durchgaenge?.filter((x) => orte.has(x.an) && (x.g == null || S.geschosse.some((g) => g.id === x.g)));
+  if (!S.kanaele?.length) delete S.kanaele;
+  if (!S.durchgaenge?.length) delete S.durchgaenge;
   if (!S.netz?.length) delete S.netz;
   if (!S.netzleitungen?.length) delete S.netzleitungen;
   if (!S.einbauten?.length) delete S.einbauten;
@@ -147,15 +158,15 @@ const aufRand = (r: Rechteck, p: Punkt) => {
   return innen && (Math.abs(p[0] - r[0]) < e || Math.abs(p[0] - r[2]) < e || Math.abs(p[1] - r[1]) < e || Math.abs(p[1] - r[3]) < e);
 };
 
-export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels' | 'steig' | 'einbauten' | 'trassen' | 'netz' | 'netzleitungen';
+export type Liste = 'walls' | 'opens' | 'devs' | 'cables' | 'labels' | 'steig' | 'einbauten' | 'trassen' | 'netz' | 'netzleitungen' | 'kanaele';
 export type Treffer =
   | { k: 'walls'; o: Wand } | { k: 'opens'; o: Projekt['opens'][number] } | { k: 'devs'; o: Geraet }
   | { k: 'cables'; o: Projekt['cables'][number] } | { k: 'labels'; o: Beschriftung } | { k: 'steig'; o: Projekt['steig'][number] }
-  | { k: 'einbauten'; o: Einbau } | { k: 'trassen'; o: Trasse } | { k: 'netz'; o: Netzgeraet } | { k: 'netzleitungen'; o: Netzleitung };
+  | { k: 'einbauten'; o: Einbau } | { k: 'trassen'; o: Trasse } | { k: 'netz'; o: Netzgeraet } | { k: 'netzleitungen'; o: Netzleitung } | { k: 'kanaele'; o: Kanal };
 
 export function finden(S: Projekt, id: number | null): Treffer | null {
   if (id == null) return null;
-  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels', 'steig', 'einbauten', 'trassen', 'netz', 'netzleitungen'] as const) {
+  for (const k of ['walls', 'opens', 'devs', 'cables', 'labels', 'steig', 'einbauten', 'trassen', 'netz', 'netzleitungen', 'kanaele'] as const) {
     const o = S[k]?.find((x) => x.id === id);
     if (o) return { k, o } as Treffer;
   }

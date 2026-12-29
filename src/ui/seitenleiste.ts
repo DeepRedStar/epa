@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { brandFeld, durchfuehrungListe, kabelEingabe, kabelKlick, kabelLeiste, kabelToggle, kanalFelder, kanalTitel, nummerFeld, steigKanal } from './kabel';
 import { netzEingabe, netzFelder, netzKlick, netzleitungFelder, netzLeitungsliste, netzPruefliste, netzTitel, netzWahl, nutzungFeld } from './netz';
 import type { Aussenleiter, Geraet, Kennlinie, KreisVorgaben, Leitung, Verlegeart } from '../modell/typen';
 import { geschoss, geschossAnlegen, geschossLoeschen, geschossVon, steigAnschluss, type Uebernahme } from '../modell/geschosse';
@@ -140,7 +141,7 @@ function ausgewaehlt() {
   switch (t.k) {
     case 'walls':
       titel = 'Wand';
-      h = feld('len', 'Länge in m, Wandmitte zu Wandmitte', laenge(t.o), 0.3, 50) + notiz('Alles dahinter rückt mit.');
+      h = feld('len', 'Länge in m, Wandmitte zu Wandmitte', laenge(t.o), 0.3, 50) + notiz('Alles dahinter rückt mit.') + brandFeld(t.o.brand);
       break;
     case 'opens':
       titel = t.o.t === 'door' ? 'Tür' : 'Fenster';
@@ -161,15 +162,16 @@ function ausgewaehlt() {
       const nicht = z.S.geschosse.filter((g) => !steigAnschluss(z.S, t.o, g.id));
       titel = 'Steigpunkt';
       h = notiz('Hier laufen Leitungen senkrecht durch die Decken.')
-        + (nicht.length ? `<p class="warn">Nicht erreicht: ${esc(nicht.map((g) => g.name).join(', '))}. Dort steht an dieser Stelle keine Wand, oder sie hat hier eine Tür oder ein Fenster.</p>` : '<p><b>Erreicht alle Geschosse.</b></p>');
+        + (nicht.length ? `<p class="warn">Nicht erreicht: ${esc(nicht.map((g) => g.name).join(', '))}. Dort steht an dieser Stelle keine Wand, oder sie hat hier eine Tür oder ein Fenster.</p>` : '<p><b>Erreicht alle Geschosse.</b></p>') + steigKanal(t.o.id);
       break;
     }
     case 'einbauten': titel = einbauName(t.o); h = einbauFeld(t.o); break;
     case 'trassen': titel = 'Erdtrasse'; h = trasseFelder(t.o, meldungen); break;
     case 'devs': titel = geraetName(t.o); h = geraetFelder(t.o); break;
     case 'netz': titel = netzTitel(t.o.id); h = netzFelder(t.o, meldungen); break;
-    case 'netzleitungen': titel = netzTitel(t.o.id); h = netzleitungFelder(t.o, meldungen); break;
-    case 'cables': titel = 'Leitung'; h = leitungFelder(t.o); break;
+    case 'netzleitungen': titel = netzTitel(t.o.id); h = nummerFeld(t.o) + netzleitungFelder(t.o, meldungen); break;
+    case 'cables': titel = 'Leitung'; h = nummerFeld(t.o) + leitungFelder(t.o); break;
+    case 'kanaele': titel = kanalTitel(t.o); h = kanalFelder(t.o, meldungen); break;
   }
   const st = t.k === 'devs' || t.k === 'cables' || t.k === 'netz' || t.k === 'netzleitungen' ? t.o.status : undefined, zurueck = !z.S.aufnahme && (st === 'bestand' || st === 'aendern');
   return `<section><h2>${esc(titel)}</h2>${statusFeld(t.o.id)}${h}${t.k === 'devs' || t.k === 'cables' || t.k === 'labels' || t.k === 'netz' || t.k === 'netzleitungen' ? befundeAn(t.o.id) : ''}<button id="del">${raum ? 'Raum löschen' : zurueck ? 'Zurückbauen' : 'Löschen'}</button></section>`;
@@ -252,7 +254,7 @@ const INHALT: Record<Schritt, () => string> = {
   cables: () => bestandLeiste() + '<p>Zwei Geräte nacheinander antippen, die App sucht den kürzesten Weg. Oder alles auf einmal verbinden:</p>'
     + (!verteiler(z.E) ? '<p class="warn">Es fehlt noch ein Verteiler (Schritt Geräte).</p>'
       : offeneGeraete().length ? '<button class="go" data-act="auto">Offene Geräte zum Verteiler führen</button>' + notiz(z.S.devs.some((d) => d.t === 'sub') ? 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene, zum nächsten Verteiler im selben Geschoss, sonst zum Hauptverteiler.' : 'Jede Schaltung bekommt eine gemeinsame Leitung, jedes übrige Gerät eine eigene.') : '')
-    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe() + netzLeitungsliste(),
+    + steigHinweis() + klemmFelder() + platzhalter() + raumListe() + stromkreise() + offeneListe() + netzLeitungsliste() + kabelLeiste(),
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
@@ -273,7 +275,7 @@ const INHALT: Record<Schritt, () => string> = {
       + (kreise.length ? `<div class="stufe ${stufe}"><span><b>${n ? `${n} von ${kreise.length} Stromkreisen ansehen` : 'Überlastschutz und Spannungsfall passen'}</b></span></div>` : '')
       + (z.pruefung?.verteiler ?? []).filter((v) => v.gruppen.length).map((v) => `<div class="stufe ${v.stufe}"><span><b>${esc(v.name)}: ${STUFEN[v.stufe]}</b></span></div>`).join('')
       + ((z.pruefung?.schaltungen.some((x) => x.stufe !== 'ok') || z.pruefung?.ohneSchaltung.length) ? '<h3>Schaltungen</h3>' + gruppenListe() + meldungen(z.pruefung.ohneSchaltung) : '')
-      + umgebungListe(meldungen) + netzPruefliste(meldungen)
+      + umgebungListe(meldungen) + netzPruefliste(meldungen) + durchfuehrungListe()
       + `<button class="row" data-hakzeigen><span>Hausanschluss${z.pruefung?.anschluss ? `<div class="stufe ${z.pruefung.anschluss.stufe}"><span>${STUFEN[z.pruefung.anschluss.stufe]}</span></div>` : '<small>noch nicht erfasst</small>'}</span><b>ansehen</b></button>`
       + (z.pruefung?.anmeldungen.length ? `<button class="row" data-hakzeigen><span>Anmeldungen<small>${z.pruefung.anmeldungen.filter((a) => a.stand === 'offen').length} offen</small></span><b>ansehen</b></button>` : '')
       + stromkreise() + (verteiler(z.E) ? '' : '<p class="warn">Es fehlt ein Verteiler.</p>')
@@ -289,9 +291,10 @@ const INHALT: Record<Schritt, () => string> = {
     const haken = (k: keyof typeof auswahlDruck, t: string) => `<label class="chk"><input type="checkbox" id="dr-${k}" data-druck="${k}"${auswahlDruck[k] ? ' checked' : ''}>${t}</label>`;
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
-      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
+      + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
+      + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
       + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>`;
   },
 };
@@ -374,6 +377,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.kabel) return kabelEingabe(el);
   if (el.dataset.netz) return netzEingabe(el);
   if (el.dataset.umg) return umgebungEingabe(el);
   if (el.dataset.best) return bestandEingabe(el);
@@ -521,7 +525,7 @@ export function seitenleisteStarten() {
   const panel = $('panel');
   panel.addEventListener('pointerdown', (e) => { gedrueckt = !!(e.target as Element).closest('button'); }, true);
   for (const art of ['pointerup', 'pointercancel']) addEventListener(art, () => { if (gedrueckt) { gedrueckt = false; planen(); } }, true);
-  panel.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.dataset.merk === 'raeume') raumListeOffen = d.open; }, true);
+  panel.addEventListener('toggle', (e) => { const d = e.target as HTMLDetailsElement; if (d.dataset.merk === 'raeume') raumListeOffen = d.open; else if (d.dataset.merk) kabelToggle(d.dataset.merk, d.open); }, true);
   panel.addEventListener('change', (e) => {
     // Erst nach dem Fokuswechsel neu zeichnen, damit die Tabulatortaste weiterspringt
     verzoegern = true;
@@ -532,6 +536,7 @@ export function seitenleisteStarten() {
     const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
+    else if (b.dataset.kabelact) kabelKlick(b);
     else if (b.dataset.netzact) netzKlick(b.dataset.netzact);
     else if (b.dataset.schalt) schaltKlick(b);
     else if (b.dataset.bestact) bestandKlick(b);

@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
 import { NETZ, NUTZUNGEN } from './netz';
@@ -27,7 +27,7 @@ const punkt = (v: unknown, was: string): Punkt => (Array.isArray(v) && v.length 
 const optional = <K extends string, T>(o: Obj, k: K, f: (v: unknown) => T): { [P in K]?: T } => (o[k] == null ? {} : ({ [k]: f(o[k]) } as { [P in K]?: T }));
 
 const wandLesen = (x: unknown): Wand => {
-  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)) };
+  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)), ...(o.brand === true ? { brand: true as const } : {}) };
   return Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]) > 0 ? w : fehler('Wand ohne Länge');
 };
 const hoehenLesen = (v: unknown): [number, number] => {
@@ -105,7 +105,7 @@ const vorgabenLesen = (x: unknown): KreisVorgaben => {
 };
 const leitungLesen = (x: unknown): Leitung => {
   const o = obj(x, 'Leitung');
-  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'kreis', vorgabenLesen), ...statusLesen(o) };
+  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'nr', (v) => text(v, 'Leitung', 20)), ...optional(o, 'kreis', vorgabenLesen), ...statusLesen(o) };
 };
 const rechteckLesen = (v: unknown): Rechteck => {
   const r = liste(v, 'Raum', (z) => zahl(z, 'Raum'), 4);
@@ -123,7 +123,20 @@ const netzLesen = (x: unknown): Netzgeraet => {
     ...(o.kamera === true ? { kamera: true as const } : {}), ...(o.geklaert === true ? { geklaert: true as const } : {}),
   };
 };
-const netzleitungLesen = (x: unknown): Netzleitung => { const o = obj(x, 'Netzleitung'), was = 'Netzleitung'; return { id: ganz(o.id, was), a: ganz(o.a, was), b: ganz(o.b, was), ...statusLesen(o) }; };
+const netzleitungLesen = (x: unknown): Netzleitung => { const o = obj(x, 'Netzleitung'), was = 'Netzleitung'; return { id: ganz(o.id, was), a: ganz(o.a, was), b: ganz(o.b, was), ...optional(o, 'nr', (v) => text(v, was, 20)), ...statusLesen(o) }; };
+const kanalLesen = (x: unknown): Kanal => {
+  const o = obj(x, 'Kanal'), was = 'Kanal', art = einer(o.art, ['rohr', 'kanal', 'rinne'] as const, was), m = liste(o.m, was, (v) => zahl(v, was, 1, 1000), 2);
+  if (m.length !== (art === 'rohr' ? 1 : 2)) fehler(was);
+  const k: Kanal = {
+    id: ganz(o.id, was), art, m, ...optional(o, 'n', (v) => ganz(v, was)), ...(o.trenn === true ? { trenn: true as const } : {}), ...(o.unten === true ? { unten: true as const } : {}), ...optional(o, 'reserve', (v) => zahl(v, was, 0, 90)),
+    ...(o.steig != null ? { steig: ganz(o.steig, was) } : { w: ganz(o.w, was), a: zahl(o.a, was), b: zahl(o.b, was) }),
+  };
+  return (k.n ?? 1) >= 1 && (k.steig != null || k.a! < k.b!) ? k : fehler(was);
+};
+const durchgangLesen = (x: unknown): Durchgang => {
+  const o = obj(x, 'Durchführung'), was = 'Durchführung';
+  return { an: ganz(o.an, was), ...optional(o, 'g', (v) => ganz(v, was)), art: einer(o.art, ['brandschott', 'abdichtung', 'luftdicht', 'ohne'] as const, was), ...optional(o, 'system', (v) => text(v, was, 300)), ...optional(o, 'fertig', (v) => text(v, was, 10)), ...optional(o, 'fotos', (v) => liste(v, was, vorlagenId, 20)) };
+};
 const einbauLesen = (x: unknown): Einbau => {
   const o = obj(x, 'Wanne oder Dusche'), was = 'Wanne oder Dusche', r = rechteckLesen(o.r);
   return { id: ganz(o.id, was), g: ganz(o.g, was), t: einer(o.t, ['wanne', 'dusche'] as const, was), r: r[0] < r[2] && r[1] < r[3] ? r : fehler(was), ...(o.offen === true ? { offen: true as const } : {}) };
@@ -227,6 +240,7 @@ export function projektLesen(x: unknown): Projekt {
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
+    ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'gebinde', (v) => zahl(v, 'Ringlänge', 10, 5000)),
     ...optional(o, 'einbauten', (v) => liste(v, 'Einbauten', einbauLesen, 500)), ...optional(o, 'trassen', (v) => liste(v, 'Trassen', trasseLesen, 1000)),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
     ...optional(o, 'rundgang', (v) => liste(v, 'Rundgang', (x) => text(x, 'Rundgang', 20), 1000)),
@@ -237,13 +251,14 @@ export function projektLesen(x: unknown): Projekt {
     ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
-  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? [], S.kanaele ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
   const geschosse = new Set(S.geschosse.map((g) => g.id));
   if (!geschosse.size || [...S.walls, ...S.labels, ...(S.einbauten ?? []), ...(S.trassen ?? []), ...(S.netz ?? []).filter((n) => n.w == null).map((n) => ({ g: n.g! })), ...S.devs.filter((d) => d.t === 'lamp')].some((e) => !geschosse.has(e.g))) fehler('Geschoss fehlt');
   // Verweise ins Leere würden die Darstellung abbrechen
   if (S.opens.some((e) => !waende.has(e.w)) || S.devs.some((d) => d.t !== 'lamp' && !waende.has(d.w)) || S.netz?.some((n) => n.w != null && !waende.has(n.w))) fehler('Wand fehlt');
+  if (S.kanaele?.some((k) => (k.steig != null ? !S.steig.some((s) => s.id === k.steig) : !waende.has(k.w!)))) fehler('Wand fehlt');
   const netz = new Set([...geraete, ...(S.netz ?? []).map((n) => n.id)]);
   if (S.netzleitungen?.some((l) => !netz.has(l.a) || !netz.has(l.b) || l.a === l.b)) fehler('Netzgerät fehlt');
   if (S.cables.some((c) => !geraete.has(c.a) || !geraete.has(c.b))) fehler('Gerät fehlt');

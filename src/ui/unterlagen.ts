@@ -1,4 +1,6 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { etiketten, kabelBlaetter } from './kabel';
+import { kanaeleSvg } from './grundriss';
 import { FAMILIEN, familieVon, istBustaster, NETZ } from '../modell/netz';
 import { netzSvg, netzSymbol } from './grundriss';
 import type { NetzArt } from '../modell/typen';
@@ -28,7 +30,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, bestand: true, anschluss: true, schaltungen: true, gross: true, energie: true, material: true, preise: false };
+export const auswahlDruck = { plan: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, gross: true, energie: true, material: true, preise: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -75,7 +77,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
     const [x, y] = d.t === 'lamp' ? [d.x, d.y + 0.2 + pt(8)] : symbolOrt(S, d, 0.36 + pt(3));
     return `<text x="${x}" y="${y + pt(2.6)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="${farbe(nr, 'var(--ink)')}" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${text}</text>`;
   }).join('');
-  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${raus ? '' : aussenSvg(S)}${waendeSvg(S)}${einbautenSvg(S, undefined)}${raus ? '' : trassenSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${netz ? netzSvg(z.S, S, z.netzwege, f.id) : ''}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
+  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${raus ? '' : aussenSvg(S)}${waendeSvg(S)}${einbautenSvg(S, undefined)}${raus ? '' : trassenSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${raus || netz ? '' : kanaeleSvg(S)}${netz ? netzSvg(z.S, S, z.netzwege, f.id) : ''}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
 
   const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
   const eintrag = (bild: string, name: string, h: number) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${bild}</svg>${name}${h ? `, ${meter(h)}` : ''}</span>`;
@@ -191,7 +193,9 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
     ...(auswahlDruck.gross && z.E.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.energie && hatEnergie() ? [{ titel: 'Energie und Anmeldungen', inhalt: energieInhalt() }] : []),
+    ...(auswahlDruck.kabel ? kabelBlaetter() : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
+    ...(auswahlDruck.etiketten ? etiketten() : []),
   ];
   const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung, ...(pruefung.anschluss ? [pruefung.anschluss] : [])].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
   const warnung = [

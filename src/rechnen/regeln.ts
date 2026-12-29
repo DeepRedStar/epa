@@ -2,7 +2,7 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
-import type { GeraetTyp, Kennlinie, Raumart, Raumnutzung, Verlegeart } from '../modell/typen';
+import type { GeraetTyp, Kennlinie, Raumart, Kanal, Raumnutzung, Verlegeart } from '../modell/typen';
 
 export const VERLEGEARTEN: Verlegeart[] = ['A2', 'B2', 'C'];
 
@@ -128,6 +128,13 @@ export interface Regeln {
     };
     /** Mindesttiefe für Erdkabel in m */
     erdtiefe: number;
+  };
+  /** Kabel in Rohren und Kanälen. Fehlt in Regeldateien, die älter als Version 0.23 sind. */
+  kabel?: {
+    /** Größter Anteil der lichten Fläche, der belegt sein darf */
+    fuellgrad: Record<Kanal['art'], number>;
+    /** Außendurchmesser in mm, Schlüssel wie 3x1.5 oder Netz wie daten */
+    durchmesser: Record<string, number>;
   };
   /** Daten, Bus und Melder. Fehlt in Regeldateien, die älter als Version 0.22 sind. */
   netz?: {
@@ -260,6 +267,11 @@ export function regelnPruefen(x: unknown): Regeln {
       if (!Array.isArray(erlaubt[k])) fehler(`umgebung.bad.erlaubt.${k} muss eine Liste sein`);
       if (!(bad.ip as Record<string, unknown>)[k]) fehler(`umgebung.bad.ip.${k} fehlt`);
     }
+  }
+  if (r.kabel !== undefined) {
+    const k = objekt(r.kabel, 'kabel'), f = objekt(k.fuellgrad, 'kabel.fuellgrad'), d = objekt(k.durchmesser, 'kabel.durchmesser');
+    for (const a of ['rohr', 'kanal', 'rinne']) zahl(f[a], 'kabel.fuellgrad.' + a);
+    for (const a of Object.keys(d)) zahl(d[a], 'kabel.durchmesser.' + a);
   }
   if (r.netz !== undefined) {
     const n = objekt(r.netz, 'netz');

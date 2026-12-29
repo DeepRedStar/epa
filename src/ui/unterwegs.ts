@@ -62,4 +62,4 @@ export const kontoMerken = (k: Konto) => merken('konto', k).catch(() => {});
 export const kontoHolen = () => holen<Konto>('konto').catch(() => undefined);
 
 /** Alle Dateien, auf die ein Projekt verweist: Pläne der Geschosse und Fotos */
-export const dateienVon = (S: Projekt) => [...S.geschosse.flatMap((g) => (g.bg ? [g.bg.id] : [])), ...(S.befunde ?? []).flatMap((b) => b.fotos ?? [])];
+export const dateienVon = (S: Projekt) => [...S.geschosse.flatMap((g) => (g.bg ? [g.bg.id] : [])), ...(S.befunde ?? []).flatMap((b) => b.fotos ?? []), ...(S.durchgaenge ?? []).flatMap((x) => x.fotos ?? [])];

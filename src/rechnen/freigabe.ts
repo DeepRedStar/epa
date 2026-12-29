@@ -4,6 +4,7 @@ import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
 import { aufNeuenStand } from '../modell/geschosse';
 import { BEFUNDE, befundeSortiert, ergebnisProjekt } from '../modell/bestand';
 import { geraet, geraetName, verteiler } from '../modell/projekt';
+import { kabelPlanen } from './kabel';
 import { materialErmitteln, type Position } from './material';
 import { projektPruefen } from './pruefung';
 import type { Regeln } from './regeln';
@@ -19,7 +20,7 @@ export interface Kundenstand {
 export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundenstand; hinweise: string[] } {
   const alles = aufNeuenStand(daten), S = ergebnisProjekt(alles);
   const wege = wegeBerechnen(S), kreise = stromkreiseBilden(S), p = projektPruefen(S, wege, kreise, r);
-  const m = materialErmitteln(S, wege, p, r);
+  const m = materialErmitteln(S, wege, p, r), kabel = kabelPlanen(S, wege, kreise, p, r);
   const offen = (ms: { stufe: string; text: string }[]) => ms.filter((x) => x.stufe !== 'ok').map((x) => x.text);
   const hinweise = [
     ...(verteiler(S) ? [] : ['Es fehlt ein Verteiler.']),
@@ -31,6 +32,8 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...befundeSortiert(alles).filter((b) => !b.erledigt && (b.stufe === 'gefahr' || b.stufe === 'mangel')).map((b) => `Offener Befund, ${BEFUNDE[b.stufe]}: ${b.text}`),
     ...[...p.umgebung].flatMap(([id, u]) => { const d = geraet(S, id); return offen(u.meldungen).map((t) => `${d ? geraetName(d) : 'Erdtrasse'}: ${t}`); }),
     ...offen([...p.netz.meldungen, ...[...p.netz.je.values()].flat()]).map((t) => `Daten und Melder: ${t}`),
+    ...offen(kabel.kanaele.flatMap((x) => x.meldungen)).map((t) => `Rohre und Kanäle: ${t}`),
+    ...(kabel.durchfuehrungen.some((x) => x.pflicht && !x.eintrag) ? ['Durchführungen: Für eine Brandwand ist noch kein Brandschott vorgesehen.'] : []),
     ...m.hinweise,
   ];
   const projekt: Projekt = {

@@ -27,6 +27,8 @@ export interface Wand {
   b: Punkt;
   /** Wanddicke, sonst gilt WANDDICKE */
   t?: number;
+  /** Brandwand oder Wohnungstrennwand: Durchführungen brauchen ein Brandschott */
+  brand?: true;
 }
 
 export interface Oeffnung {
@@ -215,6 +217,8 @@ export interface Leitung {
   status?: Baustatus;
   a: number;
   b: number;
+  /** Festgeschriebene Kabelnummer */
+  nr?: string;
   /** Nur an der ersten Leitung ab Verteiler: Vorgaben für den ganzen Stromkreis */
   kreis?: KreisVorgaben;
 }
@@ -264,6 +268,34 @@ export interface Trasse {
   rohr?: true;
   /** Liegt mit Wasser, Gas oder Ähnlichem in einem Graben */
   mit?: true;
+}
+
+/** Rohr, Kanal oder Rinne: waagerecht an einer Wand (w, a bis b) oder senkrecht am Steigpunkt */
+export interface Kanal {
+  id: number;
+  art: 'rohr' | 'kanal' | 'rinne';
+  /** Lichtes Maß in mm: Innendurchmesser oder Breite und Höhe */
+  m: number[];
+  /** Anzahl nebeneinander */
+  n?: number;
+  w?: number; a?: number; b?: number;
+  /** In der unteren statt der oberen Zone */
+  unten?: true;
+  steig?: number;
+  trenn?: true;
+  /** Freizuhaltender Anteil in % */
+  reserve?: number;
+}
+/** Was zu einer Durchführung festgehalten ist. `an` ist Steigpunkt, Erdtrasse oder Wand, `g` das Geschoss unter der Decke. */
+export interface Durchgang {
+  an: number;
+  g?: number;
+  art: 'brandschott' | 'abdichtung' | 'luftdicht' | 'ohne';
+  /** System und Zulassung oder Begründung */
+  system?: string;
+  /** JJJJ-MM-TT, wenn ausgeführt */
+  fertig?: string;
+  fotos?: string[];
 }
 
 export interface Beschriftung {
@@ -401,7 +433,7 @@ export interface Netzgeraet {
   geklaert?: true;
 }
 /** Verbindet Netzgeräte, Bustaster und beim Bus den Hauptverteiler */
-export interface Netzleitung { id: number; a: number; b: number; status?: Baustatus }
+export interface Netzleitung { id: number; a: number; b: number; nr?: string; status?: Baustatus }
 
 export interface Projekt {
   name: string;
@@ -420,6 +452,10 @@ export interface Projekt {
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
   einbauten?: Einbau[];
+  kanaele?: Kanal[];
+  durchgaenge?: Durchgang[];
+  /** Ringlänge für die Bestellung in m, sonst 100 */
+  gebinde?: number;
   netz?: Netzgeraet[];
   netzleitungen?: Netzleitung[];
   /** Starkstrom und Netz werden getrennt verlegt */
