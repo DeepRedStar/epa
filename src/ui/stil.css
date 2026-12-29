@@ -178,3 +178,7 @@ a.knopf{display:grid;place-items:center;min-height:44px;border:1px solid var(--l
 #grenz fieldset{border:0;padding:0;margin:14px 0}#grenz legend{padding:0;margin-bottom:4px;font-weight:500}#grenz fieldset table{max-width:340px}#grenz .breit{overflow-x:auto}#grenz .breit table{min-width:760px}#grenz td{padding:2px}#grenz th{font-size:13px;text-align:left;padding:2px 4px}#grenz td input{padding:6px;min-height:40px}
 #grenz .best{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);font-weight:500}
 @media(max-width:620px){#grenz .feld,#grenz .feld.lang{grid-template-columns:minmax(0,1fr) 110px}#grenz .feld.lang{grid-template-columns:1fr}}
+.rueck{margin:24px 0 0}.rueck button{background:none;border:0;padding:0;min-height:44px;color:var(--mute);text-decoration:underline;font-size:14px}
+dialog textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px}
+dialog a.knopf{margin:0}
+@media(max-width:700px){#home .new{grid-template-columns:minmax(0,1fr)}#home .new button{min-height:0}}

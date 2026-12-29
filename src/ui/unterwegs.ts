@@ -2,7 +2,7 @@
  * Arbeiten ohne Netz: Geöffnete Server-Projekte liegen samt Dateien auch auf diesem Gerät. Was ohne Verbindung
  * geändert wird, bleibt hier als „offen“ stehen, bis der Server es angenommen hat.
  */
-import type { Projekt } from '../modell/typen';
+import { dateienVon } from '../modell/projektdatei';
 import { alle, holen, merken, schluessel, vergessen } from './speicher';
 import type { Konto, VorlagenDatei } from './zustand';
 
@@ -62,4 +62,4 @@ export const kontoMerken = (k: Konto) => merken('konto', k).catch(() => {});
 export const kontoHolen = () => holen<Konto>('konto').catch(() => undefined);
 
 /** Alle Dateien, auf die ein Projekt verweist: Pläne der Geschosse und Fotos */
-export const dateienVon = (S: Projekt) => [...S.geschosse.flatMap((g) => (g.bg ? [g.bg.id] : [])), ...(S.befunde ?? []).flatMap((b) => b.fotos ?? []), ...(S.durchgaenge ?? []).flatMap((x) => x.fotos ?? [])];
+export { dateienVon };

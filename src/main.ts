@@ -1,3 +1,5 @@
+import { geraetStarten } from './ui/geraet';
+import { rueckmeldungStarten } from './ui/rueckmeldung';
 import { regelnLaden } from './ui/regelwerk';
 import { ebenenStarten, ebenenZeichnen } from './ui/ebenen';
 import '@fontsource/barlow/latin-400.css';
@@ -82,6 +84,8 @@ ebenenStarten();
 seitenleisteStarten();
 verteilerplanStarten();
 startseiteStarten();
+geraetStarten();
+rueckmeldungStarten();
 teilenStarten();
 versionenStarten();
 try { ansichtStarten(); } catch {

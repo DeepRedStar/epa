@@ -7,6 +7,7 @@ import type { Context } from 'hono';
 const ARTEN: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
 };
 /** wasm-unsafe-eval erlaubt nur WebAssembly für den IFC-Import, kein eval */
 const RICHTLINIE = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
@@ -14,7 +15,7 @@ const RICHTLINIE = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; st
 export function dateienErstellen(ordner: string) {
   const dateien = new Map(readdirSync(ordner, { recursive: true, withFileTypes: true }).filter((d) => d.isFile() || d.isSymbolicLink()).map((d) => {
     const pfad = join(d.parentPath, d.name), url = '/' + relative(ordner, pfad).split(sep).join('/'), art = ARTEN[extname(d.name)] ?? 'application/octet-stream';
-    const inhalt = readFileSync(pfad), gz = art.startsWith('font/') ? null : gzipSync(inhalt);
+    const inhalt = readFileSync(pfad), gz = art.startsWith('font/') || art === 'image/png' ? null : gzipSync(inhalt);
     return [url, { pfad, art, inhalt, gz, fest: url.startsWith('/assets/') }] as const;
   }));
   return (c: Context) => {

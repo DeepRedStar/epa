@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.36.0 – 2026-12-29
+
+Ohne Installation testen
+
+### Neu
+
+- „Als Datei sichern“ und „Projektdatei öffnen“ auf der Startseite: ein Projekt samt Plänen und Fotos als einzelne Datei, zum Sichern und für andere Geräte
+- App installierbar auf PC, Tablet und Handy, mit eigenem Symbol
+- „Rückmeldung geben“ auf der Startseite und in jedem Schritt: Text zum Kopieren oder vorausgefüllte Meldung bei GitHub, ohne Projektdaten
+- [Anleitung zum Mittesten](docs/testen.md) und Formulare für Meldungen
+
+### Geändert
+
+- Die App bittet den Browser, Projekte bei Platzmangel nicht zu löschen, und weist deutlicher auf das Sichern hin.
+
+### Behoben
+
+- Fotos zu Anmeldungen beim Netzbetreiber fehlten, wenn ein Projekt aus dem Browser auf den Server übernommen oder ohne Netz mitgenommen wurde.
+- Auf dem Handy ragte „Neues Projekt“ rechts aus dem Bild.
+
 ## 0.35.0 – 2026-12-29
 
 Messprotokoll für Datenleitungen

@@ -93,7 +93,7 @@ docker compose exec -T datenbank psql -U elektroplaner elektroplaner < sicherung
 - **Arbeiten ohne Netz:** Starten ohne Verbindung geht nur mit HTTPS, das verlangen die Browser. Ohne HTTPS überbrückt die App Unterbrechungen nur, solange die Seite offen bleibt. Projekte liegen dafür unverschlüsselt im Browser des Geräts, bis man sich abmeldet; Geräte sollten deshalb gesperrt sein.
 - **Datenbank-Passwort:** Die Datenbank ist nur für die App erreichbar. Ein eigenes Passwort setzen Sie vor dem ersten Start als `DB_PASSWORT` in einer Datei `.env` (nur Buchstaben und Ziffern). Später müsste es auch in der Datenbank geändert werden.
 - **Einrichtungscode:** lässt sich mit `EINRICHTUNGSCODE` in `.env` vorgeben.
-- **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor.
+- **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor. Sonst einzeln „Als Datei sichern“ und auf dem Server „Projektdatei öffnen“.
 - **Passwort vergessen:** Ein Admin erzeugt unter „Nutzer verwalten“ einen Passwort-Link. Jede Firma sollte deshalb zwei Admins haben. Mit eingerichtetem E-Mail-Versand geht es auch ohne Admin.
 - **Eigene Grenzwerte:** am einfachsten in der App, siehe [Grenzwerte](grenzwerte.md).
 - **Eigene Regeldatei**, gilt für alle Firmen ohne eigene Werte: in `compose.yaml` den Abschnitt `volumes` einkommentieren. Aufbau siehe [Rechenkern](rechenkern.md#regeldatei). Prüfprotokolle verlangen darin seit 0.27.0 `stand` und `freigabe`.

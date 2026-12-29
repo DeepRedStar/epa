@@ -1,6 +1,13 @@
 # Elektroplaner
 
-**[▶ Demo im Browser öffnen](https://deepredstar.github.io/epa/?demo)** – ohne Installation und Anmeldung, die Daten bleiben in Ihrem Browser.
+**[▶ Mit der Beispielwohnung starten](https://deepredstar.github.io/epa/?demo)** – ohne Installation und Anmeldung, die Daten bleiben in Ihrem Browser.
+
+| Weg | Für wen | Installation | Umfang |
+| --- | --- | --- | --- |
+| [Im Browser](https://deepredstar.github.io/epa/) | alle, zum Ausprobieren | keine, auf Wunsch [als App](docs/testen.md#als-app-installieren) | Planung, Unterlagen, Protokolle als Entwurf |
+| [Mit Docker](#selbst-hosten) | Betriebe mit eigenem Server | Docker | dazu Konten, Teilen, Kundenlinks, eigene Grenzwerte, abgeschlossene Protokolle |
+
+Tester sind willkommen: [So können Sie helfen](docs/testen.md).
 
 Web-App für die Elektroplanung von Wohnungen und Häusern: Grundriss anlegen, Geräte
 setzen, Leitungen ziehen, Dimensionierung prüfen.
@@ -70,6 +77,7 @@ npm run dev
 | 26 | [Smart-Home-Systeme](docs/schaltungen.md#systeme), Prüferlaubnis für Meister | fertig |
 | 27 | [Datennetz mit Kupfer, Glasfaser und Patchfeldern](docs/datennetz.md#leitungen-dosen-und-patchfelder) | fertig, mit Platzhalterwerten |
 | 28 | [Messprotokoll für Datenleitungen](docs/protokolle.md#messprotokoll-datennetz) | fertig, Abschluss erst mit echten Regelwerten |
+| 29 | [Projektdatei, Installation als App, Rückmeldung](docs/testen.md) | fertig |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
@@ -91,6 +99,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 
 ## Dokumentation
 
+- [Mittesten](docs/testen.md)
 - [Änderungsprotokoll](CHANGELOG.md)
 - [Konzept, technischer Teil](docs/konzept.md)
 - [Räume, Bäder und Außenbereich](docs/raeume.md)

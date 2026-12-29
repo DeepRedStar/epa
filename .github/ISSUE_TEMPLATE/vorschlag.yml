@@ -1,0 +1,18 @@
+name: Vorschlag
+description: Eine Funktion fehlt oder könnte einfacher sein
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Diese Meldung ist öffentlich. Bitte keine Kundendaten, Namen oder Adressen eintragen.
+  - type: textarea
+    id: beschreibung
+    attributes:
+      label: Was fehlt Ihnen, und wobei würde es helfen?
+    validations:
+      required: true
+  - type: input
+    id: umgebung
+    attributes:
+      label: Version und Browser
+      description: Füllt die App aus, wenn Sie über „Rückmeldung geben“ kommen.

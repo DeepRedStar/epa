@@ -1,0 +1,18 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Diese Meldung ist öffentlich. Bitte keine Kundendaten, Namen oder Adressen eintragen.
+  - type: textarea
+    id: beschreibung
+    attributes:
+      label: Was haben Sie getan, und was ist passiert?
+    validations:
+      required: true
+  - type: input
+    id: umgebung
+    attributes:
+      label: Version und Browser
+      description: Füllt die App aus, wenn Sie über „Rückmeldung geben“ kommen.

@@ -334,14 +334,14 @@ export function seitenleiste() {
   $('steps').innerHTML = l.map((k, j) => `<button data-step="${k}"${k === z.step ? ' aria-current="step"' : ''} class="${FERTIG[k]() ? 'ok' : ''}">${j + 1}. ${SCHRITTE[k].name}</button>`).join('');
   $('steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const fokus = panel.contains(document.activeElement) ? document.activeElement!.id : '';
-  panel.innerHTML = (z.tool === 'schalt' ? schaltungFelder(meldungen) : ausgewaehlt()) + `<section style="padding-bottom:16px"><h2>${SCHRITTE[z.step].name}</h2>${INHALT[z.step]()}</section>`
+  panel.innerHTML = (z.tool === 'schalt' ? schaltungFelder(meldungen) : ausgewaehlt()) + `<section style="padding-bottom:16px"><h2>${SCHRITTE[z.step].name}</h2>${INHALT[z.step]()}<p class="rueck"><button data-rueckmeldung>Rückmeldung geben</button></p></section>`
     + `<datalist id="names">${NAMEN.map((x) => `<option value="${x}">`).join('')}</datalist>`
     + `<div id="nav">${i > 0 ? `<button data-step="${l[i - 1]}">Zurück</button>` : ''}${weiter ? `<button class="go" data-step="${weiter}">Weiter: ${SCHRITTE[weiter].name}</button>` : '<button class="go" data-act="uebersicht">Fertig, zur Übersicht</button>'}</div>`;
   // Beim Ansehen bleiben Navigation, Auswahl und Drucken bedienbar
   if (z.nurLesen) {
     for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,textarea,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.kabelact === 'smartcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
+      x.disabled = !(d.step || d.rueckmeldung != null || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.kabelact === 'smartcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
