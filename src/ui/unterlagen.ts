@@ -1,4 +1,5 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { einheitenTabelle } from './einheiten';
 import { schutzInhalt } from './schutz';
 import { etiketten, kabelBlaetter } from './kabel';
 import { kanaeleSvg } from './grundriss';
@@ -94,7 +95,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
   const netzarten = netz ? [...new Set((S.netzleitungen ?? []).map((l) => familieVon(z.S, l)))].map((k) => `<span><i style="background:${FAMILIEN[k].farbe}"></i>${FAMILIEN[k].leitung}</span>`).join('') : '';
   const kreise = stromkreise.filter((k) => !mehrere || hier.has(k.nr)).map((k) => `<span><i style="background:${farbe(k.nr, '')}"></i>${k.nr + 1}: ${kurz(k.A)} mm², ${kurz(k.In)} A</span>`).join('');
   return {
-    titel: (netz ? 'Plan für Daten, Bus und Melder' : raus ? 'Rückbauplan' : 'Installationsplan') + (mehrere ? ' ' + f.name : ''), quer,
+    titel: (netz ? `Plan für ${S.netz?.some((n) => NETZ[n.k].familie === 'haupt') ? 'Hausanschluss, ' : ''}Daten, Bus und Melder` : raus ? 'Rückbauplan' : 'Installationsplan') + (mehrere ? ' ' + f.name : ''), quer,
     inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. ${netz ? 'Ohne Stromkreise. Daten- und Antennenleitungen getrennt von Stromleitungen führen.' : raus ? 'Alles Gezeigte wird ausgebaut, auch Teile, die an derselben Stelle ersetzt werden. Vor Beginn freischalten.' : `Raumhöhe ${meter(f.H)}. Zahl am Gerät: Stromkreis, Buchstabe: Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.${mitBestand(z.S) ? ' Gezeigt ist die Anlage nach den Arbeiten.' : ''}`}</p>${zeichnung}<div class="legende">${legende}${netzteile}</div><div class="legende">${kreise}${netzarten}</div>`,
   };
 }
@@ -198,6 +199,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.bestand && mitBestand(z.S) ? [...rueckbauplaene(), { titel: 'Bestand und Befunde', inhalt: bestandInhalt() }] : []),
     ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
     ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
+    ...(auswahlDruck.anschluss && pruefung.einheiten ? [{ titel: 'Wohnungen und Zähler', inhalt: einheitenTabelle() + pruefung.einheiten.meldungen.filter((m) => m.stufe !== 'ok').map((m) => `<p>${esc(m.text)}</p>`).join('') }] : []),
     ...(auswahlDruck.anschluss && z.E.schutz ? [{ titel: 'Erdung und Schutzgeräte', inhalt: schutzInhalt() }] : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
     ...(auswahlDruck.stromlauf ? stromlaufBlaetter() : []),

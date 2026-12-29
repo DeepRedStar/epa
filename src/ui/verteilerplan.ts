@@ -1,4 +1,5 @@
 /** Ansicht des Verteilers: Reiheneinbaugeräte je FI, verschiebbar mit Maus, Finger oder über die Seitenleiste. */
+import { einheitenTabelle } from './einheiten';
 import type { Aussenleiter, Belegung, WandGeraet } from '../modell/typen';
 import { relaisWort } from '../rechnen/schaltungen';
 import { finden, geraet, geraetName, neueId } from '../modell/projekt';
@@ -67,7 +68,7 @@ export function verteilerZeichnen() {
   if (z.step !== 'verteiler') return;
   const e = z.verteiler;
   if (!e) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
-  if (z.v === HAK) { flaeche.innerHTML = reiter() + anschlussBild(); return; }
+  if (z.v === HAK) { flaeche.innerHTML = reiter() + anschlussBild() + (z.pruefung?.einheiten ? '<h3>Wohnungen und Zähler</h3>' + einheitenTabelle() : ''); return; }
   if (!e.gruppen.length) { flaeche.innerHTML = reiter() + '<p>Noch keine Stromkreise. Schließen Sie zuerst im Schritt „Leitungen“ Geräte an diesen Verteiler an.</p>'; return; }
   const max = Math.max(...e.strom, 1);
   const fokus = flaeche.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.ls : undefined;

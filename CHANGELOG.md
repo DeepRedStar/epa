@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.26.0 – 2026-12-29
+
+Mehrere Wohnungen und der Hausanschluss im Plan. [Mehr dazu](docs/hausanschluss.md)
+
+### Neu
+
+- Wohnungen mit eigenem Zähler: Bedarf, Stromkreise und Vorsicherung je Wohnung, dazu Allgemeinstrom
+- Hinweis, wenn ein Raum an den Zählern zweier Wohnungen hängt
+- Hausanschlusskasten und Zählerschrank als Bauteile im Plan und in 3D, mit Hauptleitung
+- Länge der Hauptleitung lässt sich aus dem Plan übernehmen
+
+### Geändert
+
+- Anzahl der Wohnungen und Zähler beim Hausanschluss ergibt sich aus den angelegten Wohnungen, solange nichts anderes eingetragen ist
+
 ## 0.25.0 – 2026-12-29
 
 Weitere Schaltungen und Stromlaufpläne. [Mehr dazu](docs/schaltungen.md)

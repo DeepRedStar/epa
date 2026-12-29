@@ -1,4 +1,5 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
+import { zaehlerZahl } from './einheiten';
 import { teKreis } from './verteiler';
 import { KANALARTEN, kanalLaenge } from '../modell/kabel';
 import { stromkreiseBilden } from '../modell/leitungswege';
@@ -87,8 +88,8 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   const ha = S.anschluss;
   if (ha && !mitBestand(S)) {
     if (ha.l && ha.A) dazu(`hauptleitung-${ha.ph === 1 ? 3 : 5}x${ha.A}`, 'Leitungen', `Hauptleitung ${ha.ph === 1 ? 3 : 5} × ${k(ha.A)} mm²`, Math.ceil(ha.l * (1 + S.waste / 100) - 1e-6), 'm');
-    dazu('zaehlerplatz', 'Verteiler', 'Zählerplatz', ha.zaehler ?? 1);
-    if (ha.sls) dazu(`sls-${ha.sls}`, 'Verteiler', `Schutzgerät vor dem Zähler ${k(ha.sls)} A, ${ha.ph === 1 ? 1 : 3}-polig`, ha.zaehler ?? 1);
+    dazu('zaehlerplatz', 'Verteiler', 'Zählerplatz', ha.zaehler ?? zaehlerZahl(S) ?? 1);
+    if (ha.sls) dazu(`sls-${ha.sls}`, 'Verteiler', `Schutzgerät vor dem Zähler ${k(ha.sls)} A, ${ha.ph === 1 ? 1 : 3}-polig`, ha.zaehler ?? zaehlerZahl(S) ?? 1);
     if (!ha.l || !ha.A) hinweise.push('Die Hauptleitung fehlt, weil Länge oder Querschnitt nicht angegeben ist.');
   } else if (ha) hinweise.push('Hauptleitung und Zählerplatz sind nicht enthalten. Im Bestand bitte selbst ergänzen, was erneuert wird.');
   // Klemmen und Kanäle
@@ -118,7 +119,7 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   for (const x of netzMaterial(S)) dazu(`netz-${x.k}`, 'Netz', x.name, x.menge);
   dazu('netz-dose', 'Netz', 'Gerätedose für Daten, Antenne und Sprechstelle', (S.netz ?? []).filter((n) => istNeu(n) && ['daten', 'telefon', 'tv', 'innenstelle', 'sensor'].includes(n.k)).length);
   const netzM = new Map<string, number>();
-  for (const l of S.netzleitungen ?? []) if (istNeu(l)) { const w = p.netz.wege.get(l.id)?.l, f = familieVon(S, l); if (w == null) ohneWeg++; else netzM.set(f, (netzM.get(f) ?? 0) + w * (1 + S.waste / 100)); }
+  for (const l of S.netzleitungen ?? []) if (istNeu(l) && familieVon(S, l) !== 'haupt') { const w = p.netz.wege.get(l.id)?.l, f = familieVon(S, l); if (w == null) ohneWeg++; else netzM.set(f, (netzM.get(f) ?? 0) + w * (1 + S.waste / 100)); }
   for (const [f, m] of netzM) dazu(`netzleitung-${f}`, 'Netz', FAMILIEN[f as 'daten'].leitung, Math.ceil(m - 1e-6), 'm');
 
   if (S.devs.some((d) => d.t === 'board')) {

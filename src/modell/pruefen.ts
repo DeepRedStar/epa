@@ -4,7 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { Einheit, Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
 import { NETZ, NUTZUNGEN } from './netz';
@@ -93,7 +93,7 @@ const geraetLesen = (x: unknown): Geraet => {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch, ...statusLesen(o),
     ...(o.t === 'big' ? optional(o, 'vorrang', (v) => ganz(v, was)) : {}),
-    ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...(o.erdung === true ? { erdung: true as const } : {}) } : {}),
+    ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...(o.erdung === true ? { erdung: true as const } : {}), ...optional(o, 'einheit', (v) => ganz(v, was)) } : {}),
   };
 };
 const vorgabenLesen = (x: unknown): KreisVorgaben => {
@@ -146,6 +146,7 @@ const schutzLesen = (x: unknown): Schutz => {
     ...optional(o, 'spdGrund', (v) => text(v, was, 300)), ...optional(o, 'risikoGrund', (v) => text(v, was, 300)), ...optional(o, 'spdUv', (v) => liste(v, was, (y) => ganz(y, was))),
   };
 };
+const einheitLesen = (x: unknown): Einheit => { const o = obj(x, 'Wohnung'), was = 'Wohnung'; return { id: ganz(o.id, was), name: text(o.name, was, 60), ...optional(o, 'zaehler', (v) => text(v, was, 40)) }; };
 const einbauLesen = (x: unknown): Einbau => {
   const o = obj(x, 'Wanne oder Dusche'), was = 'Wanne oder Dusche', r = rechteckLesen(o.r);
   return { id: ganz(o.id, was), g: ganz(o.g, was), t: einer(o.t, ['wanne', 'dusche'] as const, was), r: r[0] < r[2] && r[1] < r[3] ? r : fehler(was), ...(o.offen === true ? { offen: true as const } : {}) };
@@ -253,7 +254,7 @@ export function projektLesen(x: unknown): Projekt {
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
-    ...optional(o, 'schutz', schutzLesen), ...optional(o, 'ausstattung', (v) => einer(v, [1, 2, 3] as const, 'Ausstattung')), ...(o.barrierefrei === true ? { barrierefrei: true as const } : {}),
+    ...optional(o, 'schutz', schutzLesen), ...optional(o, 'einheiten', (v) => liste(v, 'Wohnungen', einheitLesen, 100)), ...optional(o, 'ausstattung', (v) => einer(v, [1, 2, 3] as const, 'Ausstattung')), ...(o.barrierefrei === true ? { barrierefrei: true as const } : {}),
     ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'gebinde', (v) => zahl(v, 'Ringlänge', 10, 5000)),
     ...optional(o, 'einbauten', (v) => liste(v, 'Einbauten', einbauLesen, 500)), ...optional(o, 'trassen', (v) => liste(v, 'Trassen', trasseLesen, 1000)),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
@@ -265,7 +266,7 @@ export function projektLesen(x: unknown): Projekt {
     ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
-  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? [], S.kanaele ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
+  const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? [], S.kanaele ?? [], S.einheiten ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
   const geschosse = new Set(S.geschosse.map((g) => g.id));

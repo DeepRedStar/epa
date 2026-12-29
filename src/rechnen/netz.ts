@@ -1,5 +1,5 @@
 /** Prüft das Netz für Daten, Fernsehen, Sprechanlage, Bus und Melder. */
-import { alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ, netzgeraet, netzName, netzOffen, nutzungVon, zentraleVon } from '../modell/netz';
+import { hauptKette, alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ, netzgeraet, netzName, netzOffen, nutzungVon, zentraleVon } from '../modell/netz';
 import { wegeBerechnen, type Weg } from '../modell/leitungswege';
 import { hatFlaeche } from '../modell/projekt';
 import { raumVon } from '../modell/raeume';
@@ -14,6 +14,8 @@ export interface NetzErgebnis {
   meldungen: Meldung[];
   /** Räume, in denen ein Rauchwarnmelder fehlt */
   ohneMelder: number[];
+  /** Länge der Hauptleitung nach dem Plan in m */
+  haupt?: number;
   stufe: Stufe;
 }
 /** Leitungswege im Netz; `starkstrom` nimmt die Stromleitungen in dieselbe Rechnung auf */
@@ -28,7 +30,7 @@ export function netzPruefen(S: Projekt, r: Regeln): NetzErgebnis {
 
   const fehlt = new Set<Netzfamilie>();
   for (const x of netzOffen(S)) { if (!x.zentrale) fehlt.add(x.familie); an(x.id, 'pruefen', 'Noch keine Leitung.'); }
-  for (const f of fehlt) melde('pruefen', { daten: 'Es fehlt ein Netzwerkverteiler.', tv: 'Es fehlt ein Netzwerkverteiler, an dem die Antennenleitungen enden.', sprech: 'Es fehlt die Zentrale der Sprechanlage.', melder: 'Es fehlt die Einbruchmeldezentrale.', bus: 'Es fehlt der Verteiler, an dem der Bus beginnt.' }[f]);
+  for (const f of fehlt) melde('pruefen', { daten: 'Es fehlt ein Netzwerkverteiler.', tv: 'Es fehlt ein Netzwerkverteiler, an dem die Antennenleitungen enden.', sprech: 'Es fehlt die Zentrale der Sprechanlage.', melder: 'Es fehlt die Einbruchmeldezentrale.', haupt: 'Es fehlt der Hauptverteiler, an dem die Hauptleitung endet.', bus: 'Es fehlt der Verteiler, an dem der Bus beginnt.' }[f]);
   if (da && !n) melde('pruefen', 'Die Regeldatei enthält keine Werte für Daten und Bus. Längen sind nicht geprüft.');
 
   for (const l of leitungen) {
@@ -50,7 +52,7 @@ export function netzPruefen(S: Projekt, r: Regeln): NetzErgebnis {
 
   if (leitungen.length && S.cables.length) {
     const stark = new Set(S.cables.flatMap((c) => (alle.get(c.id)?.kanten ?? []).map((k) => k.id)));
-    const neben = leitungen.reduce((s, l) => s + (wege.get(l.id)?.kanten ?? []).reduce((t, k) => t + (stark.has(k.id) ? k.l : 0), 0), 0);
+    const neben = leitungen.filter((l) => familieVon(S, l) !== 'haupt').reduce((s, l) => s + (wege.get(l.id)?.kanten ?? []).reduce((t, k) => t + (stark.has(k.id) ? k.l : 0), 0), 0);
     if (neben > 0.5) melde(S.netzGetrennt ? 'ok' : 'pruefen', `${z(neben)} m Leitung laufen auf demselben Weg wie Stromleitungen. ${S.netzGetrennt ? 'Die Trennung ist vorgesehen.' : 'Bitte getrennt verlegen: eigener Kanal, Trennsteg oder Abstand.'}`);
   }
 
@@ -64,7 +66,8 @@ export function netzPruefen(S: Projekt, r: Regeln): NetzErgebnis {
   const ohneMelder = n ? S.labels.filter((l) => hatFlaeche(l) && n.rauchmelder.includes(nutzungVon(l)!) && !mitMelder.has(l.id)).map((l) => l.id) : [];
   // Wer Melder plant, soll keinen Raum vergessen. Ohne jeden Melder ist es nur ein Hinweis.
   if (ohneMelder.length && netz.some((d) => d.k === 'rauch')) melde('pruefen', `Ohne Rauchwarnmelder: ${S.labels.filter((l) => ohneMelder.includes(l.id)).map((l) => l.name).join(', ')}.`);
-  return { wege, je, meldungen, ohneMelder, stufe: schlimmste([...meldungen, ...[...je.values()].flat()].map((m) => m.stufe)) };
+  const kette = hauptKette(S), haupt = kette?.reduce<number | null>((s, id) => { const w = wege.get(id); return s == null || !w ? null : s + w.l; }, 0) ?? undefined;
+  return { wege, je, meldungen, ohneMelder, ...(haupt == null ? {} : { haupt }), stufe: schlimmste([...meldungen, ...[...je.values()].flat()].map((m) => m.stufe)) };
 }
 export const netzText = (S: Projekt, id: number) => { const x = netzgeraet(S, id); return x ? netzName(x) : FAMILIEN[familieVon(S, S.netzleitungen!.find((l) => l.id === id)!)].leitung; };
-export const netzMaterial = (S: Projekt) => Object.entries(NETZ).map(([k, i]) => ({ k, name: i.name, menge: (S.netz ?? []).filter((n) => n.k === k && (!n.status || n.status === 'aendern')).length })).filter((x) => x.menge);
+export const netzMaterial = (S: Projekt) => Object.entries(NETZ).filter(([, i]) => i.familie !== 'haupt').map(([k, i]) => ({ k, name: i.name, menge: (S.netz ?? []).filter((n) => n.k === k && (!n.status || n.status === 'aendern')).length })).filter((x) => x.menge);

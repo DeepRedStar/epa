@@ -63,6 +63,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Eigene Gerätevorlagen je Firma, Pflege durch Meister und Admins | wie bei Freigaben; alle in der Firma planen mit denselben Werten |
 | 2026-12-28 | Klemmstelle je Projekt wählbar, tiefe Gerätedosen voreingestellt; Abzweigdosen sind Geräte im Plan | beides ist üblich; Wege, Längen und Spannungsfall rechnen damit ohne Sonderfall |
 | 2026-12-28 | Aus IFC-Modellen werden Bauteile übernommen, die Datei selbst bleibt beim Nutzer | kleine Projekte, keine fremden Modelldaten auf dem Server |
+| 2026-12-29 | Jede Wohnung hat eigene Unterverteiler, alles am Hauptverteiler ist Allgemeinstrom | passt zum Aufbau Hauptverteiler und Unterverteiler, Mieterstrom bleibt außen vor |
 | 2026-12-29 | Bei der Vorrangschaltung zählt je Außenleiter der ungünstigste erlaubte Fall | Abzug nur, wenn beide Geräte allein am selben Verteiler hängen |
 | 2026-12-29 | Zweiphasige Geräte rechnen beim Spannungsfall wie einphasige | auf der sicheren Seite |
 | 2026-12-29 | Erdung und Schutzgeräte werden erst geprüft, wenn sie erfasst sind | wie beim Hausanschluss: ohne Angaben keine erfundenen Aussagen |

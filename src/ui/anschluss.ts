@@ -1,4 +1,5 @@
 /** Hausanschluss: Eingaben, Leistungsbilanz und Schaubild vom Netz bis zu den Unterverteilern. */
+import { zaehlerZahl } from '../rechnen/einheiten';
 import type { Hausanschluss, Netzform, Verlegeart } from '../modell/typen';
 import { verteiler } from '../modell/projekt';
 import { VERLEGEARTEN } from '../rechnen/regeln';
@@ -36,11 +37,13 @@ export function anschlussFelder(meldungen: (m: Meldung[]) => string): string {
     + (a.netz === 'TT' ? nummer('RA', 'Erdungswiderstand der Anlage in Ω', a.RA, 100000, 'gemessen') : '')
     + zwei(nummer('Zs', 'Schleifenimpedanz in Ω', a.Zs, 100, 'fehlt', 0.001), nummer('Ik', 'Kurzschlussstrom in kA', a.Ik, 200, 'höchster Wert'))
     + wahl('herkunft', 'Herkunft dieser Werte', [['', 'Keine Angabe'], ...Object.entries(HERKUNFT)], a.herkunft)
+    + (z.S.netz?.some((n) => n.k === 'hak') && z.S.netz.some((n) => n.k === 'zaehler') ? '' : `<button class="wide" data-hakact="setzen">${z.S.netz?.some((n) => n.k === 'hak') ? 'Zählerschrank' : 'Hausanschlusskasten'} im Plan setzen</button>`)
     + '<h3>Hauptleitung bis zum Verteiler</h3>' + zwei(nummer('l', 'Länge in m', a.l, 1000, 'fehlt', 0.1), wahl('A', 'Querschnitt', [['', 'Noch offen'], ...(r?.querschnitte ?? []).map((q): [string, string] => [String(q), kurz(q) + ' mm²'])], a.A))
+    + (z.pruefung?.netz.haupt != null && Math.abs(z.pruefung.netz.haupt - (a.l ?? 0)) > 0.05 ? `<button class="wide" data-hakact="laenge">Länge aus dem Plan übernehmen: ${zahl(z.pruefung.netz.haupt, 1)} m</button>` : '')
     + (r ? wahl('verlegeart', 'Verlegeart', VERLEGEARTEN.map((v): [string, string] => [v, `${v}: ${r.strombelastbarkeit[v].name}`]), a.verlegeart ?? 'C') : '')
-    + '<h3>Zähler</h3>' + zwei(nummer('zaehler', 'Anzahl', a.zaehler, 100, '', 1), nummer('sls', 'Schutz davor in A', a.sls, 2000, 'keiner', 1, 'hak-a'))
+    + '<h3>Zähler</h3>' + zwei(nummer('zaehler', 'Anzahl', a.zaehler, 100, String(zaehlerZahl(z.E) ?? 1), 1), nummer('sls', 'Schutz davor in A', a.sls, 2000, 'keiner', 1, 'hak-a'))
     + text('zaehlerplatz', 'Zählerplatz', a.zaehlerplatz, 'zum Beispiel Keller, Flur') + text('netzbetreiber', 'Netzbetreiber', a.netzbetreiber)
-    + '<h3>Gleichzeitigkeit</h3>' + zwei(nummer('wohnungen', 'Wohnungen', a.wohnungen, 500, '1', 1), nummer('gleich', 'Faktor', a.gleich, 1, r ? `Vorschlag ${kurz(gleichVorschlag(a.wohnungen, r))}` : '1'))
+    + '<h3>Gleichzeitigkeit</h3>' + zwei(nummer('wohnungen', 'Wohnungen', a.wohnungen, 500, String(z.S.einheiten?.length ?? 1), 1), nummer('gleich', 'Faktor', a.gleich, 1, r ? `Vorschlag ${kurz(gleichVorschlag(a.wohnungen ?? z.S.einheiten?.length, r))}` : '1'))
     + '<p class="note">Schätzung, welcher Anteil der Last zur selben Zeit läuft. Geräte mit „Läuft lange mit voller Leistung“, zum Beispiel die Wallbox, zählen immer ganz.</p>'
     + '<button class="wide" data-hakact="entfernen">Angaben entfernen</button>';
 }
@@ -52,7 +55,7 @@ function kette(a: Hausanschluss) {
   const stationen: [string, string[]][] = [
     ['Netz', [a.netz ?? 'Netzform offen', a.netzbetreiber ?? '']],
     ['Hausanschluss', [`${a.ph === 1 ? 'einphasig' : 'dreiphasig'}, ${A(a.In)}`, a.kasten ?? '']],
-    ['Zähler', [`${a.zaehler ?? 1} Zähler${a.sls == null ? '' : `, davor ${A(a.sls)}`}`, a.zaehlerplatz ?? '']],
+    ['Zähler', [`${a.zaehler ?? zaehlerZahl(z.E) ?? 1} Zähler${a.sls == null ? '' : `, davor ${A(a.sls)}`}`, a.zaehlerplatz ?? '']],
     ['Hauptverteiler', [a.A == null ? 'Hauptleitung offen' : `Hauptleitung ${kurz(a.A)} mm²${a.l == null ? '' : `, ${kurz(a.l)} m`}`, '']],
     ...(zu.length ? [['Unterverteiler', zu] as [string, string[]]] : []),
   ];
@@ -75,7 +78,7 @@ export function anschlussTabellen(a: Hausanschluss): string {
     zeile('Netzform', a.netz ? esc(NETZE[a.netz]) : offen), ...(a.netz === 'TN-C-S' ? [zeile('PEN aufgeteilt', a.pen ? PEN[a.pen] : offen)] : []), ...(a.netz === 'TT' ? [zeile('Erdungswiderstand', mit(a.RA, 'Ω'))] : []),
     zeile('Hausanschlusskasten', `${a.ph === 1 ? 'einphasig' : 'dreiphasig'}, Sicherung ${mit(a.In, 'A')}${a.kasten ? ', ' + esc(a.kasten) : ''}`),
     zeile('Schleifenimpedanz, Kurzschlussstrom', `${mit(a.Zs, 'Ω')}, ${mit(a.Ik, 'kA')}${a.herkunft ? `, ${HERKUNFT[a.herkunft]}` : ''}`),
-    zeile('Hauptleitung', `${mit(a.A, 'mm²')}, ${mit(a.l, 'm')}`), zeile('Zähler', `${a.zaehler ?? 1}${a.zaehlerplatz ? ', ' + esc(a.zaehlerplatz) : ''}${a.sls == null ? '' : `, Schutz davor ${kurz(a.sls)} A`}`),
+    zeile('Hauptleitung', `${mit(a.A, 'mm²')}, ${mit(a.l, 'm')}`), zeile('Zähler', `${a.zaehler ?? zaehlerZahl(z.E) ?? 1}${a.zaehlerplatz ? ', ' + esc(a.zaehlerplatz) : ''}${a.sls == null ? '' : `, Schutz davor ${kurz(a.sls)} A`}`),
     ...(a.netzbetreiber ? [zeile('Netzbetreiber', esc(a.netzbetreiber))] : []),
     zeile('Bedarf', `${(a.ph === 1 ? e.bedarf.slice(0, 1) : e.bedarf).map((s, i) => `L${i + 1} ${zahl(s, 1)} A`).join(', ')}, Gleichzeitigkeit ${kurz(e.gleich)}${Math.max(...e.dauer) ? `, Dauerläufer bis ${zahl(Math.max(...e.dauer), 1)} A voll gerechnet` : ''}`),
     ...(e.reserve == null ? [] : [zeile('Reserve', `${zahl(e.reserve, 1)} A`)]),
@@ -111,4 +114,4 @@ export function anschlussEingabe(el: HTMLInputElement | HTMLSelectElement) {
     else if (k === 'herkunft') { if (wert) a.herkunft = wert as 'messung'; else delete a.herkunft; }
   });
 }
-export const anschlussKlick = (was: string) => aendern(() => { if (was === 'anlegen') z.S.anschluss = { ph: 3 }; else delete z.S.anschluss; });
+export const anschlussKlick = (was: string) => aendern(() => { if (was === 'laenge' && z.S.anschluss && z.pruefung?.netz.haupt != null) z.S.anschluss.l = Math.round(z.pruefung.netz.haupt * 10) / 10; else if (was === 'anlegen') z.S.anschluss = { ph: 3 }; else if (was === 'entfernen') delete z.S.anschluss; });

@@ -7,6 +7,8 @@ import type { Beschriftung, Geraet, Netzgeraet, Netzleitung, NetzArt, Netzfamili
 
 interface Info { name: string; familie: Netzfamilie; zeichen: string; h: number; decke?: true; zentrale?: true; ohneLeitung?: true }
 export const NETZ: Record<NetzArt, Info> = {
+  hak: { name: 'Hausanschlusskasten', familie: 'haupt', zeichen: 'HA', h: 1.2 },
+  zaehler: { name: 'Zählerschrank', familie: 'haupt', zeichen: 'Z', h: 1.3 },
   patch: { name: 'Netzwerkverteiler', familie: 'daten', zeichen: 'NV', h: 1.4, zentrale: true },
   daten: { name: 'Datendose', familie: 'daten', zeichen: 'D', h: 0.3 },
   telefon: { name: 'Telefondose', familie: 'daten', zeichen: 'T', h: 0.3 },
@@ -27,12 +29,13 @@ export const NETZ: Record<NetzArt, Info> = {
   bewegung: { name: 'Bewegungsmelder der Alarmanlage', familie: 'melder', zeichen: 'BM', h: 2.2 },
 };
 export const FAMILIEN: Record<Netzfamilie, { name: string; leitung: string; farbe: string }> = {
+  haupt: { name: 'Hausanschluss', leitung: 'Hauptleitung', farbe: '#444444' },
   daten: { name: 'Daten und Telefon', leitung: 'Datenleitung', farbe: '#2d6fb7' }, tv: { name: 'Fernsehen', leitung: 'Koaxialleitung', farbe: '#7a4fb0' },
   sprech: { name: 'Sprechanlage', leitung: 'Leitung für die Sprechanlage', farbe: '#b5651d' }, bus: { name: 'Bus', leitung: 'Busleitung', farbe: '#2e8b57' },
   melder: { name: 'Melder', leitung: 'Leitung für Melder', farbe: '#b3202c' },
 };
 /** Womit eine Familie verbunden wird; der Bus beginnt am Hauptverteiler */
-const ZENTRALE: Record<Exclude<Netzfamilie, 'bus'>, NetzArt> = { daten: 'patch', tv: 'patch', sprech: 'sprechnetz', melder: 'alarm' };
+const ZENTRALE: Record<Exclude<Netzfamilie, 'bus' | 'haupt'>, NetzArt> = { daten: 'patch', tv: 'patch', sprech: 'sprechnetz', melder: 'alarm' };
 
 export const anDerDecke = (n: Netzgeraet) => n.w == null;
 export const netzName = (n: Netzgeraet) => n.name || NETZ[n.k].name;
@@ -63,7 +66,7 @@ export function netzVerboten(S: Projekt, a: number, b: number): string | null {
   if (x == null || y == null) return 'Daten, Sprechanlage, Bus und Melder haben eigene Leitungen. Sie lassen sich nicht mit Geräten am Stromkreis verbinden.';
   if (netzVerbunden(S, a, b)) return 'Diese beiden sind bereits verbunden.';
   if (x === y && x !== 'verteiler') return null;
-  if (paar.includes('verteiler')) return paar.includes('bus') ? null : 'Am Verteiler beginnt nur die Buslinie.';
+  if (paar.includes('verteiler')) return paar.includes('bus') || paar.includes('haupt') ? null : 'Am Verteiler enden nur Buslinie und Hauptleitung.';
   if (paar.includes('patch')) return paar.some((p) => p === 'daten' || p === 'tv') ? null : 'Am Netzwerkverteiler enden nur Daten- und Antennenleitungen.';
   return 'Diese beiden gehören zu verschiedenen Netzen.';
 }
@@ -74,6 +77,11 @@ const busTeile = (S: Projekt) => [...S.devs.filter((d) => istBustaster(S, d)), .
 
 /** Zentrale, zu der ein Teil gehört; undefiniert, solange sie fehlt */
 export function zentraleVon(S: Projekt, f: Netzfamilie, von?: Geraet): Geraet | undefined {
+  if (f === 'haupt') {
+    // Netz, Hausanschlusskasten, Zählerschrank, Hauptverteiler
+    const zs = S.netz?.find((n) => n.k === 'zaehler');
+    return zs && von?.id !== zs.id ? alsGeraet(zs) : S.devs.find((d) => d.t === 'board');
+  }
   if (f === 'bus') return S.devs.find((d) => d.t === 'board');
   const l = (S.netz ?? []).filter((n) => n.k === ZENTRALE[f]).map(alsGeraet);
   return von ? l.sort((a, b) => weit(S, a, von) - weit(S, b, von))[0] : l[0];
@@ -82,7 +90,9 @@ export function zentraleVon(S: Projekt, f: Netzfamilie, von?: Geraet): Geraet | 
 export const netzOffen = (S: Projekt): { id: number; name: string; familie: Netzfamilie; zentrale?: Geraet }[] => {
   const an = new Set((S.netzleitungen ?? []).flatMap((l) => [l.a, l.b]));
   const teile = [...busTeile(S).map((d) => ({ d, f: 'bus' as Netzfamilie })), ...(S.netz ?? []).filter((n) => !NETZ[n.k].zentrale && !NETZ[n.k].ohneLeitung && NETZ[n.k].familie !== 'bus').map((n) => ({ d: alsGeraet(n), f: NETZ[n.k].familie }))];
-  return teile.filter((x) => !an.has(x.d.id)).map(({ d, f }) => { const zentrale = zentraleVon(S, f, d); return { id: d.id, name: geraetName(d), familie: f, ...(zentrale ? { zentrale } : {}) }; });
+  // Am Zählerschrank kommt eine Leitung an und eine geht weiter
+  const offen = (x: { d: Geraet; f: Netzfamilie }) => { const ziel = x.f === 'haupt' && netzgeraet(S, x.d.id)?.k === 'zaehler' ? zentraleVon(S, 'haupt', x.d) : undefined; return ziel ? !netzVerbunden(S, x.d.id, ziel.id) : !an.has(x.d.id); };
+  return teile.filter(offen).map(({ d, f }) => { const zentrale = zentraleVon(S, f, d); return { id: d.id, name: geraetName(d), familie: f, ...(zentrale ? { zentrale } : {}) }; });
 };
 
 /** Verbindet Offenes: Daten, Fernsehen, Sprechanlage und Melder sternförmig, den Bus als Linie zum jeweils nächsten Teil */
@@ -114,3 +124,17 @@ const MUSTER: [Raumnutzung, RegExp][] = [
 ];
 /** Eingetragene Nutzung, sonst ein Vorschlag aus dem Namen */
 export const nutzungVon = (l: Beschriftung): Raumnutzung | undefined => l.nutzung ?? (l.art === 'aussen' ? 'aussen' : MUSTER.find(([, m]) => m.test(l.name))?.[0]);
+
+/** Die Kette vom Hausanschlusskasten bis zum Hauptverteiler, wenn sie im Plan vollständig ist */
+export function hauptKette(S: Projekt): number[] | null {
+  const ziel = S.devs.find((d) => d.t === 'board')?.id, l = (S.netzleitungen ?? []).filter((x) => familieVon(S, x) === 'haupt');
+  let ort = S.netz?.find((n) => n.k === 'hak')?.id;
+  const kette: number[] = [];
+  while (ort != null && ort !== ziel) {
+    const x = l.find((y) => (y.a === ort || y.b === ort) && !kette.includes(y.id));
+    if (!x) return null;
+    kette.push(x.id);
+    ort = x.a === ort ? x.b : x.a;
+  }
+  return ort != null && kette.length ? kette : null;
+}

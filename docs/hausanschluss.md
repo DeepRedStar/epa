@@ -46,3 +46,20 @@ Materialliste, zweipolige FI bei einphasigem Anschluss, Prüfung der Abschaltung
 1. Welche Faktoren gelten je Anzahl der Wohnungen, und welche Geräte zählen als Dauerläufer?
 2. Genügt der Vergleich der Nennströme als Hinweis zur Selektivität?
 3. Welcher Kurzschlussstrom ist anzusetzen, wenn der Netzbetreiber keinen nennt?
+
+## Im Plan
+
+„Hausanschlusskasten im Plan setzen“ führt zum Werkzeug „Daten, Melder“, dort gibt es unter „Hausanschluss“ auch den Zählerschrank.
+„Offene Teile verbinden“ im Schritt „Leitungen“ zieht die Hauptleitung bis zum Hauptverteiler. Ist sie vollständig, bietet der
+Hausanschluss ihre Länge zur Übernahme an. Material und Querschnitt kommen weiter aus den Angaben zum Hausanschluss.
+
+## Wohnungen und Zähler
+
+Für Mehrfamilienhäuser legen Sie unter „Hausanschluss“ Wohnungen mit Zählernummer an. Am Unterverteiler wählen Sie, zu welcher
+Wohnung er gehört. Was direkt am Hauptverteiler hängt, zählt als Allgemeinstrom.
+
+- Je Wohnung zeigt die App Verteiler, Stromkreise, Vorsicherung und Bedarf.
+- Hängt ein Raum an zwei Zählern, steht dort „Prüfen“: Sonst zahlt jemand fremden Strom.
+- Anzahl der Wohnungen und Zähler übernimmt die App für Gleichzeitigkeit und Material, solange Sie nichts eintragen.
+
+Mieterstrom und Zähler für Erzeugungsanlagen plant die App nicht.

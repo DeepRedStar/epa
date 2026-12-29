@@ -177,6 +177,8 @@ export interface WandGeraet extends Geraetewerte {
   /** Nur Unterverteiler: Belegung von Hand und Größe, beim Hauptverteiler stehen sie am Projekt */
   belegung?: Belegung;
   reihen?: number;
+  /** Nur Unterverteiler: Wohnung, zu der er gehört; ohne Angabe Allgemeinstrom */
+  einheit?: number;
   /** Nur Unterverteiler in Nebengebäuden: Erdung, Potentialausgleich und Überspannungsschutz sind geklärt */
   erdung?: true;
 }
@@ -429,8 +431,8 @@ export interface Protokoll {
 }
 
 export type Raumnutzung = 'wohnen' | 'schlafen' | 'kind' | 'kueche' | 'bad' | 'wc' | 'flur' | 'buero' | 'hausarbeit' | 'keller' | 'garage' | 'aussen';
-export type Netzfamilie = 'daten' | 'tv' | 'sprech' | 'bus' | 'melder';
-export type NetzArt = 'patch' | 'daten' | 'telefon' | 'glas' | 'ap' | 'kamera' | 'tv' | 'sprechnetz' | 'aussenstelle' | 'innenstelle' | 'tueroeffner' | 'sensor' | 'wetter' | 'rauch' | 'waerme' | 'alarm' | 'kontakt' | 'bewegung';
+export type Netzfamilie = 'daten' | 'tv' | 'sprech' | 'bus' | 'melder' | 'haupt';
+export type NetzArt = 'hak' | 'zaehler' | 'patch' | 'daten' | 'telefon' | 'glas' | 'ap' | 'kamera' | 'tv' | 'sprechnetz' | 'aussenstelle' | 'innenstelle' | 'tueroeffner' | 'sensor' | 'wetter' | 'rauch' | 'waerme' | 'alarm' | 'kontakt' | 'bewegung';
 /** Teil des Netzes für Daten, Sprechanlage, Bus und Melder: an der Wand (w, s, d, h) oder an der Decke (g, x, y) */
 export interface Netzgeraet {
   id: number;
@@ -461,6 +463,8 @@ export interface Schutz {
   risikoGrund?: string;
 }
 
+export interface Einheit { id: number; name: string; zaehler?: string }
+
 export interface Projekt {
   name: string;
   /** Von unten nach oben, mindestens eines */
@@ -479,6 +483,8 @@ export interface Projekt {
   gruppen: Schaltgruppe[];
   einbauten?: Einbau[];
   schutz?: Schutz;
+  /** Wohnungen mit eigenem Zähler */
+  einheiten?: Einheit[];
   /** Ausstattungsstufe zum Vergleich */
   ausstattung?: 1 | 2 | 3;
   barrierefrei?: true;

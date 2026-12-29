@@ -33,6 +33,7 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
     ...[...p.umgebung].flatMap(([id, u]) => { const d = geraet(S, id); return offen(u.meldungen).map((t) => `${d ? geraetName(d) : 'Erdtrasse'}: ${t}`); }),
     ...offen([...p.netz.meldungen, ...[...p.netz.je.values()].flat()]).map((t) => `Daten und Melder: ${t}`),
     ...offen(p.schutz?.meldungen ?? []).map((t) => `Erdung und Schutzgeräte: ${t}`),
+    ...offen(p.einheiten?.meldungen ?? []).map((t) => `Wohnungen und Zähler: ${t}`),
     ...offen(kabel.kanaele.flatMap((x) => x.meldungen)).map((t) => `Rohre und Kanäle: ${t}`),
     ...(kabel.durchfuehrungen.some((x) => x.pflicht && !x.eintrag) ? ['Durchführungen: Für eine Brandwand ist noch kein Brandschott vorgesehen.'] : []),
     ...m.hinweise,

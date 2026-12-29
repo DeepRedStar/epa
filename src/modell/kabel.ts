@@ -9,7 +9,7 @@ import { wand } from './projekt';
 export const KANALARTEN: Record<Kanal['art'], string> = { rohr: 'Installationsrohr', kanal: 'Kabelkanal', rinne: 'Kabelrinne' };
 /** Übliche Vorgabe beim Anlegen, lichte Maße in mm */
 export const KANALMASS: Record<Kanal['art'], number[]> = { rohr: [20], kanal: [60, 40], rinne: [100, 60] };
-const BUCHSTABE: Record<Netzfamilie, string> = { daten: 'D', tv: 'A', sprech: 'S', bus: 'B', melder: 'M' };
+const BUCHSTABE: Record<Netzfamilie, string> = { daten: 'D', tv: 'A', sprech: 'S', bus: 'B', melder: 'M', haupt: 'H' };
 
 /** Nummer je Leitung: W mit Stromkreis, sonst ein Buchstabe je Netz. Festgeschriebene Nummern gehen vor. */
 export function kabelnummern(S: Projekt, kreise: Stromkreise): Map<number, string> {

@@ -60,7 +60,8 @@ npm run dev
 | 16 | [Kabelmanagement](docs/kabel.md): Kabelliste, Kanäle, Durchführungen, Etiketten | fertig, mit Platzhalterwerten |
 | 17 | [Erdung, Schutzgeräte, Ausstattung, Ebenen](docs/schutz.md) | fertig, mit Platzhalterwerten |
 | 18 | [Dimmer, Melder, Zeitschaltung, Stromlaufpläne](docs/schaltungen.md), [Vorrangschaltung](docs/grossverbraucher.md) | fertig, mit Platzhalterwerten |
-| ab 19 | [Erweiterungen](docs/erweiterungskonzept.md): weitere Aspekte | Konzept |
+| 19 | [Wohnungen, Zähler und Hausanschluss im Plan](docs/hausanschluss.md) | fertig, mit Platzhalterwerten |
+| ab 20 | [Erweiterungen](docs/erweiterungskonzept.md): weitere Aspekte | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).

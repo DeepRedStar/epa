@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { einheitEingabe, einheitenFelder, einheitKlick, einheitWahl } from './einheiten';
 import { leiterText } from '../rechnen/verteiler';
 import { ausstattungFelder, schutzEingabe, schutzFelderAnlage, schutzKlick, schutzZeile } from './schutz';
 import { brandFeld, durchfuehrungListe, kabelEingabe, kabelKlick, kabelLeiste, kabelToggle, kanalFelder, kanalTitel, nummerFeld, steigKanal } from './kabel';
@@ -72,7 +73,7 @@ function geraetFelder(d: Geraet) {
     if (d.t === 'big') h += grossFelder(d) + meldungen(z.pruefung?.geraete.get(d.id) ?? []);
   }
   if (d.t !== 'dose') h += schutzFelder(d, meldungen);
-  h += schaltungenAmGeraet(d);
+  h += schaltungenAmGeraet(d) + einheitWahl(d);
   if (d.t !== 'board') {
     const nr = z.kreise.vonGeraet.get(d.id);
     h += notiz(d.status === 'rueckbau' ? 'Wird zurückgebaut' : nr == null ? 'Noch nicht angeschlossen' : d.t === 'sub' ? `Versorgt über Zuleitung ${nr + 1}` : `Angeschlossen an Stromkreis ${nr + 1}`);
@@ -260,7 +261,7 @@ const INHALT: Record<Schritt, () => string> = {
   verteiler() {
     const e = z.verteiler;
     if (!e) return platzhalter();
-    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen) + lastmanagementFeld() + anmeldeFelder() + schutzFelderAnlage(meldungen);
+    if (z.v === HAK) return '<h3 style="margin-top:0">Hausanschluss</h3>' + platzhalter() + anschlussFelder(meldungen) + lastmanagementFeld() + anmeldeFelder() + einheitenFelder(meldungen) + schutzFelderAnlage(meldungen);
     const reihen = Array.from({ length: Math.max(6, e.reihen) }, (_, i): [number, string] => [i + 1, `${i + 1} ${i ? 'Reihen' : 'Reihe'}`]);
     const zu = e.zuleitung == null ? null : z.pruefung!.kreise[e.zuleitung];
     return (z.pruefung!.verteiler.length > 1 ? `<h3 style="margin-top:0">${esc(e.name)}</h3>` : '') + '<p>Stromkreise auf einen anderen FI ziehen, oder antippen und hier zuordnen.</p>' + platzhalter()
@@ -380,6 +381,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.einheit) return einheitEingabe(el);
   if (el.dataset.schutz) return schutzEingabe(el);
   if (el.id === 'f-afdd') { aendern(() => { const c = S.cables.find((x) => x.id === z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1]?.kreis.wurzel); if (!c) return; const v = { ...c.kreis }; if ((el as HTMLInputElement).checked) v.afdd = true; else delete v.afdd; c.kreis = v; }); return; }
   if (el.dataset.kabel) return kabelEingabe(el);
@@ -541,6 +543,7 @@ export function seitenleisteStarten() {
     const b = (e.target as Element).closest('button');
     if (!b) return;
     if (b.id === 'del') auswahlLoeschen();
+    else if (b.dataset.einheitact) einheitKlick(b.dataset.einheitact, +(b.dataset.id ?? 0));
     else if (b.dataset.schutzact) schutzKlick(b.dataset.schutzact);
     else if (b.dataset.kabelact) kabelKlick(b);
     else if (b.dataset.netzact) netzKlick(b.dataset.netzact);
@@ -548,6 +551,7 @@ export function seitenleisteStarten() {
     else if (b.dataset.bestact) bestandKlick(b);
     else if (b.dataset.protact) void protokollKlick(b);
     else if (b.dataset.anmact) anmeldeKlick(b as HTMLButtonElement);
+    else if (b.dataset.hakact === 'setzen') { schrittWaehlen('devices'); z.netzArt = z.S.netz?.some((n) => n.k === 'hak') ? 'zaehler' : 'hak'; werkzeugWaehlen('netz'); }
     else if (b.dataset.hakact) anschlussKlick(b.dataset.hakact);
     else if (b.dataset.hakzeigen != null) { schrittWaehlen('verteiler'); verteilerWaehlen(HAK); }
     else if (b.dataset.grossact) void grossKlick(b.dataset.grossact);

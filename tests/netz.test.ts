@@ -49,7 +49,7 @@ describe('Netz verbinden', () => {
     const S = beispielProjekt(), a = dazu(S, 'daten'), b = dazu(S, 'innenstelle'), dose = S.devs.find((d) => d.t === 'socket')!, v = verteiler(S)!;
     expect(netzVerboten(S, a.id, b.id)).toMatch(/verschiedenen/);
     expect(netzVerboten(S, a.id, dose.id)).toMatch(/eigene Leitungen/);
-    expect(netzVerboten(S, a.id, v.id)).toMatch(/nur die Buslinie/);
+    expect(netzVerboten(S, a.id, v.id)).toMatch(/nur Buslinie und Hauptleitung/);
   });
 });
 

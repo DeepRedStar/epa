@@ -1,4 +1,5 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
+import { einheitenPruefen, type Einheiten } from './einheiten';
 import { vorrangFaelle, vorrangHinweise } from './vorrang';
 import { aussenleiter } from './verteiler';
 import { schutzPruefen } from './schutz';
@@ -75,6 +76,7 @@ export interface Pruefung {
   netz: NetzErgebnis;
   /** Erst wenn der Abschnitt erfasst ist */
   schutz?: { meldungen: Meldung[]; stufe: Stufe };
+  einheiten?: Einheiten;
 }
 
 /**
@@ -185,7 +187,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const jeL = eins ? [geregelt[0] + geregelt[1] + geregelt[2], 0, 0] : geregelt, weniger = jeL.map((i) => (LM == null ? 0 : Math.max(0, i - LM)));
     if (eins) { for (const l of [strom, dauer]) { l[0] += l[1] + l[2]; l[1] = l[2] = 0; } }
     for (const l of [strom, dauer]) weniger.forEach((w, L) => { l[L] -= w; });
-    const e = anschlussPruefen(a, { strom, dauer, dreiphasig: ergebnis.some((k) => k.dreiphasig || k.zweiphasig), groessteSicherung: Math.max(0, ...amHaupt.map((k) => k.In)) }, r);
+    const e = anschlussPruefen({ ...a, wohnungen: a.wohnungen ?? S.einheiten?.length }, { strom, dauer, dreiphasig: ergebnis.some((k) => k.dreiphasig || k.zweiphasig), groessteSicherung: Math.max(0, ...amHaupt.map((k) => k.In)) }, r);
     const zusatz: Meldung[] = einspeisungPruefen(summe([zuleitungStrom(endkreise, haupt.leiter, 'quelle'), ...unterQuelle]), eins, e.grenze, r);
     if (Math.max(...jeL)) zusatz.push(LM == null ? { stufe: 'pruefen', text: 'Obergrenze des Lastmanagements fehlt, gerechnet wird mit der Summe aller geregelten Geräte.' }
       : { stufe: 'ok', text: `Lastmanagement: höchstens ${zahlText(LM)} A statt ${zahlText(Math.max(...jeL))} A je Außenleiter. Die Obergrenze muss im Gerät eingestellt und nachgewiesen sein.` });
@@ -272,13 +274,14 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     if (zuViel.length) { k.meldungen = [...k.meldungen, { stufe: 'pruefen', text: `${zuViel.length === 1 ? 'Eine Leitung braucht' : `${zuViel.length} Leitungen brauchen`} mehr Adern, als ein Kabel hat.` }]; k.stufe = schlimmste([k.stufe, 'pruefen']); }
   }
   const fiKreise = new Set([haupt, ...unter].flatMap((v) => v.gruppen.flatMap((g) => (g.fi ? g.kreise.map((k) => k.id) : []))));
+  const alleVerteiler: VerteilerPruefung[] = [{ ...haupt, id: b?.id ?? 0, name: unter.length ? 'Hauptverteiler' : 'Verteiler' }, ...unter], einheiten = einheitenPruefen(S, kreise, ergebnis, alleVerteiler);
   return {
     umgebung: umgebungPruefen(S, kreise, wege, fiKreise, r),
     ...(anschluss ? { anschluss } : {}), zuteilung: zuteilen(S, r), anmeldungen: anmeldungen(S, r), netz: netzPruefen(S, r), ...(S.schutz ? { schutz: schutzPruefen(S, kreise, wege, r) } : {}),
     geraete: new Map(S.devs.map((d): [number, Meldung[]] => [d.id, [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d)), ...(vorrang.get(d.id) ?? [])]]).filter((x) => x[1].length)),
     adern, schaltungen: schaltungenPruefen(S, kreise, (nr) => ergebnis[nr].In, r), ohneSchaltung: ohneSchaltung(S),
     kreise: ergebnis, leitungen: new Map(ergebnis.flatMap((e) => e.teile.map((t) => [t.id, t]))),
-    verteiler: [{ ...haupt, id: b?.id ?? 0, name: unter.length ? 'Hauptverteiler' : 'Verteiler' }, ...unter],
+    verteiler: alleVerteiler, ...(einheiten ? { einheiten } : {}),
   };
 }
 
