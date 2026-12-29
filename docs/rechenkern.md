@@ -113,5 +113,6 @@ rechnet die App nicht und nennt den Fehler.
 | `motoren` | Spannungsfall beim Anlauf in % und je Kennlinie das Vielfache des Nennstroms, bis zu dem die Sicherung hält. Darf in älteren Dateien fehlen |
 | `hausanschluss` | Auswahl der Sicherungen in A, Gleichzeitigkeit, dieselbe nach Wohnungen als Zeilen `[ab Anzahl, Faktor]`, Warnschwelle, Toleranz bei Überlast, Spannungsfall der Hauptleitung in %. Darf in älteren Dateien fehlen |
 | `kurzschluss` | Erwärmungsfaktor, Auslösefaktoren, Schaltvermögen, Materialbeiwert, Durchlassenergie als Zeilen `[bis Nennstrom, A²s]`, Selektivität, FI-Fehlerstrom, Berührungsspannung. Darf in älteren Dateien fehlen |
+| `pruefung` | Sollwerte im Prüfprotokoll: Schutzleiterwiderstand in Ω, Isolationswiderstand in MΩ, FI-Auslösezeit in ms, Vorschlag für die nächste Prüfung in Jahren. Darf in älteren Dateien fehlen |
 
 **Echte Normwerte gehören nie in dieses Repo.** Dateien mit der Endung `.lokal.json` ignoriert Git.

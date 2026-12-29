@@ -3,7 +3,7 @@ import type { Projekt, Vorlage, Wand } from '../modell/typen';
 import { offeneAnschliessen } from '../modell/anschliessen';
 import { beispielProjekt, leeresProjekt } from '../modell/projekt';
 import { dateiLesen, ifcDateiLesen, ImportFehler, istIfc } from '../import/datei';
-import { browserAblage, db, dbSpeichern, lokaleUebernehmen, nachholen, netz, nurLokal, serverAblage, ServerFehler, umzugSetzen, type ProjektInfo } from './ablage';
+import { browserAblage, db, dbSpeichern, lokaleUebernehmen, nachholen, netz, nurLokal, ruf, serverAblage, ServerFehler, umzugSetzen, type ProjektInfo } from './ablage';
 import { $, esc, toast, toastWeg } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { berichtZeigen } from './ifcbericht';
@@ -11,6 +11,7 @@ import { anmeldeSeite, hatServer, rechtliches } from './konto';
 import { einpassen } from './plan';
 import { zugangEnde, zugangHolen } from './teilen';
 import { dateienVon, projektHolen } from './unterwegs';
+import { protokolleVergessen } from './protokolle';
 import { schritte, schrittWaehlen } from './werkzeuge';
 import { aendern, aktuell, berechnen, speichern, vorlagen, vorlagenHolen, z, zeichnen, type Schritt } from './zustand';
 
@@ -108,6 +109,7 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   if (lokal) z.ablage = browserAblage;
   else if (z.konto?.email) z.ablage = serverAblage;
   zugangEnde();
+  protokolleVergessen();
   z.P = null;
   z.S = leeresProjekt();
   z.sel = z.from = null;
@@ -127,7 +129,8 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   }
   if (z.P) return; // inzwischen wurde ein Projekt geöffnet
   h.hidden = false; // erst jetzt, sonst wäre kurz die alte Liste zu sehen
-  const karte = (p: ProjektInfo) => `<div><button class="open" data-o="${esc(p.id)}">${vorschau(p.walls)}<b>${esc(p.name)}</b><small>${p.besitzer ? `von ${esc(p.besitzer)}, ` : ''}${p.raeume} ${p.raeume === 1 ? 'Raum' : 'Räume'}, geändert am ${new Date(p.t).toLocaleDateString('de-DE')}${p.nurAnsehen ? ', nur ansehen' : p.geteilt && !p.besitzer ? ', geteilt' : ''}</small>${p.unterwegs ? '<small class="warn">Änderungen nur auf diesem Gerät</small>' : ''}${p.bearbeiter ? `<small class="warn">${esc(p.bearbeiter)} bearbeitet gerade</small>` : ''}</button>${server && !p.loeschbar ? '' : `<button class="rm" data-x="${esc(p.id)}">${loeschen === p.id ? '<span class="warn">Wirklich endgültig löschen?</span>' : 'Löschen'}</button>`}</div>`;
+  const inSechzigTagen = new Date(Date.now() + 60 * 86400_000).toISOString().slice(0, 10), archiv = projekte.filter((p) => p.archiviert), laufend = projekte.filter((p) => !p.archiviert);
+  const karte = (p: ProjektInfo) => `<div><button class="open" data-o="${esc(p.id)}">${vorschau(p.walls)}<b>${esc(p.name)}</b><small>${p.besitzer ? `von ${esc(p.besitzer)}, ` : ''}${p.raeume} ${p.raeume === 1 ? 'Raum' : 'Räume'}, geändert am ${new Date(p.t).toLocaleDateString('de-DE')}${p.nurAnsehen ? ', nur ansehen' : p.geteilt && !p.besitzer ? ', geteilt' : ''}</small>${p.naechste && p.naechste < inSechzigTagen ? `<small class="warn">Nächste Prüfung ${p.naechste.split('-').reverse().join('.')}</small>` : ''}${p.unterwegs ? '<small class="warn">Änderungen nur auf diesem Gerät</small>' : ''}${p.bearbeiter ? `<small class="warn">${esc(p.bearbeiter)} bearbeitet gerade</small>` : ''}</button>${server && !p.loeschbar ? '' : `<button class="rm" data-x="${esc(p.id)}">${loeschen === p.id ? '<span class="warn">Wirklich endgültig löschen?</span>' : 'Löschen'}</button>${server && !p.id.startsWith('neu-') ? `<button class="rm" data-archiv="${esc(p.id)}" data-an="${p.archiviert ? '' : 1}">${p.archiviert ? 'Zurückholen' : 'Archivieren'}</button>` : ''}`}</div>`;
   const knoepfe = server
     ? `${z.konto!.rolle === 'admin' ? '<button data-k="firma">Nutzer verwalten</button> ' : ''}<button data-k="konto">Konto</button> <button data-k="abmelden">Abmelden</button>`
     : `<button data-h="user">Nutzer wechseln</button>${hatServer() ? ' <button data-h="anmelden">Anmelden</button>' : ''}`;
@@ -135,7 +138,7 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   h.innerHTML = `<div class="top b"><div class="in"><h1>Hallo, ${esc(z.konto!.name)}</h1><p>${projekte.length ? 'Projekt öffnen oder ein neues beginnen.' : 'Womit möchten Sie beginnen?'}</p>${knoepfe}</div></div><div class="b"><div class="in">
   ${server && netz.ohne ? '<p class="platz"><b>Keine Verbindung zum Server.</b> Sie sehen die Projekte, die auf diesem Gerät liegen. Änderungen werden übertragen, sobald die Verbindung wieder da ist. <button data-h="verbinden">Erneut verbinden</button></p>' : ''}
   ${n ? `<p class="platz"><b>${n} ${n === 1 ? 'Projekt liegt' : 'Projekte liegen'} nur in diesem Browser.</b> <button data-h="uebernehmen">Auf den Server übernehmen</button></p>` : ''}
-  ${projekte.length ? `<h2>${server && z.konto!.rolle === 'admin' ? `Projekte von ${esc(z.konto!.firma)}` : server ? 'Projekte' : 'Ihre Projekte'}</h2><div id="list" style="padding-bottom:0">${projekte.map(karte).join('')}</div>` : ''}
+  ${laufend.length ? `<h2>${server && z.konto!.rolle === 'admin' ? `Projekte von ${esc(z.konto!.firma)}` : server ? 'Projekte' : 'Ihre Projekte'}</h2><div id="list" style="padding-bottom:0">${laufend.map(karte).join('')}</div>` : ''}${archiv.length ? `<details class="archiv"><summary>Archiv, ${archiv.length} ${archiv.length === 1 ? 'Projekt' : 'Projekte'}</summary><div class="liste">${archiv.map(karte).join('')}</div></details>` : ''}
   <h2>Neues Projekt</h2><label>Projektname<input id="np" maxlength="60" placeholder="zum Beispiel Musterstraße 5"></label><div class="new">
   <button data-h="draw"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M8 12h60v52H8zM42 12v20M42 46v18M42 38h26"/></svg><span><b>Räume selbst anlegen</b><small>Maße eingeben und Räume aneinanderbauen</small></span></button>
   <button data-h="file"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M16 6h30l14 14v50H16zM46 6v14h14M38 30v26M27 46l11 11 11-11"/></svg><span><b>Vorhandenen Plan importieren</b><small>IFC-Gebäudemodell oder DXF, sonst PDF oder Bild</small></span></button></div>
@@ -236,7 +239,8 @@ export function startseiteStarten() {
   });
   h.addEventListener('click', (e) => {
     const d = (e.target as Element).closest('button')?.dataset;
-    if (d?.x) void ausfuehren(() => loeschenAntippen(d.x!));
+    if (d?.archiv) void ausfuehren(async () => { await ruf('POST', `projekte/${d.archiv}/archiv`, { archiviert: !!d.an }); await startseite(); });
+    else if (d?.x) void ausfuehren(() => loeschenAntippen(d.x!));
     else if (d?.u) void ausfuehren(() => alsNutzer(db.users[+d.u!]));
     else if (d?.o) void ausfuehren(() => oeffnen(d.o!));
     else if (d?.h) void ausfuehren(AKTIONEN[d.h]);

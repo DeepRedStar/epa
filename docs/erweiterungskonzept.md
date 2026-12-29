@@ -30,9 +30,9 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Wallbox, PV, Speicher, Wärmepumpe, Klima | Wallbox als einfacher Verbraucher | Erzeuger, Lastmanagement, Anmeldung |
 | Sprechanlage, Rollladen, Smart-Home | nein | Kleinspannung, Bus, Steuergruppen |
 | Kabelmanagement | Leitungswege und Längen | Kabelliste, Kennzeichnung, Rohre und Kanäle |
-| Bestandsaufnahme | **Teil 1 vorhanden** seit 0.16.0, siehe [Bestandsaufnahme](bestand.md) | Fotos, Aufnahme ohne Netz, eingefrorener Bestand |
-| Prüf- und Abnahmeprotokoll | nein | Messwerte, Bewertung, Unterschriften |
-| Revisionssicherheit | unveränderliche Freigaben, aber mit dem Projekt löschbar | Schutz vor Änderung und Löschung, Nachweis |
+| Bestandsaufnahme | **vorhanden** seit 0.16.0, Fotos und Arbeiten ohne Netz seit 0.17.0, siehe [Bestandsaufnahme](bestand.md) | – |
+| Prüf- und Abnahmeprotokoll | **vorhanden** seit 0.18.0, siehe [Protokolle](protokolle.md) | wiederkehrende Prüfung als eigene Art |
+| Revisionssicherheit | **vorhanden** seit 0.18.0 | fachliche und rechtliche Bestätigung |
 
 ## 1. Schaltungen
 

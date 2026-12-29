@@ -15,7 +15,7 @@ import { dateienErstellen } from './dateien';
 import { neuerSchluessel } from './geheimnis';
 import { postErstellen } from './post';
 
-const { DATABASE_URL, PORT = '8080', EINRICHTUNGSCODE, SMTP_URL, MAIL_ABSENDER, APP_URL, REGISTRIERUNG, HINTER_PROXY, IMPRESSUM_URL, DATENSCHUTZ_URL, SPEICHER_JE_FIRMA_MB } = process.env;
+const { DATABASE_URL, PORT = '8080', EINRICHTUNGSCODE, SMTP_URL, MAIL_ABSENDER, APP_URL, REGISTRIERUNG, HINTER_PROXY, IMPRESSUM_URL, DATENSCHUTZ_URL, SPEICHER_JE_FIRMA_MB, ZEITSTEMPEL_URL } = process.env;
 const oberflaeche = process.env.OBERFLAECHE || fileURLToPath(new URL('../dist', import.meta.url));
 /** E-Mail braucht alle drei Angaben; fehlt eine, bleibt es bei Einladungslinks. */
 function postLesen() {
@@ -38,6 +38,7 @@ if (db) {
     // Hinter einem Proxy kommt jede Anfrage von dessen Adresse. Den letzten Eintrag hat er selbst angehängt, die davor kann jeder fälschen.
     adresse: (c) => (HINTER_PROXY === 'ja' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || (getConnInfo(c).remote.address ?? ''),
     speicherMb: Number(SPEICHER_JE_FIRMA_MB) > 0 ? Number(SPEICHER_JE_FIRMA_MB) : undefined,
+    zeitstempel: webadresse(ZEITSTEMPEL_URL),
     post: postLesen(), rechtliches: { impressum: webadresse(IMPRESSUM_URL), datenschutz: webadresse(DATENSCHUTZ_URL) },
   }));
 } else app.get('/api/status', (c) => c.json({ server: false }));

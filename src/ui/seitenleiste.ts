@@ -27,6 +27,7 @@ import { startseite } from './startseite';
 import { auswahlDruck, drucken, preisFelder } from './unterlagen';
 import { anschlussEingabe, anschlussFelder, anschlussKlick, HAK } from './anschluss';
 import { automatik, gewaehlterKreis, halter, kreisName, leiterSetzen, verschieben, verteilerWaehlen } from './verteilerplan';
+import { PROTOKOLL_LESEN, protokollEingabe, protokollFelder, protokollKlick } from './protokolle';
 import { auswaehlen, FERTIG, geschossWaehlen, offeneGeraete, SCHRITTE, schritte, schrittWaehlen, werkzeugWaehlen } from './werkzeuge';
 import { aendern, aktuell, sicht, vorlagen, z, zeichnen, type Schritt } from './zustand';
 
@@ -271,6 +272,7 @@ const INHALT: Record<Schritt, () => string> = {
       + `<div style="margin-top:14px">${feld('waste', 'Zuschlag auf Leitungen in %', z.S.waste, 0, 50, 1)}</div>`
       + notiz('Geprüft werden Überlastschutz, Spannungsfall und die Belegung der Verteiler. Mit erfasstem Hausanschluss kommen Leistungsbilanz, Abschaltung, Kurzschlussschutz und ein vereinfachter Vergleich der Selektivität dazu. Besondere Regeln für Bäder fehlen noch. Wege laufen 30 cm unter der Decke oder über dem Boden, vereinfacht nach DIN 18015-3.');
   },
+  protokolle: () => protokollFelder(),
   unterlagen() {
     const m = z.material;
     if (!m) return platzhalter();
@@ -298,7 +300,7 @@ export function seitenleiste() {
   if (gedrueckt) return;
   if (verzoegern) return planen();
   const l = schritte(), i = l.indexOf(z.step), weiter = l[i + 1], panel = $('panel');
-  geschossListe(z.step !== 'verteiler' && z.step !== 'unterlagen');
+  geschossListe(!['verteiler', 'unterlagen', 'protokolle'].includes(z.step));
   $('steps').innerHTML = l.map((k, j) => `<button data-step="${k}"${k === z.step ? ' aria-current="step"' : ''} class="${FERTIG[k]() ? 'ok' : ''}">${j + 1}. ${SCHRITTE[k].name}</button>`).join('');
   $('steps').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const fokus = panel.contains(document.activeElement) ? document.activeElement!.id : '';
@@ -307,9 +309,9 @@ export function seitenleiste() {
     + `<div id="nav">${i > 0 ? `<button data-step="${l[i - 1]}">Zurück</button>` : ''}${weiter ? `<button class="go" data-step="${weiter}">Weiter: ${SCHRITTE[weiter].name}</button>` : '<button class="go" data-act="uebersicht">Fertig, zur Übersicht</button>'}</div>`;
   // Beim Ansehen bleiben Navigation, Auswahl und Drucken bedienbar
   if (z.nurLesen) {
-    for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,button')) {
+    for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,textarea,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.act === 'drucken' || d.act === 'uebersicht');
+      x.disabled = !(d.step || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.act === 'drucken' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });
@@ -361,6 +363,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     });
     return;
   }
+  if (el.dataset.prot) return protokollEingabe(el);
   if (el.dataset.best) return bestandEingabe(el);
   if (el.dataset.hak) return anschlussEingabe(el);
   if (el.dataset.gross) return grossEingabe(el);
@@ -516,6 +519,7 @@ export function seitenleisteStarten() {
     if (b.id === 'del') auswahlLoeschen();
     else if (b.dataset.schalt) schaltKlick(b);
     else if (b.dataset.bestact) bestandKlick(b);
+    else if (b.dataset.protact) void protokollKlick(b);
     else if (b.dataset.hakact) anschlussKlick(b.dataset.hakact);
     else if (b.dataset.hakzeigen != null) { schrittWaehlen('verteiler'); verteilerWaehlen(HAK); }
     else if (b.dataset.grossact) void grossKlick(b.dataset.grossact);

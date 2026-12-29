@@ -38,6 +38,7 @@ export const SCHRITTE: Record<Schritt, { name: string; werkzeuge: Werkzeug[] }> 
   verteiler: { name: 'Verteiler', werkzeuge: ['select'] },
   check: { name: 'Prüfen', werkzeuge: ['select'] },
   unterlagen: { name: 'Unterlagen', werkzeuge: [] },
+  protokolle: { name: 'Protokolle', werkzeuge: [] },
 };
 export const schritte = () => (Object.keys(SCHRITTE) as Schritt[]).filter((k) => k !== 'import' || (aktuell().bg && aktuell().bg!.k !== 'ifc'));
 
@@ -80,6 +81,7 @@ export const FERTIG: Record<Schritt, () => boolean> = {
   verteiler: () => !!z.pruefung?.verteiler[0].gruppen.length && verteilerOk(),
   check: () => !offeneGeraete().length && !!z.pruefung?.kreise.length && z.pruefung.kreise.every((k) => k.stufe === 'ok') && z.pruefung.schaltungen.every((x) => x.stufe === 'ok') && (z.pruefung.anschluss?.stufe ?? 'ok') === 'ok' && verteilerOk(),
   unterlagen: () => false,
+  protokolle: () => false,
 };
 
 export function hinweisZeigen() {

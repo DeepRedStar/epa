@@ -2,15 +2,22 @@
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { PROTOKOLLE } from '../src/modell/protokoll';
 import { DatenFehler, geraeteVorlageLesen, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import type { Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
 import type { Senden } from './post';
+import { allesRechnen, protokollPruefen } from '../src/rechnen/protokoll';
+import { dokumentHtml } from '../src/rechnen/dokument';
+import type { Projekt } from '../src/modell/typen';
+import { randomUUID } from 'node:crypto';
+import { anhaengen, archivBauen, kettePruefen } from './dokumente';
+import { zeitstempelHolen } from './zeitstempel';
 import { Bremse, gleich, neuerSchluessel, passwortHash, passwortStimmt, pruefsumme } from './geheimnis';
 
 const KEKS = 'elektroplaner_sitzung', SITZUNG_TAGE = 30, EINLADUNG_TAGE = 7;
-const ROLLEN = ['admin', 'meister', 'mitarbeiter'], SCHRITTE = ['import', 'rooms', 'openings', 'devices', 'cables', 'verteiler', 'check', 'unterlagen'];
+const ROLLEN = ['admin', 'meister', 'mitarbeiter'], SCHRITTE = ['import', 'rooms', 'openings', 'devices', 'cables', 'verteiler', 'check', 'unterlagen', 'protokolle'];
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Fehler, dessen Text der Nutzer sehen darf */
@@ -33,6 +40,8 @@ export interface ApiOptionen {
   post?: { senden: Senden; url: string; registrierung: boolean };
   /** Höchstmenge an Plänen und Fotos je Firma in Megabyte; ohne Angabe unbegrenzt */
   speicherMb?: number;
+  /** Adresse eines Zeitstempeldienstes nach RFC 3161; bekommt nur Prüfsummen */
+  zeitstempel?: string;
   /** Impressum und Datenschutz des Betreibers */
   rechtliches?: { impressum?: string; datenschutz?: string };
 }
@@ -93,10 +102,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   const angemeldet = async (c: Context) => {
     const t = getCookie(c, KEKS);
     if (!t) return undefined;
-    return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, n.firma_id, f.name AS firma FROM sitzung s
+    return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, n.pruefer, n.qualifikation, n.firma_id, f.name AS firma FROM sitzung s
       JOIN nutzer n ON n.id = s.nutzer_id JOIN firma f ON f.id = n.firma_id WHERE s.token_hash = $1 AND s.laeuft_ab > now() AND n.aktiv AND NOT f.gesperrt`, [pruefsumme(t)]))[0];
   };
-  const nachAussen = (n: Zeile | undefined) => n && { id: n.id, name: n.name, email: n.email, rolle: n.rolle, betreiber: n.betreiber, firma: n.firma };
+  const nachAussen = (n: Zeile | undefined) => n && { id: n.id, name: n.name, email: n.email, rolle: n.rolle, betreiber: n.betreiber, firma: n.firma, pruefer: n.pruefer, qualifikation: n.qualifikation };
   const neuerNutzer = async (a: Abfrage, n: { firma: string; email: string; name: string; rolle: string; hash: string; betreiber?: boolean }) => {
     const r = await a.q('INSERT INTO nutzer (firma_id, email, name, rolle, passwort, betreiber) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (email) DO NOTHING RETURNING id',
       [n.firma, n.email, n.name, n.rolle, n.hash, !!n.betreiber]);
@@ -218,6 +227,15 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       WHERE l.token = $1 AND NOT f.gesperrt ORDER BY v.nr DESC LIMIT 1`, [token]))[0] ?? nein(404, 'Dieser Link ist nicht mehr gültig. Bitte fragen Sie Ihren Elektrobetrieb.')) });
   });
 
+  /** Prüfseite: Wer ein Dokument in der Hand hat, kann dessen Prüfsumme vergleichen */
+  app.post('/beleg', async (c) => {
+    const summe = String((await koerper(c)).summe ?? ''), ip = o.adresse(c);
+    if (jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    const d = /^[0-9a-f]{64}$/.test(summe) && (await db.q('SELECT d.nr, d.art, d.erstellt, d.inhalt, d.summe, f.name AS firma, (SELECT e.nr FROM dokument e WHERE e.ersetzt = d.id) AS ersetzt_durch FROM dokument d JOIN firma f ON f.id = d.firma_id WHERE d.summe = $1', [summe]))[0];
+    if (!d) { jeAdresse.fehlversuch(ip); return nein(404, 'Zu dieser Prüfsumme gibt es auf diesem Server kein Dokument.'); }
+    return c.json({ nr: d.nr, art: d.art, erstellt: d.erstellt, firma: d.firma, ersetzt_durch: d.ersetzt_durch, stand: d.inhalt == null ? 'geloescht' : pruefsumme(d.inhalt) === summe ? 'echt' : 'veraendert' });
+  });
+
   /* Ab hier nur mit Anmeldung */
 
   app.use(async (c, weiter) => {
@@ -245,8 +263,8 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.get('/firma', async (c) => {
     const ich = nurAdmin(c);
     return c.json({
-      kontakt: (await db.q('SELECT telefon, email FROM firma WHERE id = $1', [ich.firma_id]))[0],
-      nutzer: await db.q('SELECT id, name, email, rolle, aktiv FROM nutzer WHERE firma_id = $1 ORDER BY aktiv DESC, lower(name)', [ich.firma_id]),
+      kontakt: (await db.q('SELECT telefon, email, fristen FROM firma WHERE id = $1', [ich.firma_id]))[0],
+      nutzer: await db.q('SELECT id, name, email, rolle, aktiv, pruefer, qualifikation FROM nutzer WHERE firma_id = $1 ORDER BY aktiv DESC, lower(name)', [ich.firma_id]),
       einladungen: await db.q(`SELECT id, art, rolle, laeuft_ab FROM einladung WHERE laeuft_ab > now() AND ((art = 'mitarbeit' AND firma_id = $1) OR (art = 'firma' AND erstellt_von = $2)) ORDER BY laeuft_ab`, [ich.firma_id, ich.id]),
     });
   });
@@ -254,6 +272,17 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.put('/firma', async (c) => {
     const ich = nurAdmin(c), b = await koerper(c), leerOder = (v: unknown, f: () => string) => (typeof v === 'string' && !v.trim() ? '' : f());
     await db.q('UPDATE firma SET telefon = $2, email = $3 WHERE id = $1', [ich.firma_id, leerOder(b.telefon, () => text(b.telefon, 'Telefon', 40)), leerOder(b.email, () => email(b.email))]);
+    return c.json({ ok: true });
+  });
+  /** Aufbewahrung in Jahren je Dokumentart. Gilt für Dokumente, die danach abgeschlossen werden. */
+  app.put('/firma/fristen', async (c) => {
+    const ich = nurAdmin(c), b = await koerper(c), fristen: Record<string, number> = {};
+    for (const k of Object.keys(PROTOKOLLE)) {
+      if (b[k] == null || b[k] === '') continue;
+      const n = Number(b[k]);
+      fristen[k] = Number.isInteger(n) && n >= 1 && n <= 100 ? n : nein(400, 'Fristen sind ganze Jahre von 1 bis 100.');
+    }
+    await db.q('UPDATE firma SET fristen = $2 WHERE id = $1', [ich.firma_id, JSON.stringify(fristen)]);
     return c.json({ ok: true });
   });
   const einladen = async (von: Zeile, e: { art: string; rolle?: string; nutzer?: string }) => {
@@ -281,9 +310,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     await db.tx(async (a) => {
       // Firma sperren, damit nicht zwei Admins gleichzeitig den jeweils letzten entfernen
       await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
-      const n = (await a.q('SELECT rolle, aktiv FROM nutzer WHERE id = $1 AND firma_id = $2', [id, ich.firma_id]))[0] ?? nein(404, 'Nicht gefunden.');
-      const neu = { rolle: b.rolle === undefined ? n.rolle : rolle(b.rolle), aktiv: b.aktiv === undefined ? n.aktiv : b.aktiv === true };
-      await a.q('UPDATE nutzer SET rolle = $2, aktiv = $3 WHERE id = $1', [id, neu.rolle, neu.aktiv]);
+      const n = (await a.q('SELECT rolle, aktiv, pruefer, qualifikation FROM nutzer WHERE id = $1 AND firma_id = $2', [id, ich.firma_id]))[0] ?? nein(404, 'Nicht gefunden.');
+      const neu = { rolle: b.rolle === undefined ? n.rolle : rolle(b.rolle), aktiv: b.aktiv === undefined ? n.aktiv : b.aktiv === true, pruefer: b.pruefer === undefined ? n.pruefer : b.pruefer === true, quali: typeof b.qualifikation === 'string' ? b.qualifikation.trim().slice(0, 120) : n.qualifikation };
+      if (neu.pruefer && !neu.quali) nein(400, 'Bitte die Qualifikation der prüfenden Person eintragen.');
+      await a.q('UPDATE nutzer SET rolle = $2, aktiv = $3, pruefer = $4, qualifikation = $5 WHERE id = $1', [id, neu.rolle, neu.aktiv, neu.pruefer, neu.quali]);
       if (!(await a.q("SELECT 1 FROM nutzer WHERE firma_id = $1 AND rolle = 'admin' AND aktiv LIMIT 1", [ich.firma_id])).length) nein(409, 'Die Firma braucht mindestens einen aktiven Admin.');
       if (!neu.aktiv) {
         await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [id]);
@@ -359,7 +389,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     a.q(`INSERT INTO sperre VALUES ($1, $2, $3, now() - $4 * interval '1 second', now())
       ON CONFLICT (projekt_id) DO UPDATE SET nutzer_id = excluded.nutzer_id, fenster = excluded.fenster, aktiv = excluded.aktiv, gesehen = excluded.gesehen`, [id, c.var.ich.id, f, ruhe]);
 
-  app.get('/projekte', async (c) => c.json(await db.q(`SELECT p.id, p.name, p.geaendert, n.name AS besitzer, p.besitzer_id = $2 AS eigenes,
+  app.get('/projekte', async (c) => c.json(await db.q(`SELECT p.id, p.name, p.geaendert, p.archiviert, (SELECT min(d.naechste)::text FROM dokument d WHERE d.projekt_id = p.id AND NOT EXISTS (SELECT 1 FROM dokument e WHERE e.projekt_id = p.id AND e.nr > d.nr AND e.naechste IS NOT NULL)) AS naechste, n.name AS besitzer, p.besitzer_id = $2 AS eigenes,
     p.daten->'walls' AS walls, jsonb_array_length(p.daten->'labels') AS raeume, ${VERWALTEN} AS verwalten, ${BEARBEITEN} AS bearbeiten,
     p.firma_recht IS NOT NULL OR EXISTS (SELECT 1 FROM freigabe g WHERE g.projekt_id = p.id) AS geteilt,
     (SELECT b.name FROM sperre s JOIN nutzer b ON b.id = s.nutzer_id WHERE s.projekt_id = p.id AND s.nutzer_id <> $2 AND NOT ${FREI}) AS bearbeiter
@@ -385,8 +415,123 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     }));
   });
   app.delete('/projekte/:id', async (c) => {
-    const r = await db.q(`DELETE FROM projekt p WHERE ${VERWALTEN} AND p.id = $4 RETURNING 1`, [...wer(c), kennung(c)]);
-    return r.length ? c.json({ ok: true }) : nein(404, 'Löschen können nur der Ersteller und Admins.');
+    const id = kennung(c);
+    await db.tx(async (a) => {
+      if (!(await a.q(`SELECT 1 FROM projekt p WHERE ${VERWALTEN} AND p.id = $4 FOR UPDATE`, [...wer(c), id])).length) nein(404, 'Löschen können nur der Ersteller und Admins.');
+      if ((await a.q('SELECT 1 FROM dokument WHERE projekt_id = $1 LIMIT 1', [id])).length) nein(409, 'Dieses Projekt enthält abgeschlossene Dokumente und lässt sich nur archivieren.');
+      await a.q('DELETE FROM projekt WHERE id = $1', [id]);
+    });
+    return c.json({ ok: true });
+  });
+  /** Archivierte Projekte bleiben vollständig und lassen sich zurückholen */
+  app.post('/projekte/:id/archiv', async (c) => {
+    const b = await koerper(c), r = await db.q(`UPDATE projekt p SET archiviert = $5 WHERE ${VERWALTEN} AND p.id = $4 RETURNING 1`, [...wer(c), kennung(c), b.archiviert === true]);
+    return r.length ? c.json({ ok: true }) : nein(404, 'Archivieren können nur der Ersteller und Admins.');
+  });
+
+  /* Abgeschlossene Dokumente */
+
+  app.get('/messgeraete', async (c) => c.json((await db.q('SELECT id, daten FROM messgeraet WHERE firma_id = $1 ORDER BY lower(daten->>\'name\')', [c.var.ich.firma_id])).map((v) => ({ ...v.daten, id: v.id }))));
+  /** Gleiche Seriennummer ersetzt, zum Beispiel nach einer Kalibrierung */
+  app.post('/messgeraete', async (c) => {
+    const b = await koerper(c), nr = text(b.nr, 'Seriennummer', 80), bis = typeof b.bis === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.bis) ? b.bis : nein(400, 'Bitte das Datum der nächsten Kalibrierung eintragen.');
+    await db.q('INSERT INTO messgeraet (firma_id, nr, daten) VALUES ($1,$2,$3) ON CONFLICT (firma_id, nr) DO UPDATE SET daten = excluded.daten', [c.var.ich.firma_id, nr, JSON.stringify({ name: text(b.name, 'Hersteller und Typ', 120), nr, bis })]);
+    return c.json({ ok: true });
+  });
+  app.delete('/messgeraete/:id', async (c) => {
+    await db.q('DELETE FROM messgeraet WHERE id = $1 AND firma_id = $2', [kennung(c), c.var.ich.firma_id]);
+    return c.json({ ok: true });
+  });
+
+  app.get('/projekte/:id/dokumente', async (c) => {
+    const id = kennung(c);
+    if (!(await db.q(`SELECT 1 FROM projekt p WHERE ${SEHEN} AND p.id = $4`, [...wer(c), id])).length) nein(404, FEHLT);
+    return c.json(await db.q(`SELECT d.id, d.nr, d.art, d.datum::text, d.erstellt, d.ersteller, d.summe, d.ersetzt, d.naechste::text, d.aufbewahren_bis::text, d.inhalt IS NULL AS leer, (SELECT e.nr FROM dokument e WHERE e.ersetzt = d.id) AS ersetzt_durch,
+      d.inhalt IS NOT NULL AND d.aufbewahren_bis < current_date AS abgelaufen, EXISTS (SELECT 1 FROM kette k JOIN zeitstempel s ON s.firma_id = k.firma_id AND s.nr = k.nr WHERE k.dokument_id = d.id) AS gestempelt FROM dokument d WHERE d.projekt_id = $1 ORDER BY d.nr DESC`, [id]));
+  });
+  /** Dokument, wenn der Nutzer dessen Projekt sehen darf */
+  const dokumentSehen = async (a: Abfrage, c: K) => (await a.q(`SELECT d.* FROM dokument d JOIN projekt p ON p.id = d.projekt_id WHERE ${SEHEN} AND d.id = $4`, [...wer(c), kennung(c)]))[0] ?? nein(404, 'Dieses Dokument gibt es nicht.');
+  app.get('/dokumente/:id', async (c) => {
+    const d = await dokumentSehen(db, c);
+    if (d.inhalt == null) nein(404, 'Der Inhalt wurde nach Ablauf der Aufbewahrung gelöscht.');
+    if (pruefsumme(d.inhalt) !== d.summe) nein(409, 'Achtung: Dieses Dokument wurde nachträglich verändert.');
+    const i = JSON.parse(d.inhalt);
+    return c.json({ blatt: i.blatt, protokoll: i.protokoll, zeit: i.zeit, wer: i.wer, firma: i.firma, summe: d.summe, fotos: Object.fromEntries((await db.q('SELECT id, daten FROM dokument_foto WHERE dokument_id = $1', [d.id])).map((f) => [f.id, f.daten])) });
+  });
+  app.post('/dokumente/:id/ausgabe', async (c) => {
+    await db.tx(async (a) => { const d = await dokumentSehen(a, c); await anhaengen(a, d.firma_id, c.var.ich.name, 'ausgegeben', d.id, d.summe); });
+    return c.json({ ok: true });
+  });
+  /** Erst nach Ablauf der Aufbewahrung; die Prüfsumme bleibt, damit die Kette vollständig ist */
+  app.post('/dokumente/:id/leeren', async (c) => {
+    nurAdmin(c);
+    await db.tx(async (a) => {
+      const d = await dokumentSehen(a, c);
+      if (!(await a.q('SELECT inhalt IS NOT NULL AND aufbewahren_bis < current_date AS ja FROM dokument WHERE id = $1', [d.id]))[0].ja) nein(409, 'Die Aufbewahrungsfrist läuft noch oder ist nicht festgelegt.');
+      await a.q('UPDATE dokument SET inhalt = NULL WHERE id = $1', [d.id]);
+      await a.q('DELETE FROM dokument_foto WHERE dokument_id = $1', [d.id]);
+      await anhaengen(a, d.firma_id, c.var.ich.name, 'geloescht', d.id, d.summe);
+    });
+    return c.json({ ok: true });
+  });
+  app.get('/kette', async (c) => { nurMeister(c); return c.json(await kettePruefen(db, c.var.ich.firma_id)); });
+  app.get('/projekte/:id/archiv.zip', async (c) => {
+    nurMeister(c);
+    const id = kennung(c);
+    const zip = await db.tx(async (a) => {
+      if (!(await a.q(`SELECT 1 FROM projekt p WHERE ${SEHEN} AND p.id = $4`, [...wer(c), id])).length) nein(404, FEHLT);
+      const d = (await a.q('SELECT id, summe FROM dokument WHERE projekt_id = $1 ORDER BY nr DESC LIMIT 1', [id]))[0] ?? nein(404, 'Es gibt noch keine abgeschlossenen Dokumente.');
+      await anhaengen(a, c.var.ich.firma_id, c.var.ich.name, 'archiv', d.id, d.summe);
+      return archivBauen(a, c.var.ich.firma_id, id);
+    });
+    return c.body(new Uint8Array(zip), 200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="archiv.zip"' });
+  });
+
+  /**
+   * Schließt einen Entwurf ab. Der Server rechnet selbst nach und baut das Dokument; aus dem Browser kommt nur, welcher Entwurf es ist.
+   * Danach verschwindet der Entwurf aus dem Projekt.
+   */
+  app.post('/projekte/:id/dokumente', async (c) => {
+    const b = await koerper(c), id = kennung(c), ich = c.var.ich, f = fenster(b.fenster), regeln = o.regeln();
+    const r = await db.tx(async (a) => {
+      const { p, s } = await festhalten(a, c, id);
+      if (!p.bearbeiten) nein(403, 'Sie dürfen dieses Projekt nur ansehen.');
+      if (s && !s.frei && (s.nutzer_id !== ich.id || s.fenster !== f)) nein(423, `${s.name} bearbeitet das Projekt gerade.`);
+      if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal abschließen.');
+      const S = projektLesen((await a.q('SELECT daten FROM projekt WHERE id = $1', [id]))[0].daten), x = S.protokolle?.find((y) => y.id === b.protokoll) ?? nein(404, 'Diesen Entwurf gibt es nicht mehr.');
+      if (x.art === 'pruefung') {
+        if (!ich.pruefer) nein(403, 'Prüfprotokolle schließen nur Personen ab, die ein Admin als Prüfer eingetragen hat.');
+        if (regeln.platzhalter) nein(409, 'Die Regeldatei enthält erfundene Platzhalterwerte. Damit lässt sich kein Prüfprotokoll abschließen.');
+      } else if (ich.rolle === 'mitarbeiter' && !ich.pruefer) nein(403, 'Abschließen dürfen Meister, Admins und Prüfer.');
+      const pruefung = allesRechnen(S, regeln), zeit = new Date().toISOString(), heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), stand = protokollPruefen(S, x, pruefung, regeln, heute);
+      if (stand.fehlt.length) nein(409, `Es fehlt noch: ${stand.fehlt.slice(0, 5).join('; ')}`);
+      await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
+      if (x.korrektur) {
+        const alt = (await a.q('SELECT nr, art FROM dokument WHERE id = $1 AND projekt_id = $2', [x.korrektur.id, id]))[0] ?? nein(404, 'Das zu berichtigende Dokument gibt es nicht.');
+        if (alt.nr !== x.korrektur.nr || alt.art !== x.art) nein(400, 'Die Berichtigung passt nicht zum Dokument.');
+        if ((await a.q('SELECT 1 FROM dokument WHERE ersetzt = $1', [x.korrektur.id])).length) nein(409, 'Dieses Dokument wurde bereits berichtigt. Bitte das neuere berichtigen.');
+      }
+      const verwiesen = x.art === 'bestand' ? [...new Set((S.befunde ?? []).flatMap((y) => y.fotos ?? []))] : [], fotos: { id: string; daten: string; summe: string }[] = [];
+      for (const v of verwiesen) {
+        const src = (await a.q("SELECT daten->>'src' AS src FROM vorlage WHERE projekt_id = $1 AND id = $2", [id, v]))[0]?.src ?? nein(409, 'Ein Foto ist noch nicht übertragen. Bitte warten, bis alles gespeichert ist.');
+        fotos.push({ id: v, daten: src, summe: pruefsumme(src) });
+      }
+      const nr = (await a.q('SELECT coalesce(max(nr), 0) + 1 AS nr FROM dokument WHERE firma_id = $1', [ich.firma_id]))[0].nr, firma = (await a.q('SELECT name, fristen FROM firma WHERE id = $1', [ich.firma_id]))[0], jahre = firma.fristen[x.art];
+      const { protokolle: _, ...ohne } = S, projekt = ohne as Projekt;
+      const inhalt = JSON.stringify({ art: x.art, nr, firma: firma.name, wer: ich.name, zeit, programm: o.version, protokoll: x, blatt: dokumentHtml(S, x, pruefung, regeln, stand), projekt, regeln, fotos: fotos.map(({ id: i, summe }) => ({ id: i, summe })) }), summe = pruefsumme(inhalt), neu = randomUUID();
+      await a.q(`INSERT INTO dokument (id, firma_id, projekt_id, nr, art, datum, erstellt, ersteller, ersetzt, naechste, aufbewahren_bis, inhalt, summe)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, ($6::date + $11 * interval '1 year')::date, $12, $13)`, [neu, ich.firma_id, id, nr, x.art, x.datum, zeit, ich.name, x.korrektur?.id ?? null, x.angaben.naechste || null, jahre ?? null, inhalt, summe]);
+      for (const y of fotos) await a.q('INSERT INTO dokument_foto VALUES ($1,$2,$3)', [neu, y.id, y.daten]);
+      const eintrag = await anhaengen(a, ich.firma_id, ich.name, x.korrektur ? 'berichtigt' : 'abgeschlossen', neu, summe, zeit);
+      S.protokolle = S.protokolle!.filter((y) => y !== x);
+      if (!S.protokolle.length) delete S.protokolle;
+      const v = (await a.q('UPDATE projekt SET daten = $2, version = version + 1, geaendert = now() WHERE id = $1 RETURNING version', [id, JSON.stringify(S)]))[0];
+      return { id: neu, nr, version: v.version as number, eintrag };
+    });
+    if (o.zeitstempel) {
+      void zeitstempelHolen(o.zeitstempel, r.eintrag.summe).then((t) => db.q('INSERT INTO zeitstempel VALUES ($1,$2,$3)', [ich.firma_id, r.eintrag.nr, t.toString('base64')])).catch((e: Error) => console.error('Zeitstempel:', e.message));
+    }
+    return c.json({ id: r.id, nr: r.nr, version: r.version });
   });
 
   /**

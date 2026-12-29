@@ -4,9 +4,10 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Punkt, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
+import type { Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { istLink } from './grossgeraete';
+import { ERGEBNISSE, MESSUNGEN } from './protokoll';
 
 type Obj = Record<string, unknown>;
 const fehler = (was: string): never => { throw new DatenFehler(`Ungültige Projektdaten: ${was}`); };
@@ -147,6 +148,35 @@ const befundLesen = (x: unknown): Befund => {
     ...(o.erledigt === true ? { erledigt: true as const } : {}),
   };
 };
+const DATUM = /^\d{4}-\d\d-\d\d$/, SCHLUESSEL = /^[\w-]{1,40}$/;
+const tag = (v: unknown, was: string) => (typeof v === 'string' && DATUM.test(v) ? v : fehler(was));
+const paare = <T>(x: unknown, was: string, f: (v: unknown) => T, max = 1000): Record<string, T> => {
+  const l = Object.entries(obj(x, was));
+  return l.length > max || l.some(([k]) => !SCHLUESSEL.test(k)) ? fehler(was) : Object.fromEntries(l.map(([k, v]) => [k, f(v)]));
+};
+const unterschriftLesen = (x: unknown): Unterschrift => {
+  const o = obj(x, 'Unterschrift'), was = 'Unterschrift';
+  const zeit = text(o.zeit, was, 40), summe = text(o.summe, was, 64);
+  if (Number.isNaN(Date.parse(zeit)) || !/^[0-9a-f]{64}$/.test(summe)) fehler(was);
+  return { k: text(o.k, was, 40), name: text(o.name, was, 80), ...optional(o, 'quali', (v) => text(v, was, 120)), zeit, striche: liste(o.striche, was, (s) => liste(s, was, (v) => ganz(v, was, -50, 1050), 4000), 200), summe };
+};
+const protokollLesen = (x: unknown): Protokoll => {
+  const o = obj(x, 'Protokoll'), was = 'Protokoll';
+  return {
+    id: ganz(o.id, was), art: einer<ProtokollArt>(o.art, ['pruefung', 'abnahme', 'uebergabe', 'bestand'], was), datum: tag(o.datum, was), angaben: paare(o.angaben, was, (v) => text(v, was, 2000), 30),
+    punkte: paare(o.punkte, was, (v) => { const p = obj(v, was); return { e: einer(p.e, Object.keys(ERGEBNISSE) as (keyof typeof ERGEBNISSE)[], was), ...optional(p, 'text', (t) => text(t, was, 500)) }; }, 100),
+    ...optional(o, 'kreise', (v) => liste(v, was, (i) => ganz(i, was), 1000)),
+    ...optional(o, 'messung', (v) => paare(v, was, (y) => {
+      const m = obj(y, was), werte = paare(m.werte, was, (n) => zahl(n, was, 0, 1e6), 20);
+      if (Object.keys(werte).some((k) => !(k in MESSUNGEN))) fehler(was);
+      return { werte, ...optional(m, 'drehfeld', (d) => einer(d, ['rechts', 'links'] as const, was)), ...optional(m, 'grund', (t) => text(t, was, 500)) };
+    })),
+    ...optional(o, 'messgeraete', (v) => liste(v, was, (y) => { const g = obj(y, was); return { name: text(g.name, was, 120), nr: text(g.nr, was, 80), bis: tag(g.bis, was) }; }, 20)),
+    ...optional(o, 'maengel', (v) => liste(v, was, (y) => { const m = obj(y, was); return { text: text(m.text, was, 500), ...optional(m, 'frist', (f) => tag(f, was)) }; }, 200)),
+    ...optional(o, 'korrektur', (v) => { const k = obj(v, was), id = text(k.id, was, 36); return { id: /^[0-9a-f-]{36}$/.test(id) ? id : fehler(was), nr: ganz(k.nr, was), grund: text(k.grund, was, 500) }; }),
+    ...optional(o, 'unterschriften', (v) => liste(v, was, unterschriftLesen, 5)),
+  };
+};
 const preiseLesen = (x: unknown) => Object.fromEntries(Object.entries(obj(x, 'Preise')).slice(0, 1000).map(([k, v]) => [text(k, 'Preise'), zahl(v, 'Preise', 0, 1e6)]));
 
 export function projektLesen(x: unknown): Projekt {
@@ -157,6 +187,7 @@ export function projektLesen(x: unknown): Projekt {
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
     ...optional(o, 'rundgang', (v) => liste(v, 'Rundgang', (x) => text(x, 'Rundgang', 20), 1000)),
+    ...optional(o, 'protokolle', (v) => liste(v, 'Protokolle', protokollLesen, 50)),
     ...optional(o, 'befunde', (v) => liste(v, 'Befunde', befundLesen, 2000)),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),

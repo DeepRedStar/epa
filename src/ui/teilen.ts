@@ -58,7 +58,7 @@ export function zugangEnde() {
 }
 
 /** Holt den Stand vom Server und behält dabei Schritt, Ausschnitt und Auswahl */
-async function neuLaden(id: string) {
+export async function neuLaden(id: string) {
   const { S } = await z.ablage.laden(id);
   await vorlagenHolen(id, S);
   if (z.P?.id !== id) return;

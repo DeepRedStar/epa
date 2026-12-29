@@ -4,9 +4,9 @@ import { aufNeuenStand } from '../modell/geschosse';
 import { $, toast } from './hilfen';
 import * as speicher from './speicher';
 import { aufraeumen, dateiHolen, dateienVon, dateiMerken, istNeuesProjekt, mitgenommene, neueProjektId, offeneDateien, projektHolen, projektMerken, projektVergessen, type Mitgenommen } from './unterwegs';
-import type { Schritt, VorlagenDatei } from './zustand';
+import type { Messgeraet, Schritt, VorlagenDatei } from './zustand';
 
-export interface ProjektInfo { id: string; name: string; walls: Wand[]; raeume: number; t: number; besitzer?: string; geteilt?: boolean; bearbeiter?: string | null; nurAnsehen?: boolean; loeschbar?: boolean; /** Änderungen liegen noch nur auf diesem Gerät */ unterwegs?: boolean }
+export interface ProjektInfo { id: string; name: string; walls: Wand[]; raeume: number; t: number; besitzer?: string; geteilt?: boolean; bearbeiter?: string | null; nurAnsehen?: boolean; archiviert?: boolean; /** Nächste Prüfung laut letztem Protokoll */ naechste?: string | null; loeschbar?: boolean; /** Änderungen liegen noch nur auf diesem Gerät */ unterwegs?: boolean }
 
 export interface Ablage {
   art: 'browser' | 'server';
@@ -28,12 +28,15 @@ export interface Ablage {
   /** Gleicher Name ersetzt die vorhandene */
   geraeteVorlageSpeichern(v: Omit<GeraeteVorlage, 'id'>): Promise<void>;
   geraeteVorlageLoeschen(id: string): Promise<void>;
+  messgeraete(): Promise<Messgeraet[]>;
+  /** Gleiche Seriennummer ersetzt */
+  messgeraetSpeichern(g: Omit<Messgeraet, 'id'>): Promise<void>;
 }
 
 /* Browser */
 
 interface Eintrag { id: string; user: string; t: number; S: Projekt; step: Schritt; uebernommen?: boolean }
-interface Datenbank { user: string; users: string[]; projects: Eintrag[]; geraete?: GeraeteVorlage[] }
+interface Datenbank { user: string; users: string[]; projects: Eintrag[]; geraete?: GeraeteVorlage[]; messgeraete?: Messgeraet[] }
 const KEY = 'elektroplaner-2', dateiKey = (id: string) => 'elektroplaner-datei-' + id;
 
 function lokalLaden(): Datenbank {
@@ -108,6 +111,11 @@ export const browserAblage: Ablage = {
     db.geraete = (db.geraete ?? []).filter((x) => x.id !== id);
     dbSpeichern();
   },
+  messgeraete: async () => db.messgeraete ?? [],
+  async messgeraetSpeichern(g) {
+    db.messgeraete = [...(db.messgeraete ?? []).filter((x) => x.nr !== g.nr), { ...g, id: 'm' + Date.now() }];
+    dbSpeichern();
+  },
 };
 
 /* Server */
@@ -141,10 +149,10 @@ export interface Sperre {
   bearbeiten: boolean; verwalten: boolean; version: number;
 }
 /** Unterscheidet mehrere Fenster desselben Nutzers. randomUUID gibt es nur mit HTTPS. */
-const fenster = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+export const fensterId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 /** Kennung vor dem Neuladen; nicht jeder Browser schickt die Freigabe beim Schließen noch ab */
 const ALT = 'elektroplaner-fenster';
-export const fensterMerken = () => { try { sessionStorage.setItem(ALT, fenster); } catch { /* gesperrt */ } };
+export const fensterMerken = () => { try { sessionStorage.setItem(ALT, fensterId); } catch { /* gesperrt */ } };
 let vorher: string | null = null;
 try { vorher = sessionStorage.getItem(ALT); sessionStorage.removeItem(ALT); } catch { /* gesperrt */ }
 /** Holt die Sperre und gibt dafür die eigene von vor dem Neuladen frei */
@@ -155,7 +163,7 @@ export async function sperreHolen(id: string) {
   return sperreRufen(id, 'holen');
 }
 export const sperreRufen = (id: string, art: 'schauen' | 'holen' | 'halten' | 'uebernehmen' | 'freigeben', ruhe = 0, keepalive = false) =>
-  ruf<Sperre>('POST', `projekte/${id}/sperre`, { art, fenster, ruhe }, keepalive);
+  ruf<Sperre>('POST', `projekte/${id}/sperre`, { art, fenster: fensterId, ruhe }, keepalive);
 
 /** Zuletzt bestätigter Stand des offenen Projekts */
 let stand: { id: string; version: number; text: string } | null = null;
@@ -229,7 +237,7 @@ async function einesNachholen(m: Mitgenommen, kopien: string[]): Promise<string>
     try {
       if ((await sperreAuffrischen(m.id)).meine) {
         await dateienNachreichen(m.id);
-        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + m.id, { ...inhalt, version: m.version, fenster });
+        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + m.id, { ...inhalt, version: m.version, fenster: fensterId });
         await merkenLokal(m.id, m.text, version, false);
         void sperreRufen(m.id, 'freigeben').catch(() => {});
         return m.id;
@@ -276,7 +284,7 @@ function senden(): Promise<void> {
         if (istNeuesProjekt(id)) { await umziehen(false); netz.ohne = false; continue; }
         if (netz.ohne) await sperreAuffrischen(id);
         await dateienNachreichen(id);
-        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + id, { ...inhalt, version: stand.version, fenster });
+        const { version } = await ruf<{ version: number }>('PUT', 'projekte/' + id, { ...inhalt, version: stand.version, fenster: fensterId });
         stand = { id, version, text };
         if (ausstehend?.text === text) { ausstehend = null; await merkenLokal(id, text, version, false); }
         anzeigen('Gespeichert');
@@ -301,8 +309,8 @@ function senden(): Promise<void> {
   })().finally(() => { laeuft = null; }));
 }
 
-const vomServer = async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean; verwalten: boolean; bearbeiten: boolean; geteilt: boolean; bearbeiter: string | null }[]>('GET', 'projekte'))
-    .map((p): ProjektInfo => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer, geteilt: p.geteilt, bearbeiter: p.bearbeiter, nurAnsehen: !p.bearbeiten, loeschbar: p.verwalten }));
+const vomServer = async () => (await ruf<{ id: string; name: string; walls: Wand[]; raeume: number; geaendert: string; besitzer: string; eigenes: boolean; verwalten: boolean; bearbeiten: boolean; geteilt: boolean; bearbeiter: string | null; archiviert: boolean; naechste: string | null }[]>('GET', 'projekte'))
+    .map((p): ProjektInfo => ({ id: p.id, name: p.name, walls: p.walls, raeume: p.raeume, t: Date.parse(p.geaendert), besitzer: p.eigenes ? undefined : p.besitzer, geteilt: p.geteilt, bearbeiter: p.bearbeiter, archiviert: p.archiviert, naechste: p.naechste, nurAnsehen: !p.bearbeiten, loeschbar: p.verwalten }));
 
 const eintrag = (m: Mitgenommen): ProjektInfo => {
   const S = (JSON.parse(m.text) as { daten: Projekt }).daten;
@@ -424,6 +432,15 @@ export const serverAblage: Ablage = {
   geraeteVorlagen: () => ruf<GeraeteVorlage[]>('GET', 'geraetevorlagen'),
   geraeteVorlageSpeichern: async (v) => { await ruf('POST', 'geraetevorlagen', v); },
   geraeteVorlageLoeschen: async (id) => { await ruf('DELETE', 'geraetevorlagen/' + id); },
+  // Beim Messen fehlt oft das Netz, deshalb bleibt die letzte Liste auf dem Gerät
+  async messgeraete() {
+    try {
+      const l = await ruf<Messgeraet[]>('GET', 'messgeraete');
+      if (email) void speicher.merken('messgeraete/' + email, l).catch(() => {});
+      return l;
+    } catch (e) { return (await speicher.holen<Messgeraet[]>('messgeraete/' + email).catch(() => undefined)) ?? Promise.reject(e); }
+  },
+  messgeraetSpeichern: async (g) => { await ruf('POST', 'messgeraete', g); },
 };
 
 /** Projekte, die noch nur in diesem Browser liegen */

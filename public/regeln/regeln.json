@@ -59,5 +59,11 @@
     "selektivFaktor": 1.5,
     "fiFehlerstrom": 0.05,
     "beruehrspannung": 60
+  },
+  "pruefung": {
+    "schutzleiterOhm": 2,
+    "isolationMOhm": 5,
+    "fiAusloesezeitMs": 250,
+    "naechstePruefungJahre": 3
   }
 }

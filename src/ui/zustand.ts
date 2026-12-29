@@ -11,12 +11,14 @@ import { aufnahmeMarkieren, bestandProjekt, blickSicht, ergebnisProjekt, istDa, 
 import type { Regeln } from '../rechnen/regeln';
 import { browserAblage, type Ablage } from './ablage';
 
-export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check' | 'unterlagen';
+export type Schritt = 'import' | 'rooms' | 'openings' | 'devices' | 'cables' | 'verteiler' | 'check' | 'unterlagen' | 'protokolle';
+/** Messgerät der Firma, `bis` ist die nächste Kalibrierung */
+export interface Messgeraet { id: string; name: string; nr: string; bis: string }
 export type Werkzeug =
   | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
-export interface Konto { name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string }
+export interface Konto { id?: string; name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string; pruefer?: boolean; qualifikation?: string }
 
 export type Ziehen =
   | { k: 'room' | 'wall'; p: Punkt; q: Punkt }

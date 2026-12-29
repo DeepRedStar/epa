@@ -96,6 +96,16 @@ export interface Regeln {
     /** Erlaubte Berührungsspannung in V */
     beruehrspannung: number;
   };
+  /** Sollwerte für Messungen. Fehlt in Regeldateien, die älter als Version 0.18 sind. */
+  pruefung?: {
+    /** Höchster Widerstand des Schutzleiters in Ω */
+    schutzleiterOhm: number;
+    /** Mindestwert in MΩ */
+    isolationMOhm: number;
+    fiAusloesezeitMs: number;
+    /** Vorschlag für die nächste Prüfung in Jahren */
+    naechstePruefungJahre: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -183,6 +193,10 @@ export function regelnPruefen(x: unknown): Regeln {
     reihe([af.B, af.C, af.D], 'kurzschluss.ausloesefaktor');
     if (!Array.isArray(de) || !de.every((x) => Array.isArray(x) && x.length === 2)) fehler('kurzschluss.durchlassenergie braucht Zeilen [bis, Energie]');
     for (const i of [0, 1]) reihe((de as number[][]).map((x) => x[i]), 'kurzschluss.durchlassenergie');
+  }
+  if (r.pruefung !== undefined) {
+    const p = objekt(r.pruefung, 'pruefung');
+    for (const k of ['schutzleiterOhm', 'isolationMOhm', 'fiAusloesezeitMs', 'naechstePruefungJahre']) zahl(p[k], 'pruefung.' + k);
   }
   return x as Regeln;
 }

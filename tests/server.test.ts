@@ -6,6 +6,9 @@ import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
 import { readFileSync } from 'node:fs';
 import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt } from '../src/modell/projekt';
+import { protokollAnlegen } from '../src/modell/protokoll';
+import { inhaltSumme } from '../src/rechnen/protokoll';
+import { fertigesProtokoll } from './protokollhilfe';
 import { regelnPruefen } from '../src/rechnen/regeln';
 
 let regeln = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));
@@ -437,5 +440,102 @@ describe('Aufnahme ohne Netz', () => {
     expect((await legen(1)).status).toBe(200);
     expect((await legen(1)).status).toBe(409);
     await chef.ruf('DELETE', '/projekte/' + p.id);
+  });
+});
+
+describe('Abgeschlossene Dokumente', () => {
+  const echt = { ...regeln, platzhalter: false }, foto = 'data:image/jpeg;base64,AAAA';
+  let id = '', echteApp: ReturnType<typeof apiErstellen>, erstes = '';
+  const mit = async (b: Besucher, pfad: string, methode = 'GET', daten?: unknown) => {
+    const r = await echteApp.request(pfad, { method: methode, body: daten === undefined ? undefined : JSON.stringify(daten), headers: { host: 'app.test', cookie: b.keks, 'content-type': 'application/json' } });
+    return { status: r.status, d: (await r.json()) as any };
+  };
+  const ablegen = async (S: object) => {
+    const { d } = await mit(chef, '/projekte/' + id);
+    const r = await mit(chef, '/projekte/' + id, 'PUT', { daten: S, schritt: 'protokolle', version: d.version, fenster: F1 });
+    expect(r.status).toBe(200);
+    return r.d.version as number;
+  };
+  const mitProtokoll = () => { const S = beispielProjekt(); offeneAnschliessen(S); return { S, x: fertigesProtokoll(S, echt) }; };
+  beforeAll(async () => {
+    echteApp = apiErstellen(db, { version: 'test', einrichtungscode: 'geheim', adresse: () => '9.9.9.9', regeln: () => echt });
+    id = (await mit(chef, '/projekte', 'POST', { daten: beispielProjekt(), schritt: 'rooms' })).d.id;
+  });
+
+  it('Prüfprotokolle nur durch eingetragene Prüfer und nie mit Platzhalterwerten', async () => {
+    const { S, x } = mitProtokoll(), version = await ablegen(S), ab = { protokoll: x.id, version, fenster: F1 };
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', ab)).d.fehler).toContain('Prüfer');
+    const ich = (await chef.ruf('GET', '/status')).d.nutzer.id;
+    expect((await chef.ruf('PATCH', '/nutzer/' + ich, { pruefer: true })).status).toBe(400);
+    expect((await chef.ruf('PATCH', '/nutzer/' + ich, { pruefer: true, qualifikation: 'Meister' })).status).toBe(200);
+    expect((await chef.ruf('POST', `/projekte/${id}/dokumente`, ab)).d.fehler).toContain('Platzhalterwerte');
+  });
+  it('schließt ab, nimmt den Entwurf aus dem Projekt und weist Unvollständiges zurück', async () => {
+    const { S, x } = mitProtokoll();
+    x.angaben.ort = '';
+    let version = await ablegen(S);
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: x.id, version, fenster: F1 })).d.fehler).toContain('Ort der Anlage');
+    const gut = mitProtokoll();
+    version = await ablegen(gut.S);
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: gut.x.id, version: version - 1, fenster: F1 })).status).toBe(409);
+    const r = await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: gut.x.id, version, fenster: F1 });
+    expect(r).toMatchObject({ status: 200, d: { nr: 1 } });
+    erstes = r.d.id;
+    expect((await mit(chef, '/projekte/' + id)).d).toMatchObject({ version: r.d.version });
+    expect((await mit(chef, '/projekte/' + id)).d.daten.protokolle).toBeUndefined();
+    const d = (await mit(chef, '/dokumente/' + erstes)).d;
+    expect(d.blatt).toContain('R iso');
+    expect((await fremd.ruf('GET', '/dokumente/' + erstes)).status).toBe(404);
+    expect((await mit(chef, `/projekte/${id}/dokumente`)).d).toHaveLength(1);
+    const beleg = await chef.ruf('POST', '/beleg', { summe: d.summe });
+    expect(beleg.d).toMatchObject({ nr: 1, stand: 'echt' });
+    expect((await chef.ruf('POST', '/beleg', { summe: '0'.repeat(64) })).status).toBe(404);
+  });
+  it('die Datenbank selbst verweigert Ändern und Löschen', async () => {
+    for (const sql of ['DELETE FROM kette', "UPDATE kette SET wer = 'x'", 'DELETE FROM dokument', "UPDATE dokument SET inhalt = '{}'", 'UPDATE dokument SET inhalt = NULL', "UPDATE dokument SET aufbewahren_bis = '2000-01-01'", 'TRUNCATE kette', 'DELETE FROM projekt']) await expect(db.q(sql), sql).rejects.toThrow();
+    expect((await mit(chef, '/projekte/' + id, 'DELETE')).d.fehler).toContain('archivieren');
+    expect((await mit(chef, `/projekte/${id}/archiv`, 'POST', { archiviert: true })).status).toBe(200);
+    expect((await mit(chef, '/projekte')).d.find((p: any) => p.id === id).archiviert).toBe(true);
+    expect((await mit(chef, '/kette')).d).toMatchObject({ dokumente: 1, fehler: [] });
+  });
+  it('berichtigt nur einmal und nur mit Grund; Fotos der Bestandsaufnahme liegen im Dokument', async () => {
+    const { S, x } = mitProtokoll();
+    x.korrektur = { id: erstes, nr: 1, grund: 'Zahlendreher' };
+    x.unterschriften![0].summe = inhaltSumme(S, x, echt);
+    const kopie = structuredClone(x);
+    let version = await ablegen(S);
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: x.id, version, fenster: F1 })).d.nr).toBe(2);
+    S.protokolle = [kopie];
+    version = await ablegen(S);
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: x.id, version, fenster: F1 })).status).toBe(409);
+    const B = beispielProjekt(), y = protokollAnlegen(B, 'bestand', [], '2026-01-01');
+    B.befunde = [{ id: ++B.n, stufe: 'ok', text: 'Kasten', fotos: ['b1-a'] }];
+    Object.assign(y.angaben, { auftraggeber: 'A', ort: 'B' });
+    y.unterschriften = [{ k: 'betrieb', name: 'C', zeit: '2026-01-01T10:00:00.000Z', striche: [[1, 1, 2, 2]], summe: inhaltSumme(B, y, echt) }];
+    version = await ablegen(B);
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: y.id, version, fenster: F1 })).d.fehler).toContain('Foto');
+    await mit(chef, `/projekte/${id}/vorlagen/b1-a`, 'PUT', { src: foto });
+    const r = await mit(chef, `/projekte/${id}/dokumente`, 'POST', { protokoll: y.id, version, fenster: F1 });
+    expect(r.d.nr).toBe(3);
+    expect((await mit(chef, '/dokumente/' + r.d.id)).d.fotos).toEqual({ 'b1-a': foto });
+    expect((await mit(chef, '/kette')).d).toMatchObject({ dokumente: 3, fehler: [] });
+    const zip = await echteApp.request(`/projekte/${id}/archiv.zip`, { headers: { cookie: chef.keks } });
+    expect(Buffer.from(await zip.arrayBuffer()).toString('latin1')).toContain('dokumente/003.html');
+  });
+  it('entdeckt Eingriffe an der Datenbank vorbei', async () => {
+    await db.q('ALTER TABLE dokument DISABLE TRIGGER fest');
+    await db.q("UPDATE dokument SET inhalt = replace(inhalt, 'Musterweg', 'Anderweg') WHERE nr = 1");
+    expect((await mit(chef, '/kette')).d.fehler).toEqual(['Dokument Nr. 1 wurde verändert.']);
+    expect((await mit(chef, '/dokumente/' + erstes)).status).toBe(409);
+    await db.q("UPDATE dokument SET inhalt = replace(inhalt, 'Anderweg', 'Musterweg'), aufbewahren_bis = '2020-01-01' WHERE nr = 1");
+    await db.q('ALTER TABLE dokument ENABLE TRIGGER fest');
+  });
+  it('nach Ablauf der Aufbewahrung darf der Inhalt weg, die Kette bleibt vollständig', async () => {
+    expect((await mit(chef, `/dokumente/${(await mit(chef, `/projekte/${id}/dokumente`)).d[0].id}/leeren`, 'POST', {})).status).toBe(409);
+    expect((await mit(chef, `/dokumente/${erstes}/leeren`, 'POST', {})).status).toBe(200);
+    expect((await mit(chef, '/dokumente/' + erstes)).status).toBe(404);
+    expect((await mit(chef, '/kette')).d).toMatchObject({ dokumente: 2, fehler: [] });
+    expect((await chef.ruf('PUT', '/firma/fristen', { pruefung: 0 })).status).toBe(400);
+    expect((await chef.ruf('PUT', '/firma/fristen', { pruefung: 10, abnahme: '' })).status).toBe(200);
   });
 });

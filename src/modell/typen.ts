@@ -266,6 +266,40 @@ export interface Hausanschluss {
   netzbetreiber?: string;
 }
 
+export type ProtokollArt = 'pruefung' | 'abnahme' | 'uebergabe' | 'bestand';
+export interface Unterschrift {
+  /** Rolle, siehe `UNTERSCHRIFTEN` */
+  k: string;
+  name: string;
+  /** Qualifikation der prüfenden Person */
+  quali?: string;
+  /** ISO-Zeitpunkt */
+  zeit: string;
+  /** Linienzüge auf einer Fläche von 1000 × 400, je Zug x und y abwechselnd */
+  striche: number[][];
+  /** Prüfsumme des unterschriebenen Inhalts; passt sie nicht mehr, gilt die Unterschrift nicht */
+  summe: string;
+}
+/** Messwerte eines Stromkreises. Felder ohne Wert brauchen eine Begründung in `grund`. */
+export interface Messwerte { werte: Record<string, number>; drehfeld?: 'rechts' | 'links'; grund?: string }
+/** Entwurf eines Protokolls */
+export interface Protokoll {
+  id: number;
+  art: ProtokollArt;
+  datum: string;
+  angaben: Record<string, string>;
+  /** Besichtigen, Erproben, Übergabe: Ergebnis je Punkt */
+  punkte: Record<string, { e: 'ok' | 'mangel' | 'entfaellt'; text?: string }>;
+  /** Geprüfte Stromkreise über ihre erste Leitung */
+  kreise?: number[];
+  messung?: Record<string, Messwerte>;
+  messgeraete?: { name: string; nr: string; bis: string }[];
+  maengel?: { text: string; frist?: string }[];
+  /** Ersetzt ein abgeschlossenes Dokument */
+  korrektur?: { id: string; nr: number; grund: string };
+  unterschriften?: Unterschrift[];
+}
+
 export interface Projekt {
   name: string;
   /** Von unten nach oben, mindestens eines */
@@ -288,6 +322,8 @@ export interface Projekt {
   befunde?: Befund[];
   /** Abgehakte Punkte der Bestandsaufnahme, siehe `rundgang.ts` */
   rundgang?: string[];
+  /** Entwürfe; Abgeschlossenes liegt auf dem Server */
+  protokolle?: Protokoll[];
   /** Fehlt, solange der Hausanschluss nicht erfasst ist */
   anschluss?: Hausanschluss;
   /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */

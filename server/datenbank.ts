@@ -10,7 +10,7 @@ export interface Datenbank extends Abfrage {
 }
 
 /** Jeder Eintrag läuft genau einmal. Nie ändern, nur neue anhängen. */
-const SCHRITTE = [
+const SCHRITTE: (string | string[])[] = [
   `CREATE TABLE firma (
      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
      name text NOT NULL,
@@ -114,6 +114,81 @@ const SCHRITTE = [
   // 6: Größe der Pläne und Fotos, damit sich der Platz je Firma begrenzen lässt
   `ALTER TABLE vorlage ADD COLUMN groesse integer NOT NULL DEFAULT 0;
    UPDATE vorlage SET groesse = octet_length(daten::text);`,
+  // 7: Abgeschlossene Dokumente mit Prüfsummenkette. Die Auslöser gelten auch für die App selbst.
+  [
+    `ALTER TABLE nutzer ADD COLUMN pruefer boolean NOT NULL DEFAULT false, ADD COLUMN qualifikation text NOT NULL DEFAULT ''`,
+    `ALTER TABLE firma ADD COLUMN fristen jsonb NOT NULL DEFAULT '{}'`,
+    `ALTER TABLE projekt ADD COLUMN archiviert boolean NOT NULL DEFAULT false`,
+    `CREATE TABLE messgeraet (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      firma_id uuid NOT NULL REFERENCES firma(id) ON DELETE CASCADE,
+      nr text NOT NULL,
+      daten jsonb NOT NULL,
+      UNIQUE (firma_id, nr)
+    )`,
+    `CREATE TABLE dokument (
+      id uuid PRIMARY KEY,
+      firma_id uuid NOT NULL REFERENCES firma(id),
+      projekt_id uuid NOT NULL REFERENCES projekt(id),
+      nr integer NOT NULL,
+      art text NOT NULL,
+      datum date NOT NULL,
+      erstellt text NOT NULL,
+      ersteller text NOT NULL,
+      ersetzt uuid UNIQUE REFERENCES dokument(id),
+      naechste date,
+      aufbewahren_bis date,
+      inhalt text,
+      summe text NOT NULL,
+      UNIQUE (firma_id, nr)
+    )`,
+    `CREATE INDEX dokument_projekt ON dokument(projekt_id)`,
+    `CREATE TABLE dokument_foto (
+      dokument_id uuid NOT NULL REFERENCES dokument(id),
+      id text NOT NULL,
+      daten text NOT NULL,
+      PRIMARY KEY (dokument_id, id)
+    )`,
+    `CREATE TABLE kette (
+      firma_id uuid NOT NULL REFERENCES firma(id),
+      nr integer NOT NULL,
+      zeit text NOT NULL,
+      wer text NOT NULL,
+      art text NOT NULL,
+      dokument_id uuid NOT NULL REFERENCES dokument(id),
+      inhalt text NOT NULL,
+      vorher text NOT NULL,
+      summe text NOT NULL UNIQUE,
+      PRIMARY KEY (firma_id, nr)
+    )`,
+    `CREATE TABLE zeitstempel (
+      firma_id uuid NOT NULL,
+      nr integer NOT NULL,
+      antwort text NOT NULL,
+      PRIMARY KEY (firma_id, nr),
+      FOREIGN KEY (firma_id, nr) REFERENCES kette(firma_id, nr)
+    )`,
+    `CREATE FUNCTION unveraenderlich() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Abgeschlossene Dokumente lassen sich nicht ändern oder löschen.'; END $$`,
+    // Einzige Ausnahme: Nach Ablauf der Aufbewahrung darf der Inhalt weg, der Eintrag bleibt
+    `CREATE FUNCTION dokument_leeren() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF OLD.inhalt IS NOT NULL AND NEW.inhalt IS NULL AND OLD.aufbewahren_bis < current_date AND to_jsonb(NEW) - 'inhalt' = to_jsonb(OLD) - 'inhalt' THEN RETURN NEW; END IF;
+      RAISE EXCEPTION 'Abgeschlossene Dokumente lassen sich nicht ändern oder löschen.';
+    END $$`,
+    `CREATE FUNCTION foto_leeren() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF (SELECT inhalt IS NULL FROM dokument WHERE id = OLD.dokument_id) THEN RETURN OLD; END IF;
+      RAISE EXCEPTION 'Abgeschlossene Dokumente lassen sich nicht ändern oder löschen.';
+    END $$`,
+    `CREATE TRIGGER fest BEFORE UPDATE OR DELETE ON kette FOR EACH ROW EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON kette FOR EACH STATEMENT EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest BEFORE UPDATE OR DELETE ON zeitstempel FOR EACH ROW EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON zeitstempel FOR EACH STATEMENT EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest BEFORE UPDATE ON dokument FOR EACH ROW EXECUTE FUNCTION dokument_leeren()`,
+    `CREATE TRIGGER fest_weg BEFORE DELETE ON dokument FOR EACH ROW EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON dokument FOR EACH STATEMENT EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest BEFORE UPDATE ON dokument_foto FOR EACH ROW EXECUTE FUNCTION unveraenderlich()`,
+    `CREATE TRIGGER fest_weg BEFORE DELETE ON dokument_foto FOR EACH ROW EXECUTE FUNCTION foto_leeren()`,
+    `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON dokument_foto FOR EACH STATEMENT EXECUTE FUNCTION unveraenderlich()`,
+  ],
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {
@@ -124,7 +199,8 @@ export async function schemaAktualisieren(db: Datenbank) {
     const stand = (await a.q('SELECT coalesce(max(nr), 0) AS nr FROM schema_stand'))[0].nr as number;
     if (stand > SCHRITTE.length) throw Error('Die Datenbank stammt von einer neueren Version der App.');
     for (let i = stand; i < SCHRITTE.length; i++) {
-      for (const s of SCHRITTE[i].split(';').filter((x) => x.trim())) await a.q(s);
+      const s = SCHRITTE[i];
+      for (const x of typeof s === 'string' ? s.split(';').filter((y) => y.trim()) : s) await a.q(x);
       await a.q('INSERT INTO schema_stand VALUES ($1)', [i + 1]);
     }
   });

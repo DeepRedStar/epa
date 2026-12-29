@@ -1,0 +1,43 @@
+# Protokolle und Nachweise
+
+Seit 0.18.0 gibt es den Schritt „Protokolle“ mit vier Dokumenten:
+
+| Dokument | Inhalt | Abschließen dürfen |
+| --- | --- | --- |
+| Prüfprotokoll | Besichtigen, Erproben, Messen je Stromkreis, Messgeräte, Mängel, Ergebnis | nur eingetragene Prüfer |
+| Abnahmeprotokoll | Annahme durch den Auftraggeber, Mängel mit Frist, Vorbehalte | Meister, Admins, Prüfer |
+| Übergabebericht | übergebene Unterlagen, Einweisung | Meister, Admins, Prüfer |
+| Bestandsbericht | Befunde mit Fotos, Status der Bauteile | Meister, Admins, Prüfer |
+
+## Ablauf
+
+1. **Entwurf** anlegen. Er gehört zum Projekt und lässt sich auch ohne Netz ausfüllen.
+2. **Ausfüllen.** Bei Erweiterung und Änderung sind nur berührte Stromkreise vorgeschlagen. Wer etwas auslässt, muss angeben, was nicht geprüft wurde. Fehlende oder auffällige Messwerte brauchen eine Bemerkung.
+3. **Unterschreiben** auf dem Bildschirm. Zur Unterschrift gehört eine Prüfsumme über Projekt, Protokoll und Regeldatei. Ändert sich davon etwas, gilt sie nicht mehr.
+4. **Abschließen** mit Verbindung zum Server. Der Server rechnet selbst nach und vergibt die Nummer. Danach ist nichts mehr änderbar.
+5. Fehler gefunden? **Berichtigen** legt ein neues Dokument mit Grund an und verweist auf das alte. Beide bleiben.
+
+Mit den mitgelieferten Platzhalterwerten lässt sich kein Prüfprotokoll abschließen. Im Browser-Modus und in der Demo gibt es nur Entwürfe.
+
+## Wie Änderungen auffallen
+
+- Gespeichert werden Plan, Messwerte, Regeldatei, Programmversion, fertiges Blatt und Fotos zusammen.
+- Jeder Vorgang steht in einer **Prüfsummenkette** je Firma: abgeschlossen, berichtigt, ausgegeben, archiviert, gelöscht. Jeder Eintrag enthält die Prüfsumme des vorigen.
+- Die **Datenbank** verweigert Ändern und Löschen über Auslöser, auch der App selbst.
+- Unter „Nutzer verwalten“ rechnet **Jetzt nachrechnen** alles nach.
+- Auf jedem Dokument steht eine Adresse zur **Prüfseite**. Sie zeigt ohne Anmeldung Art, Nummer, Firma und Zeitpunkt, aber nicht den Inhalt.
+- **Archiv herunterladen** liefert ein ZIP, das sich ohne die App lesen und nachrechnen lässt.
+
+**Grenze:** Wer die Datenbank verwaltet, kann die Auslöser abschalten und die ganze Kette neu berechnen. Das fällt nur gegen einen Nachweis außerhalb des Servers auf: die letzte Prüfsumme, die Sie aufschreiben oder verschicken, ein heruntergeladenes Archiv oder ein externer Zeitstempel (`ZEITSTEMPEL_URL`, siehe [Selbst hosten](selbst-hosten.md)). An den Zeitstempeldienst geht nur die Prüfsumme.
+
+## Aufbewahrung
+
+Admins tragen je Dokumentart Jahre ein. Ohne Angabe bleiben Dokumente dauerhaft. Nach Ablauf darf ein Admin den Inhalt löschen; Nummer und Prüfsumme bleiben, damit die Kette vollständig ist. Projekte mit abgeschlossenen Dokumenten lassen sich nur archivieren.
+
+Ob das in Ihrem Betrieb als revisionssicher gilt, hängt auch von Abläufen ab. Dafür gibt es die [Vorlage für eine Verfahrensbeschreibung](verfahren.md). Die App ersetzt keine Rechts- oder Steuerberatung.
+
+## Offene Fragen an die fachliche Abnahme
+
+- Sind Prüfpunkte und Messwerte vollständig, und fehlen Punkte für bestimmte Anlagen?
+- Welche Grenzwerte gelten je Messung (Abschnitt `pruefung` der Regeldatei)?
+- Reicht ein Isolationswert je Stromkreis, oder werden Werte je Leiter gebraucht?

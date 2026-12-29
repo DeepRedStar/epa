@@ -62,6 +62,7 @@ DATENSCHUTZ_URL=https://example.org/datenschutz
 | `REGISTRIERUNG` | `offen`: Jeder darf eine eigene Firma anlegen. Leer: nur auf Einladung |
 | `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL` | Links auf Anmeldeseite, Startseite und Kundenansicht |
+| `ZEITSTEMPEL_URL` | Adresse eines Zeitstempeldienstes nach RFC 3161. Er bekommt nur die Prüfsumme. Leer: aus |
 | `SPEICHER_JE_FIRMA_MB` | Höchstmenge an Plänen und Fotos je Firma in Megabyte, zum Beispiel `2000`. Leer: unbegrenzt |
 
 `APP_URL`, `SMTP_URL` und `MAIL_ABSENDER` gehören zusammen. Damit gibt es auch „Passwort vergessen“. Ob der

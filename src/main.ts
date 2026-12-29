@@ -6,12 +6,14 @@ import './ui/stil.css';
 import { regelnPruefen } from './rechnen/regeln';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from './ui/ansicht3d';
 import { netz } from './ui/ablage';
+import { belegseite } from './ui/beleg';
 import { $ } from './ui/hilfen';
 import { kontoHoerer, kontoStarten } from './ui/konto';
 import { kundenansicht } from './ui/kunde';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
 import { demoOeffnen, startseite, startseiteStarten } from './ui/startseite';
+import { protokolleZeichnen } from './ui/protokolle';
 import { teilenStarten } from './ui/teilen';
 import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
 import { versionenStarten } from './ui/versionen';
@@ -27,6 +29,7 @@ zeichnerSetzen(() => {
   planZeichnen();
   verteilerZeichnen();
   unterlagenZeichnen();
+  protokolleZeichnen();
   seitenleiste();
   ansichtBauen();
   $<HTMLInputElement>('pname').value = z.S.name;
@@ -38,7 +41,7 @@ zeichnerSetzen(() => {
 function ansichtWaehlen(v: typeof z.view) {
   z.view = v;
   // Verteiler und Unterlagen treten an die Stelle von Plan und 3D
-  const vt = !!z.P && z.step === 'verteiler', ul = !!z.P && z.step === 'unterlagen', eigene = vt || ul;
+  const vt = !!z.P && z.step === 'verteiler', ul = !!z.P && (z.step === 'unterlagen' || z.step === 'protokolle'), eigene = vt || ul;
   $('vt').hidden = !vt;
   $('ul').hidden = !ul;
   document.querySelector<HTMLElement>('header .seg')!.style.visibility = eigene ? 'hidden' : '';
@@ -64,7 +67,7 @@ $('redo').onclick = vor;
 $('pname').onchange = (e) => aendern(() => { z.S.name = (e.target as HTMLInputElement).value.trim() || 'Ohne Namen'; });
 
 addEventListener('keydown', (e) => {
-  if (!z.P || document.querySelector('dialog[open]') || /INPUT|SELECT/.test((e.target as Element).tagName)) return;
+  if (!z.P || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test((e.target as Element).tagName)) return;
   const k = e.key.toLowerCase(), strg = e.ctrlKey || e.metaKey;
   if (strg && k === 'z') { e.preventDefault(); if (e.shiftKey) vor(); else rueck(); }
   else if (strg && k === 'y') { e.preventDefault(); vor(); }
@@ -84,8 +87,8 @@ try { ansichtStarten(); } catch {
 ansichtWaehlen(z.view);
 kontoHoerer();
 // Links im selben Tab: neu starten, damit nichts vom vorherigen Inhalt übrig bleibt
-addEventListener('hashchange', () => { if (/^#(plan|version|einladung)=/.test(location.hash)) location.reload(); });
-if (await kundenansicht()) { /* eigenständige Seite */ }
+addEventListener('hashchange', () => { if (/^#(plan|version|einladung|beleg)=/.test(location.hash)) location.reload(); });
+if (await belegseite() || await kundenansicht()) { /* eigenständige Seite */ }
 else if (new URLSearchParams(location.search).has('demo')) await demoOeffnen();
 else if (!(await kontoStarten())) await startseite({ lokal: true });
 

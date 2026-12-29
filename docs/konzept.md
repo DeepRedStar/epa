@@ -63,6 +63,8 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Eigene Gerätevorlagen je Firma, Pflege durch Meister und Admins | wie bei Freigaben; alle in der Firma planen mit denselben Werten |
 | 2026-12-28 | Klemmstelle je Projekt wählbar, tiefe Gerätedosen voreingestellt; Abzweigdosen sind Geräte im Plan | beides ist üblich; Wege, Längen und Spannungsfall rechnen damit ohne Sonderfall |
 | 2026-12-28 | Aus IFC-Modellen werden Bauteile übernommen, die Datei selbst bleibt beim Nutzer | kleine Projekte, keine fremden Modelldaten auf dem Server |
+| 2026-12-29 | Prüfprotokolle schließen nur vom Admin eingetragene Prüfer ab, nie mit Platzhalterwerten | wer prüft, muss dafür qualifiziert sein; vorläufig, Bestätigung steht aus |
+| 2026-12-29 | Aufbewahrungsfristen stellt der Betrieb ein, ohne Angabe dauerhaft; externer Zeitstempel freiwillig | Fristen hängen vom Betrieb ab; ohne Dienst fließen keine Daten ab |
 | 2026-12-28 | Zunächst nur Ein- und Mehrfamilienhäuser; Protokolle mit Unterschrift auf dem Bildschirm; Bestandsaufnahme auch ohne Netz | siehe [Erweiterungskonzept](erweiterungskonzept.md#entschieden-2026-12-28) |
 | 2026-12-28 | Sicherungen und Zuleitungen richten sich nach der höchsten gleichzeitigen Last je Raum | übliches Vorgehen in der Praxis; die App schlägt die Summe der Geräte vor, der Wert ist änderbar |
 | 2026-12-28 | Die App soll auch Bestand, Änderungen und Teilneubauten abdecken, mit Protokollen und revisionssicherer Ablage | im Alltag überwiegen oft Arbeiten an bestehenden Anlagen, siehe [Erweiterungskonzept](erweiterungskonzept.md) |

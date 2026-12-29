@@ -1,12 +1,13 @@
 /** Seiten für Einrichtung, Anmeldung, Einladungen, Konto und Firma. */
 import { kontoSetzen, nachholen, netz, ruf } from './ablage';
 import { $, esc, toast } from './hilfen';
+import { PROTOKOLLE } from '../modell/protokoll';
 import { startseite } from './startseite';
 import { allesVergessen, kontoHolen, kontoMerken } from './unterwegs';
 import { z, type Konto } from './zustand';
 
 export interface Status { server: boolean; einrichten?: boolean; registrierung?: boolean; post?: boolean; rechtliches?: { impressum?: string; datenschutz?: string }; nutzer?: Konto | null }
-interface Person { id: string; name: string; email: string; rolle: Rolle; aktiv: boolean }
+interface Person { id: string; name: string; email: string; rolle: Rolle; aktiv: boolean; pruefer: boolean; qualifikation: string }
 interface Offen { id: string; art: 'mitarbeit' | 'firma'; rolle: Rolle | null; laeuft_ab: string }
 type Rolle = NonNullable<Konto['rolle']>;
 
@@ -95,13 +96,15 @@ const kontoSeite = () => seite('Ihr Konto', `${z.konto!.name}, ${ROLLEN[z.konto!
 const rollenWahl = (attr: string, wert: Rolle) => `<select ${attr}>${(Object.keys(ROLLEN) as Rolle[]).map((r) => `<option value="${r}"${r === wert ? ' selected' : ''}>${ROLLEN[r]}</option>`).join('')}</select>`;
 
 async function firmaSeite(neuerLink = '') {
-  const f = await ruf<{ kontakt: { telefon: string; email: string }; nutzer: Person[]; einladungen: Offen[] }>('GET', 'firma');
+  const f = await ruf<{ kontakt: { telefon: string; email: string; fristen: Record<string, number> }; nutzer: Person[]; einladungen: Offen[] }>('GET', 'firma');
   seite(z.konto!.firma!, 'Nutzer und Einladungen verwalten',
     (neuerLink ? `<div class="platz"><p><b>Diesen Link weitergeben.</b> Er gilt einmal und 7 Tage lang. Er wird nur jetzt angezeigt.</p><label>Link<input id="link" readonly value="${esc(neuerLink)}"></label><button data-k="kopieren">Link kopieren</button></div>` : '')
-    + `<h2>Nutzer</h2>${f.nutzer.map((n) => `<div class="person${n.aktiv ? '' : ' aus'}"><span><b>${esc(n.name)}</b><small>${esc(n.email)}${n.aktiv ? '' : ', gesperrt'}</small></span>${rollenWahl(`data-rolle="${n.id}" aria-label="Rolle von ${esc(n.name)}"`, n.rolle)}${n.aktiv ? `<button data-k="pwlink" data-id="${n.id}">Passwort-Link</button>` : ''}<button data-k="${n.aktiv ? 'sperren' : 'entsperren'}" data-id="${n.id}">${n.aktiv ? 'Sperren' : 'Entsperren'}</button></div>`).join('')}`
-    + `<h2>Einladen</h2><p class="note">Admins verwalten Nutzer und sehen alle Projekte der Firma. Meister geben Versionen für Kunden frei. Mitarbeiter planen.</p><form data-form="einladen"><label>Rolle ${rollenWahl('name="rolle"', 'mitarbeiter')}</label><p class="warn" role="alert"></p><button class="go">Einladungslink erstellen</button></form>`
+    + `<h2>Nutzer</h2>${f.nutzer.map((n) => `<div class="person${n.aktiv ? '' : ' aus'}"><span><b>${esc(n.name)}</b><small>${esc(n.email)}${n.aktiv ? '' : ', gesperrt'}</small></span>${rollenWahl(`data-rolle="${n.id}" aria-label="Rolle von ${esc(n.name)}"`, n.rolle)}${n.aktiv ? `<button data-k="pwlink" data-id="${n.id}">Passwort-Link</button>` : ''}<button data-k="${n.aktiv ? 'sperren' : 'entsperren'}" data-id="${n.id}">${n.aktiv ? 'Sperren' : 'Entsperren'}</button>${n.aktiv ? `<form data-form="pruefer"><input type="hidden" name="id" value="${n.id}"><label class="chk"><input type="checkbox" name="pruefer"${n.pruefer ? ' checked' : ''}>Prüfer</label><input name="qualifikation" maxlength="120" value="${esc(n.qualifikation)}" placeholder="Qualifikation, zum Beispiel Elektromeister" aria-label="Qualifikation von ${esc(n.name)}"><button>Speichern</button><p class="warn" role="alert"></p></form>` : ''}</div>`).join('')}`
+    + `<h2>Einladen</h2><p class="note">Admins verwalten Nutzer und sehen alle Projekte der Firma. Meister geben Versionen für Kunden frei. Mitarbeiter planen. Prüfprotokolle schließen nur Personen ab, die als Prüfer eingetragen sind.</p><form data-form="einladen"><label>Rolle ${rollenWahl('name="rolle"', 'mitarbeiter')}</label><p class="warn" role="alert"></p><button class="go">Einladungslink erstellen</button></form>`
     + (z.konto!.betreiber ? '<p><button data-k="firmeneinladung">Neue Firma auf diesen Server einladen</button> <button data-k="firmen">Alle Firmen ansehen</button></p>' : '')
     + `<h2>Kontakt für Kunden</h2><p class="note">Steht auf der Seite, die Kunden über den Kundenlink sehen. Beide Angaben sind freiwillig.</p><form data-form="kontakt"><label>Telefon<input name="telefon" type="tel" maxlength="40" value="${esc(f.kontakt.telefon)}"></label><label>E-Mail-Adresse<input name="email" type="email" maxlength="200" value="${esc(f.kontakt.email)}"></label><p class="warn" role="alert"></p><button class="go">Kontakt speichern</button></form>`
+    + `<h2>Aufbewahrung</h2><p class="note">Jahre, in denen abgeschlossene Dokumente nicht gelöscht werden können. Ohne Angabe bleiben sie dauerhaft. Gilt für alles, was danach abgeschlossen wird. Welche Fristen gelten, klären Sie bitte mit Steuer- oder Rechtsberatung.</p><form data-form="fristen">${Object.entries(PROTOKOLLE).map(([k, v]) => `<label>${v.name}<input name="${k}" type="number" min="1" max="100" step="1" value="${f.kontakt.fristen[k] ?? ''}" placeholder="dauerhaft"></label>`).join('')}<p class="warn" role="alert"></p><button class="go">Fristen speichern</button></form>`
+    + '<h2>Abgeschlossene Dokumente</h2><p class="note">Rechnet die Prüfsummen aller Dokumente nach und meldet jede Veränderung.</p><p><button data-k="kette">Jetzt nachrechnen</button></p><div id="kette" role="status"></div>'
     + (f.einladungen.length ? `<h2>Offene Einladungen</h2>${f.einladungen.map((e) => `<div class="person"><span><b>${e.art === 'firma' ? 'Neue Firma' : ROLLEN[e.rolle!]}</b><small>gültig bis ${new Date(e.laeuft_ab).toLocaleDateString('de-DE')}</small></span><button data-k="widerrufen" data-id="${e.id}">Widerrufen</button></div>`).join('')}` : ''),
     zurueck);
 }
@@ -125,6 +128,8 @@ const FORMULARE: Record<string, (d: Record<string, string>) => Promise<unknown>>
   annehmen: async (d) => { await ruf('POST', 'einladung/annehmen', { ...d, token: einladung }); await nachAnmeldung(); },
   passwort: async (d) => { await ruf('POST', 'ich/passwort', d); startseite(); toast('Passwort geändert. Andere Geräte wurden abgemeldet.'); },
   kontakt: async (d) => { await ruf('PUT', 'firma', d); toast('Kontakt gespeichert.'); },
+  fristen: async (d) => { await ruf('PUT', 'firma/fristen', d); toast('Fristen gespeichert.'); },
+  pruefer: async (d) => { await ruf('PATCH', 'nutzer/' + d.id, { pruefer: d.pruefer === 'on', qualifikation: d.qualifikation }); toast('Gespeichert.'); if (d.id === z.konto!.id) Object.assign(z.konto!, { pruefer: d.pruefer === 'on', qualifikation: d.qualifikation }); },
   einladen: async (d) => firmaSeite(link((await ruf<{ token: string }>('POST', 'einladungen', d)).token)),
 };
 const AKTIONEN: Record<string, (id: string) => unknown> = {
@@ -132,6 +137,11 @@ const AKTIONEN: Record<string, (id: string) => unknown> = {
   lokal: () => startseite({ lokal: true }),
   zurueck: () => startseite(),
   konto: () => kontoSeite(),
+  async kette() {
+    const k = await ruf<{ eintraege: number; dokumente: number; fehler: string[]; stand: string }>('GET', 'kette');
+    $('kette').innerHTML = k.fehler.length ? `<p class="warn"><b>Es wurden Veränderungen gefunden:</b></p><ul>${k.fehler.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>`
+      : `<p><b>Alles unverändert.</b> ${k.dokumente} ${k.dokumente === 1 ? 'Dokument' : 'Dokumente'}, ${k.eintraege} Einträge.</p>${k.eintraege ? `<p class="note">Letzte Prüfsumme zum Aufschreiben oder Verschicken: <code>${k.stand}</code></p>` : ''}`;
+  },
   firma: () => firmaSeite(),
   async abmelden() {
     const { offen } = await nachholen();
@@ -164,7 +174,7 @@ export function kontoHoerer() {
     const f = e.target as HTMLFormElement, art = f.dataset.form;
     if (!art) return;
     e.preventDefault();
-    const knopf = f.querySelector('button')!, meldung = f.querySelector('.warn')!;
+    const knopf = f.querySelector<HTMLButtonElement>('button')!, meldung = f.querySelector('.warn')!;
     knopf.disabled = true;
     meldung.textContent = '';
     try { await FORMULARE[art](Object.fromEntries(new FormData(f)) as Record<string, string>); } catch (x) { meldung.textContent = (x as Error).message; } finally { knopf.disabled = false; }

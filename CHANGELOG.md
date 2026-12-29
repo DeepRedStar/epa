@@ -2,6 +2,28 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.18.0 – 2026-12-29
+
+Protokolle und Nachweise (Paket E aus dem Erweiterungskonzept).
+
+### Neu
+
+- Schritt „Protokolle“ mit Prüfprotokoll, Abnahmeprotokoll, Übergabebericht und Bestandsbericht
+- Messwerte je Stromkreis mit Bewertung, Messgeräte mit Kalibrierung, Mängel mit Frist
+- Unterschrift auf dem Bildschirm. Jede spätere Änderung macht sie ungültig
+- Abschließen auf dem Server: Das Dokument ist danach unveränderlich, Fehler werden mit Grund berichtigt
+- Prüfsummenkette je Firma, Sperre in der Datenbank, Prüfseite für ausgedruckte Dokumente, Archiv zum Herunterladen
+- Rolle „Prüfer“ mit Qualifikation, Aufbewahrungsfristen je Dokumentart, Hinweis auf fällige Prüfungen
+- Projekte archivieren und zurückholen
+- `ZEITSTEMPEL_URL` für einen externen Zeitstempel, voreingestellt aus
+- [Vorlage für eine Verfahrensbeschreibung](docs/verfahren.md)
+
+### Geändert
+
+- Projekte mit abgeschlossenen Dokumenten lassen sich nicht mehr löschen, nur archivieren
+- Regeldatei: Abschnitt `pruefung` mit erfundenen Platzhaltern
+- Datenbankschritt 7. Vor dem Aktualisieren sichern, der Weg zurück auf eine ältere Version geht nicht
+
 ## 0.17.0 – 2026-12-29
 
 Bestandsaufnahme, zweiter Teil: Fotos, Rundgang und Arbeiten ohne Netz.
