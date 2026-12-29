@@ -1,4 +1,5 @@
 /** Startseite: Projektliste, neues Projekt und Dateiimport, für Browser und Server gleich. */
+import { regelnLaden } from './regelwerk';
 import type { Projekt, Vorlage, Wand } from '../modell/typen';
 import { offeneAnschliessen } from '../modell/anschliessen';
 import { beispielProjekt, leeresProjekt } from '../modell/projekt';
@@ -108,6 +109,7 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   if (z.P && !(await z.ablage.loslassen())) return toast('Die letzten Änderungen sind noch nicht gespeichert. Bitte kurz warten und noch einmal versuchen.', 5000);
   if (lokal) z.ablage = browserAblage;
   else if (z.konto?.email) z.ablage = serverAblage;
+  void regelnLaden();
   zugangEnde();
   protokolleVergessen();
   z.P = null;
@@ -132,7 +134,7 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   const inSechzigTagen = new Date(Date.now() + 60 * 86400_000).toISOString().slice(0, 10), archiv = projekte.filter((p) => p.archiviert), laufend = projekte.filter((p) => !p.archiviert);
   const karte = (p: ProjektInfo) => `<div><button class="open" data-o="${esc(p.id)}">${vorschau(p.walls)}<b>${esc(p.name)}</b><small>${p.besitzer ? `von ${esc(p.besitzer)}, ` : ''}${p.raeume} ${p.raeume === 1 ? 'Raum' : 'Räume'}, geändert am ${new Date(p.t).toLocaleDateString('de-DE')}${p.nurAnsehen ? ', nur ansehen' : p.geteilt && !p.besitzer ? ', geteilt' : ''}</small>${p.naechste && p.naechste < inSechzigTagen ? `<small class="warn">Nächste Prüfung ${p.naechste.split('-').reverse().join('.')}</small>` : ''}${p.unterwegs ? '<small class="warn">Änderungen nur auf diesem Gerät</small>' : ''}${p.bearbeiter ? `<small class="warn">${esc(p.bearbeiter)} bearbeitet gerade</small>` : ''}</button>${server && !p.loeschbar ? '' : `<button class="rm" data-x="${esc(p.id)}">${loeschen === p.id ? '<span class="warn">Wirklich endgültig löschen?</span>' : 'Löschen'}</button>${server && !p.id.startsWith('neu-') ? `<button class="rm" data-archiv="${esc(p.id)}" data-an="${p.archiviert ? '' : 1}">${p.archiviert ? 'Zurückholen' : 'Archivieren'}</button>` : ''}`}</div>`;
   const knoepfe = server
-    ? `${z.konto!.rolle === 'admin' ? '<button data-k="firma">Nutzer verwalten</button> ' : ''}<button data-k="konto">Konto</button> <button data-k="abmelden">Abmelden</button>`
+    ? `${z.konto!.rolle === 'admin' ? '<button data-k="firma">Nutzer verwalten</button> ' : ''}${z.konto!.rolle !== 'mitarbeiter' || z.konto!.pruefer ? '<button data-k="grenzwerte">Grenzwerte</button> ' : ''}<button data-k="konto">Konto</button> <button data-k="abmelden">Abmelden</button>`
     : `<button data-h="user">Nutzer wechseln</button>${hatServer() ? ' <button data-h="anmelden">Anmelden</button>' : ''}`;
   const n = server ? nurLokal().length : 0;
   h.innerHTML = `<div class="top b"><div class="in"><h1>Hallo, ${esc(z.konto!.name)}</h1><p>${projekte.length ? 'Projekt öffnen oder ein neues beginnen.' : 'Womit möchten Sie beginnen?'}</p>${knoepfe}</div></div><div class="b"><div class="in">

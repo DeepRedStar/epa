@@ -201,6 +201,28 @@ const SCHRITTE: (string | string[])[] = [
      PRIMARY KEY (projekt_id, nr),
      FOREIGN KEY (projekt_id, nr) REFERENCES version(projekt_id, nr) ON DELETE CASCADE
    );`,
+  // 9: Eigene Grenzwerte je Firma. Freigegebene Fassungen bleiben, wie sie sind; ohne Daten heißt: zurückgezogen, es gilt die Regeldatei.
+  [
+    `CREATE TABLE regelentwurf (
+      firma_id uuid PRIMARY KEY REFERENCES firma(id),
+      daten jsonb NOT NULL,
+      geprueft jsonb NOT NULL,
+      version integer NOT NULL DEFAULT 1,
+      geaendert timestamptz NOT NULL DEFAULT now(),
+      wer text NOT NULL
+    )`,
+    `CREATE TABLE regelfassung (
+      firma_id uuid NOT NULL REFERENCES firma(id),
+      nr integer NOT NULL,
+      daten jsonb,
+      wer text NOT NULL,
+      zeit timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY (firma_id, nr)
+    )`,
+    `CREATE FUNCTION fassung_fest() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Freigegebene Grenzwerte lassen sich nicht ändern oder löschen.'; END $$`,
+    `CREATE TRIGGER fest BEFORE UPDATE OR DELETE ON regelfassung FOR EACH ROW EXECUTE FUNCTION fassung_fest()`,
+    `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON regelfassung FOR EACH STATEMENT EXECUTE FUNCTION fassung_fest()`,
+  ],
 ];
 
 export async function schemaAktualisieren(db: Datenbank) {

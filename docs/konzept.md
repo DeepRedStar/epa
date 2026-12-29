@@ -86,4 +86,5 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Server mit Hono und PostgreSQL, ein Image für Betrieb mit und ohne Datenbank | wenige Bausteine; ohne `DATABASE_URL` bleibt der Browser-Modus |
 | 2026-12-28 | Demo auf GitHub Pages | der Browser-Modus braucht keinen Server |
 | 2026-12-28 | PDF über die Druckfunktion des Browsers | scharfe Vektorgrafik, kein Server und kein weiterer Baustein nötig |
+| 2026-12-29 | Eigene Grenzwerte je Firma in der App, Freigabe nur durch benannte Prüfer | wer Prüfprotokolle verantwortet, verantwortet auch die Sollwerte; die Werte bleiben auf dem eigenen Server |
 | 2026-12-28 | Grenzwerte im Repo sind erfunden | Norminhalte sind urheberrechtlich geschützt |

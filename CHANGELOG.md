@@ -2,6 +2,25 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.32.0 – 2026-12-29
+
+Seite für eigene Grenzwerte
+
+### Neu
+
+- Grenzwerte in der App eintragen, abschnittsweise bestätigen und freigeben, statt eine Datei zu bearbeiten. [Mehr dazu](docs/grenzwerte.md)
+- Eigene Werte gelten je Firma. Freigegebene Fassungen lassen sich nicht mehr ändern, nur ablösen oder zurückziehen.
+- Entwurf als Datei sichern und laden
+
+### Geändert
+
+- Ein Protokoll lässt sich nur mit den Grenzwerten abschließen, die auf dem Bildschirm galten. Haben sie sich geändert, muss die Seite neu geladen werden.
+
+### Beim Aktualisieren
+
+- Die Datenbank wird erweitert (Schritt 9). Vorher sichern.
+- Eine selbst eingebundene Regeldatei gilt weiter, bis eine Firma eigene Werte freigibt.
+
 ## 0.31.0 – 2026-12-29
 
 Gleichstromseite der Photovoltaik und Betrieb bei Netzausfall

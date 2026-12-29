@@ -10,6 +10,7 @@ import { protokollAnlegen } from '../src/modell/protokoll';
 import { inhaltSumme } from '../src/rechnen/protokoll';
 import { fertigesProtokoll } from './protokollhilfe';
 import { regelnPruefen } from '../src/rechnen/regeln';
+import { ABSCHNITTE } from '../src/rechnen/regelfelder';
 
 let regeln = regelnPruefen(JSON.parse(readFileSync('public/regeln/regeln.json', 'utf8')));
 const briefe: { an: string; text: string }[] = [];
@@ -569,5 +570,70 @@ describe('Abgeschlossene Dokumente', () => {
     expect((await mit(chef, '/kette')).d).toMatchObject({ dokumente: 2, fehler: [] });
     expect((await chef.ruf('PUT', '/firma/fristen', { pruefung: 0 })).status).toBe(400);
     expect((await chef.ruf('PUT', '/firma/fristen', { pruefung: 10, abnahme: '' })).status).toBe(200);
+  });
+});
+
+describe('Eigene Grenzwerte', () => {
+  const meister = new Besucher(), pruefer = new Besucher(), lehrling = new Besucher();
+  let version = 0, d: any;
+  const alle = ABSCHNITTE.map((a) => a.k), holen = async (b: Besucher) => (await b.ruf('GET', '/regeln/entwurf')).d;
+  const sichern = async (b: Besucher, geprueft: string[] = []) => { const r = await b.ruf('PUT', '/regeln/entwurf', { daten: d, geprueft, version }); if (r.status === 200) version = r.d.version; return r; };
+  beforeAll(async () => {
+    await beitreten(meister, chef, { rolle: 'meister' }, 'gmeister');
+    await beitreten(pruefer, chef, { rolle: 'mitarbeiter' }, 'gpruefer');
+    await beitreten(lehrling, chef, { rolle: 'mitarbeiter' }, 'glehrling');
+    await chef.ruf('PATCH', '/nutzer/' + (await pruefer.ruf('GET', '/status')).d.nutzer.id, { pruefer: true, qualifikation: 'Elektromeister' });
+  });
+  it('gelten zuerst nicht, und nicht jeder darf sie eintragen', async () => {
+    expect((await lehrling.ruf('GET', '/regeln')).d).toEqual({ daten: null });
+    expect((await new Besucher().ruf('GET', '/regeln')).status).toBe(401);
+    expect((await lehrling.ruf('GET', '/regeln/entwurf')).status).toBe(403);
+    expect((await lehrling.ruf('PUT', '/regeln/entwurf', { daten: {}, version: 0 })).status).toBe(403);
+    expect(await holen(meister)).toMatchObject({ version: 0, geprueft: [], gilt: null, pruefer: false, fassungen: [] });
+  });
+  it('lässt Meister eintragen, aber nur Prüfer bestätigen und freigeben', async () => {
+    d = (await holen(meister)).daten;
+    d.quelle = 'Eigene Unterlagen';
+    d.spannungsfall.grenzeProzent = 2.2;
+    expect((await sichern(meister, alle)).d.geprueft).toEqual([]);
+    expect((await meister.ruf('POST', '/regeln/freigeben', { version })).status).toBe(403);
+    expect((await pruefer.ruf('POST', '/regeln/freigeben', { version })).status).toBe(409);
+    expect((await sichern(pruefer, alle)).d.geprueft).toEqual(alle);
+    // Ein Meister ändert danach einen Wert: Die Bestätigung dieses Abschnitts ist weg
+    d.motoren.anlaufSpannungsfallProzent = 5.5;
+    expect((await sichern(meister, alle)).d.geprueft).toEqual(alle.filter((k) => k !== 'motoren'));
+    expect((await pruefer.ruf('POST', '/regeln/freigeben', { version })).d.fehler).toContain('Motoren');
+    expect((await pruefer.ruf('PUT', '/regeln/entwurf', { daten: d, geprueft: alle, version: version - 1 })).status).toBe(409);
+    await sichern(pruefer, alle);
+    expect((await pruefer.ruf('POST', '/regeln/freigeben', { version: version - 1 })).status).toBe(409);
+    expect((await pruefer.ruf('POST', '/regeln/freigeben', { version })).d).toEqual({ nr: 1 });
+  });
+  it('gelten danach für die ganze Firma, aber für keine andere', async () => {
+    const { daten } = (await lehrling.ruf('GET', '/regeln')).d;
+    expect(daten).toMatchObject({ platzhalter: false, spannungsfall: { grenzeProzent: 2.2 }, freigabe: { name: 'gpruefer, Elektromeister' } });
+    expect((await fremd.ruf('GET', '/regeln')).d).toEqual({ daten: null });
+    expect((await fremd.ruf('GET', '/regeln/fassungen/1')).status).toBe(404);
+    const { d: p } = await meister.ruf('POST', '/projekte', { daten: beispielProjekt() });
+    let r = (await meister.ruf('POST', `/projekte/${p.id}/versionen`, { version: p.version })).d;
+    if (r.hinweise) r = (await meister.ruf('POST', `/projekte/${p.id}/versionen`, { version: p.version, bestaetigt: r.hinweise })).d;
+    expect((await meister.ruf('GET', `/projekte/${p.id}/versionen/${r.nr}`)).d.stand.platzhalter).toBe(false);
+  });
+  it('schließen kein Protokoll mit anderen Werten ab, als der Prüfer gesehen hat', async () => {
+    const S = beispielProjekt();
+    protokollAnlegen(S, 'arbeit', [], '2026-12-29');
+    const { d: p } = await pruefer.ruf('POST', '/projekte', { daten: S });
+    const r = await pruefer.ruf('POST', `/projekte/${p.id}/dokumente`, { protokoll: S.protokolle![0].id, version: p.version, fenster: F1, regelSumme: 'alt' });
+    expect(r.status).toBe(409);
+    expect(r.d.fehler).toContain('Grenzwerte haben sich geändert');
+  });
+  it('Fassungen stehen fest und lassen sich nur ablösen oder zurückziehen', async () => {
+    await expect(db.q("UPDATE regelfassung SET wer = 'x'")).rejects.toThrow('nicht ändern');
+    await expect(db.q('DELETE FROM regelfassung')).rejects.toThrow('nicht ändern');
+    expect(await holen(meister)).toMatchObject({ version: 0, gilt: 1, geprueft: alle });
+    expect((await meister.ruf('POST', '/regeln/zurueckziehen', {})).status).toBe(403);
+    expect((await chef.ruf('POST', '/regeln/zurueckziehen', {})).d).toEqual({ nr: 2 });
+    expect((await chef.ruf('POST', '/regeln/zurueckziehen', {})).status).toBe(409);
+    expect((await lehrling.ruf('GET', '/regeln')).d).toEqual({ daten: null });
+    expect((await meister.ruf('GET', '/regeln/fassungen/1')).d.daten.quelle).toBe('Eigene Unterlagen');
   });
 });

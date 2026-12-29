@@ -170,3 +170,11 @@ a.knopf{display:grid;place-items:center;min-height:44px;border:1px solid var(--l
 #panel summary{gap:10px;justify-content:space-between}#panel summary small{white-space:nowrap;font-weight:400}#panel table{width:100%;border-collapse:collapse;font-size:14px}#panel th{text-align:left}#panel .r{text-align:right}
 #vt table{border-collapse:collapse;margin-bottom:16px}#vt :is(th,td){text-align:left;padding:7px 18px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}#vt :is(th,td).r{text-align:right}
 .laufplaene{display:grid;grid-template-columns:1fr 1fr;gap:16px}.laufplaene section{break-inside:avoid}
+
+/* Grenzwerte */
+#grenz{max-width:860px}#grenz details{border-bottom:1px solid var(--line);padding:4px 0}#grenz summary{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;align-items:center;min-height:44px;cursor:pointer}#grenz details[open]{padding-bottom:18px}
+#grenz .feld{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:4px 14px;align-items:center;margin:6px 0}#grenz .feld.lang{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}#grenz .feld label{margin:0;color:var(--ink);font-size:15px}#grenz small{color:var(--mute);font-weight:400}#grenz small.warn{color:var(--acc)}
+#grenz .feld .drei{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#grenz input:not([type=checkbox]){width:100%;margin:0;color:var(--ink)}
+#grenz fieldset{border:0;padding:0;margin:14px 0}#grenz legend{padding:0;margin-bottom:4px;font-weight:500}#grenz fieldset table{max-width:340px}#grenz .breit{overflow-x:auto}#grenz .breit table{min-width:760px}#grenz td{padding:2px}#grenz th{font-size:13px;text-align:left;padding:2px 4px}#grenz td input{padding:6px;min-height:40px}
+#grenz .best{margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);font-weight:500}
+@media(max-width:620px){#grenz .feld,#grenz .feld.lang{grid-template-columns:minmax(0,1fr) 110px}#grenz .feld.lang{grid-template-columns:1fr}}

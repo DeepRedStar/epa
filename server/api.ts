@@ -1,4 +1,5 @@
 /** Schnittstelle unter /api: Anmeldung, Firma, Einladungen und Projekte. */
+import { ABSCHNITTE, bestaetigtBleibt, istDabei, regelLuecken, regelnBereinigen, type Regeldaten } from '../src/rechnen/regelfelder';
 import { staendeVergleichen } from '../src/rechnen/nachtrag';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -6,10 +7,10 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { istPruefung, PROTOKOLLE } from '../src/modell/protokoll';
 import { DatenFehler, geraeteVorlageLesen, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
-import { regelSperre, type Regeln } from '../src/rechnen/regeln';
+import { regelSperre, regelnPruefen, type Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
 import type { Senden } from './post';
-import { allesRechnen, protokollPruefen } from '../src/rechnen/protokoll';
+import { allesRechnen, kanonisch, protokollPruefen } from '../src/rechnen/protokoll';
 import { dokumentHtml } from '../src/rechnen/dokument';
 import type { Projekt } from '../src/modell/typen';
 import { randomUUID } from 'node:crypto';
@@ -280,6 +281,72 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     c.set('ich', (await angemeldet(c)) ?? nein(401, 'Bitte neu anmelden.'));
     await weiter();
   });
+
+  /* Grenzwerte */
+
+  /** Letzte freigegebene Fassung der Firma, sonst die Regeldatei des Servers */
+  const fassungVon = async (a: Abfrage, firma: string) => (await a.q('SELECT nr, daten FROM regelfassung WHERE firma_id = $1 ORDER BY nr DESC LIMIT 1', [firma]))[0];
+  const regelnVon = async (a: Abfrage, firma: string): Promise<Regeln> => { const f = await fassungVon(a, firma); return f?.daten ? regelnPruefen(f.daten) : o.regeln(); };
+  const darfRegeln = (c: K) => { if (c.var.ich.rolle === 'mitarbeiter' && !c.var.ich.pruefer) nein(403, 'Grenzwerte tragen nur Meister, Admins und Prüfer ein.'); return c.var.ich; };
+  const nurPruefer = (c: K) => { if (!c.var.ich.pruefer) nein(403, 'Grenzwerte freigeben dürfen nur Personen, die ein Admin als Prüfer eingetragen hat.'); return c.var.ich; };
+  const VERALTET = 'Der Entwurf wurde inzwischen an anderer Stelle geändert. Bitte neu laden.';
+
+  app.get('/regeln', async (c) => { const f = await fassungVon(db, c.var.ich.firma_id); return c.json({ daten: f?.daten ?? null }); });
+  app.get('/regeln/entwurf', async (c) => {
+    const ich = darfRegeln(c), f = await fassungVon(db, ich.firma_id), e = (await db.q('SELECT daten, geprueft, version, geaendert, wer FROM regelentwurf WHERE firma_id = $1', [ich.firma_id]))[0];
+    const start = regelnBereinigen(f?.daten ?? o.regeln());
+    // Die Herkunft der Platzhalter soll niemand versehentlich übernehmen
+    if (!f?.daten && o.regeln().platzhalter) start.quelle = '';
+    return c.json({
+      ...(e ?? { daten: start, geprueft: f?.daten ? ABSCHNITTE.filter((a) => istDabei(start, a)).map((a) => a.k) : [], version: 0, geaendert: null, wer: null }),
+      pruefer: !!ich.pruefer, gilt: f?.daten ? f.nr : null, datei: o.regeln(),
+      fassungen: await db.q('SELECT nr, wer, zeit, daten IS NULL AS zurueckgezogen FROM regelfassung WHERE firma_id = $1 ORDER BY nr DESC', [ich.firma_id]),
+    });
+  });
+  app.get('/regeln/fassungen/:nr', async (c) => {
+    const ich = darfRegeln(c), nr = Number(c.req.param('nr'));
+    return c.json((Number.isInteger(nr) && nr > 0 && nr < 1e9 && (await db.q('SELECT daten FROM regelfassung WHERE firma_id = $1 AND nr = $2 AND daten IS NOT NULL', [ich.firma_id, nr]))[0]) || nein(404, 'Diese Fassung gibt es nicht.'));
+  });
+  app.put('/regeln/entwurf', async (c) => {
+    const ich = darfRegeln(c), b = await koerper(c), daten = regelnBereinigen(b.daten), will = Array.isArray(b.geprueft) ? b.geprueft.filter((k): k is string => typeof k === 'string') : [];
+    return c.json(await db.tx(async (a) => {
+      await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
+      const e = (await a.q('SELECT daten, geprueft, version FROM regelentwurf WHERE firma_id = $1', [ich.firma_id]))[0], f = e ? undefined : await fassungVon(a, ich.firma_id);
+      if ((e?.version ?? 0) !== b.version) nein(409, VERALTET);
+      const alt: Regeldaten | undefined = e?.daten ?? f?.daten;
+      // Wer nicht prüfen darf, kann Bestätigungen nur verlieren, nie setzen
+      const blieb = alt ? bestaetigtBleibt(alt, daten, e?.geprueft ?? ABSCHNITTE.map((x) => x.k)) : [];
+      const geprueft = ABSCHNITTE.map((x) => x.k).filter((k) => will.includes(k) && (ich.pruefer || blieb.includes(k)) && istDabei(daten, ABSCHNITTE.find((x) => x.k === k)!));
+      return (await a.q(`INSERT INTO regelentwurf (firma_id, daten, geprueft, wer) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (firma_id) DO UPDATE SET daten = excluded.daten, geprueft = excluded.geprueft, wer = excluded.wer, version = regelentwurf.version + 1, geaendert = now() RETURNING version, geprueft`, [ich.firma_id, JSON.stringify(daten), JSON.stringify(geprueft), ich.name]))[0];
+    }));
+  });
+  app.delete('/regeln/entwurf', async (c) => { const ich = darfRegeln(c); await db.q('DELETE FROM regelentwurf WHERE firma_id = $1', [ich.firma_id]); return c.json({ ok: true }); });
+  /** Name und Datum setzt der Server, nicht der Browser */
+  app.post('/regeln/freigeben', async (c) => {
+    const ich = nurPruefer(c), b = await koerper(c);
+    return c.json(await db.tx(async (a) => {
+      await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
+      const e = (await a.q('SELECT daten, geprueft, version FROM regelentwurf WHERE firma_id = $1', [ich.firma_id]))[0] ?? nein(409, 'Es gibt keinen Entwurf.');
+      if (e.version !== b.version) nein(409, VERALTET);
+      const fehlt = regelLuecken(e.daten, e.geprueft);
+      if (fehlt.length) nein(409, `Noch offen: ${fehlt.slice(0, 5).join('. ')}`);
+      const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), daten = regelnPruefen({ ...e.daten, platzhalter: false, stand: heute, freigabe: { name: `${ich.name}, ${ich.qualifikation}`, datum: heute } });
+      const r = (await a.q('INSERT INTO regelfassung (firma_id, nr, daten, wer) SELECT $1, coalesce(max(nr), 0) + 1, $2, $3 FROM regelfassung WHERE firma_id = $1 RETURNING nr', [ich.firma_id, JSON.stringify(daten), ich.name]))[0];
+      await a.q('DELETE FROM regelentwurf WHERE firma_id = $1', [ich.firma_id]);
+      return r;
+    }));
+  });
+  app.post('/regeln/zurueckziehen', async (c) => {
+    const ich = c.var.ich;
+    if (!ich.pruefer && ich.rolle !== 'admin') nein(403, 'Zurückziehen dürfen nur Prüfer und Admins.');
+    return c.json(await db.tx(async (a) => {
+      await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
+      if (!(await fassungVon(a, ich.firma_id))?.daten) nein(409, 'Es gilt keine eigene Fassung.');
+      return (await a.q('INSERT INTO regelfassung (firma_id, nr, daten, wer) SELECT $1, max(nr) + 1, NULL, $2 FROM regelfassung WHERE firma_id = $1 RETURNING nr', [ich.firma_id, ich.name]))[0];
+    }));
+  });
+
   const nurAdmin = (c: K) => { if (c.var.ich.rolle !== 'admin') nein(403, 'Das dürfen nur Admins.'); return c.var.ich; };
 
   app.post('/ich/passwort', async (c) => {
@@ -530,8 +597,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
    * Danach verschwindet der Entwurf aus dem Projekt.
    */
   app.post('/projekte/:id/dokumente', async (c) => {
-    const b = await koerper(c), id = kennung(c), ich = c.var.ich, f = fenster(b.fenster), regeln = o.regeln();
+    const b = await koerper(c), id = kennung(c), ich = c.var.ich, f = fenster(b.fenster);
     const r = await db.tx(async (a) => {
+      const regeln = await regelnVon(a, ich.firma_id);
+      if (typeof b.regelSumme === 'string' && b.regelSumme !== pruefsumme(JSON.stringify(kanonisch(regeln)))) nein(409, 'Die Grenzwerte haben sich geändert. Bitte die Seite neu laden, das Ergebnis ansehen und noch einmal abschließen.');
       const { p, s } = await festhalten(a, c, id);
       if (!p.bearbeiten) nein(403, 'Sie dürfen dieses Projekt nur ansehen.');
       if (s && !s.frei && (s.nutzer_id !== ich.id || s.fenster !== f)) nein(423, `${s.name} bearbeitet das Projekt gerade.`);
@@ -627,7 +696,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal freigeben.');
       const { daten, schritt: s } = (await a.q('SELECT daten, schritt FROM projekt WHERE id = $1', [id]))[0];
       if (!daten.walls.length) nein(400, 'Das Projekt ist noch leer.');
-      const { kunde, hinweise } = freigabeErstellen(daten, o.regeln());
+      const { kunde, hinweise } = freigabeErstellen(daten, await regelnVon(a, c.var.ich.firma_id));
       if (hinweise.length && JSON.stringify(b.bestaetigt) !== JSON.stringify(hinweise)) return { hinweise };
       return (await a.q(`INSERT INTO version (projekt_id, nr, ersteller, notiz, hinweise, schritt, daten, kunde, anfrage)
         SELECT $1, coalesce(max(nr), 0) + 1, $2, $3, $4, $5, $6, $7, $8 FROM version WHERE projekt_id = $1 RETURNING nr`,

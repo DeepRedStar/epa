@@ -66,6 +66,7 @@ npm run dev
 | 22 | [Messwerte einlesen](docs/protokolle.md#messwerte-einlesen), [Lageplan](docs/unterlagen.md#lageplan), [Schwimmbecken und Sauna](docs/raeume.md#schwimmbecken-und-sauna) | fertig, mit Platzhalterwerten |
 | 23 | [Nachträge mit Zustimmung des Kunden](docs/unterlagen.md#nachtrag-mit-zustimmung-des-kunden) | fertig, nur mit eigenem Server |
 | 24 | [Gleichstromseite der Photovoltaik, Ersatzbetrieb](docs/energie.md#gleichstromseite) | fertig, mit Platzhalterwerten |
+| 25 | [Seite für eigene Grenzwerte](docs/grenzwerte.md) | fertig, nur mit eigenem Server |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
@@ -93,6 +94,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Energie](docs/energie.md)
 - [Daten, Sprechanlage, Bus und Melder](docs/datennetz.md)
 - [Kabelmanagement](docs/kabel.md)
+- [Eigene Grenzwerte eintragen und freigeben](docs/grenzwerte.md)
 - [Erdung, Schutzgeräte und Ausstattung](docs/schutz.md)
 - [Protokolle und Nachweise](docs/protokolle.md)
 - [Erweiterungskonzept](docs/erweiterungskonzept.md)

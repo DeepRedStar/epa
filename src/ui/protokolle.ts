@@ -158,7 +158,7 @@ async function abschliessen(x: Protokoll) {
   const id = z.P!.id;
   if (!(await z.ablage.sichern())) throw Error('Die letzten Änderungen sind noch nicht gespeichert. Abschließen geht nur mit Verbindung zum Server.');
   if (z.P?.id !== id) throw Error('Ihr Stand wurde als Kopie gesichert. Bitte dort noch einmal abschließen.');
-  const r = await ruf<{ id: string; nr: number }>('POST', `projekte/${id}/dokumente`, { protokoll: x.id, version: geladeneVersion(), fenster: fensterId });
+  const r = await ruf<{ id: string; nr: number }>('POST', `projekte/${id}/dokumente`, { protokoll: x.id, version: geladeneVersion(), fenster: fensterId, regelSumme: z.regelSumme });
   offen = null;
   await neuLaden(id);
   await protokolleHolen(true);

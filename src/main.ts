@@ -1,12 +1,10 @@
-import { kanonisch } from './rechnen/protokoll';
-import { sha256 } from './modell/summe';
+import { regelnLaden } from './ui/regelwerk';
 import { ebenenStarten, ebenenZeichnen } from './ui/ebenen';
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
 import '@fontsource/barlow/latin-700.css';
 import './ui/stil.css';
-import { regelnPruefen } from './rechnen/regeln';
 import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from './ui/ansicht3d';
 import { netz } from './ui/ablage';
 import { belegseite } from './ui/beleg';
@@ -22,7 +20,7 @@ import { unterlagenZeichnen, vorschauAnpassen } from './ui/unterlagen';
 import { versionenStarten } from './ui/versionen';
 import { werkzeugWaehlen } from './ui/werkzeuge';
 import { verteilerplanStarten, verteilerZeichnen } from './ui/verteilerplan';
-import { aendern, aktuell, berechnen, z, zeichnen, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
+import { aendern, aktuell, berechnen, z, zeichnerSetzen, zurueck, type Werkzeug } from './ui/zustand';
 
 zeichnerSetzen(() => {
   if (z.step === 'import' && !aktuell().bg) z.step = 'rooms';
@@ -108,16 +106,7 @@ groesse.observe($('d3'));
 new ResizeObserver(vorschauAnpassen).observe($('ul'));
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { planZeichnen(); ansichtBauen(); });
 
-// Grenzwerte zur Laufzeit laden, damit sie sich ohne neuen Build austauschen lassen
-try {
-  const antwort = await fetch('regeln/regeln.json', { cache: 'no-cache' });
-  if (!antwort.ok) throw Error(`Regeldatei nicht gefunden (${antwort.status}).`);
-  z.regeln = regelnPruefen(await antwort.json());
-  z.regelSumme = sha256(JSON.stringify(kanonisch(z.regeln)));
-} catch (e) {
-  z.regelFehler = e instanceof SyntaxError ? 'Regeldatei: kein gültiges JSON.' : (e as Error).message;
-}
-if (z.P) zeichnen();
+await regelnLaden();
 
 // Für Starts ohne Netz. Braucht HTTPS oder localhost; ohne bleibt nur die offene Seite benutzbar.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

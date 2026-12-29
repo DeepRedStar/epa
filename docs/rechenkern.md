@@ -90,6 +90,8 @@ Abschaltung, Kurzschlussschutz und Leistungsbilanz prüft die App nur mit erfass
 
 ## Regeldatei
 
+Mit Server lassen sich die Werte in der App eintragen, siehe [Grenzwerte](grenzwerte.md). Die Datei ist dann nur die Ausgangslage.
+
 `public/regeln/regeln.json` enthält alle Grenzwerte. Die App lädt sie beim Start; in der gebauten App
 liegt sie unter `dist/regeln/regeln.json` und lässt sich ohne neuen Build austauschen. Ist sie fehlerhaft,
 rechnet die App nicht und nennt den Fehler.
