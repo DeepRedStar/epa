@@ -4,6 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
+import { SYSTEMARTEN } from './smarthome';
 import type { Angebot, Einheit, Schutz, Durchgang, Kanal, NetzArt, Netzgeraet, Netzleitung, Raumnutzung, AnmeldeStand, Antrieb, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
 import { ANMELDESTAND, ENERGIE } from './energie';
@@ -195,7 +196,8 @@ const gruppeLesen = (x: unknown): Schaltgruppe => {
   return {
     id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe', 'uhr', 'jalousie'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
     ...optional(o, 'halb', ids), ...optional(o, 'melder', ids), ...(o.dimmen === true ? { dimmen: true as const } : {}), ...optional(o, 'uhr', uhrLesen), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
-    ...optional(o, 'steuerung', (v) => einer(v, ['bus', 'funk'] as const, was)), ...(o.zentral === true ? { zentral: true as const } : {}), ...(o.waechter === true ? { waechter: true as const } : {}),
+    ...optional(o, 'steuerung', (v) => einer(v, ['bus', 'funk'] as const, was)), ...(o.dose === true && o.steuerung === undefined ? { dose: true as const } : {}),
+    ...(o.dose === true || o.steuerung !== undefined ? optional(o, 'system', (v) => einer(v, SYSTEMARTEN, was)) : {}), ...(o.zentral === true ? { zentral: true as const } : {}), ...(o.waechter === true ? { waechter: true as const } : {}),
   };
 };
 const anschlussLesen = (x: unknown): Hausanschluss => {

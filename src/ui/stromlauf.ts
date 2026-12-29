@@ -1,5 +1,5 @@
 /** Stromlaufplan einer Schaltgruppe in aufgelöster Darstellung: oben der Außenleiter, unten der Neutralleiter. */
-import { mitTaster, nurMelder, STEUERUNG } from '../modell/schaltung';
+import { imVerteiler, mitTaster, nurMelder, STEUERUNG } from '../modell/schaltung';
 import type { Schaltgruppe } from '../modell/typen';
 import { esc } from './hilfen';
 
@@ -16,7 +16,7 @@ const last = (x: number, name: string, i: number) => linie(x, 236, x, 254) + kas
 /** `art` je Last: Leuchten bekommen ihr Zeichen, alles andere einen Kasten */
 export function stromlaufPlan(g: Schaltgruppe, nr: string, sicherung: string, istLeuchte: (id: number) => boolean): string {
   const S = g.stellen.map((id, i) => ({ id, name: `S${i + 1}`, melder: !!g.melder?.includes(id) })), E = g.lasten.map((id, i) => ({ id, name: `E${i + 1}` }));
-  const imVerteiler = !!g.steuerung || mitTaster(g.art), jalousie = g.art === 'jalousie';
+  const mitGeraet = !!g.steuerung || mitTaster(g.art) || !!g.dose, jalousie = g.art === 'jalousie';
   let h = '', x = 60;
   // Lasten nebeneinander unter einem gemeinsamen Punkt
   const lasten = (ab: number) => {
@@ -28,12 +28,12 @@ export function stromlaufPlan(g: Schaltgruppe, nr: string, sicherung: string, is
   const zumMelder = (o: number, y: number, name: string) => linie(o, OBEN, o, y) + kasten(o, y, name, 'PIR') + linie(o - 17, y + 20, o - 28, y + 20, o - 28, UNTEN);
   if (jalousie) {
     // Zwei Wege, die sich gegenseitig ausschließen
-    const y = g.steuerung ? 110 : 60, name = g.steuerung ? 'K1' : 'S1';
-    if (g.steuerung) { h += linie(60, OBEN, 60, 150) + kasten(60, 150, 'K1', 'Aktor') + linie(60, 178, 60, UNTEN); x = 200; } else x = 90;
+    const aktor = !!g.steuerung || !!g.dose, y = aktor ? 110 : 60, name = aktor ? 'K1' : 'S1';
+    if (aktor) { h += linie(60, OBEN, 60, 150) + kasten(60, 150, 'K1', 'Aktor') + linie(60, 178, 60, UNTEN); x = 200; } else x = 90;
     h += linie(x, OBEN, x, y - 10) + linie(x, y - 10, x + 70, y - 10) + kontakt(x, y - 10, '') + wort(x - 58, y + 15, `${name} Auf`) + kontakt(x + 70, y - 10, `${name} Ab`) + `<path d="M${x - 4} ${y + 9}H${x + 60}" stroke-dasharray="4 3"/>` + wort(x + 4, y - 16, 'gegeneinander verriegelt');
     h += linie(x, y + 30, x, 236) + linie(x + 70, y + 30, x + 70, 224, x + 12, 224, x + 12, 236) + `<circle cx="${x + 6}" cy="254" r="18" fill="none"/>` + wort(x + 6, 258, 'M', true) + wort(x + 30, 260, E.map((e) => e.name).join(', ')) + linie(x + 6, 272, x + 6, UNTEN);
     x += 160;
-  } else if (imVerteiler) {
+  } else if (mitGeraet) {
     const spule = 60 + Math.max(0, S.length - 1) * 64, funk = !!g.steuerung;
     if (funk) {
       S.forEach((s, i) => { h += kasten(60, 60 + i * 38, s.name, s.melder ? 'PIR' : 'T') + linie(43, 74 + i * 38, 26, 74 + i * 38); });
@@ -41,12 +41,12 @@ export function stromlaufPlan(g: Schaltgruppe, nr: string, sicherung: string, is
       h += linie(160, OBEN, 160, 196) + kasten(160, 196, 'K1', g.dimmen ? 'Dim' : 'Akt') + linie(160, 224, 160, UNTEN) + linie(230, OBEN, 230, 90) + kontakt(230, 90, 'K1') + linie(230, 130, 230, 236);
       lasten(230);
     } else {
-      S.forEach((s, i) => { const o = 60 + i * 64; h += s.melder ? zumMelder(o, 74, s.name) + linie(o, 102, o, 160) : linie(o, OBEN, o, 74) + kontakt(o, 74, s.name, true) + linie(o, 114, o, 160); });
+      S.forEach((s, i) => { const o = 60 + i * 64; h += s.melder ? zumMelder(o, 74, s.name) + linie(o, 102, o, 160) : linie(o, OBEN, o, 74) + kontakt(o, 74, s.name, mitTaster(g.art) || !!g.dimmen) + linie(o, 114, o, 160); });
       if (S.length) h += linie(60, 160, spule, 160) + linie(60, 160, 60, 196);
-      const zeichen = { stromstoss: g.dimmen ? 'Dim' : '⎍', treppe: 't', uhr: 'Uhr' }[g.art as 'uhr'];
+      const zeichen = g.dose ? (g.dimmen ? 'Dim' : 'Akt') : { stromstoss: g.dimmen ? 'Dim' : '⎍', treppe: 't', uhr: 'Uhr' }[g.art as 'uhr'];
       h += kasten(60, 196, '', zeichen) + wort(66, 238, 'K1') + linie(60, 224, 60, UNTEN);
       // Uhr und Treppenlicht brauchen auch ohne Taster Spannung
-      if (g.art !== 'stromstoss' || g.dimmen) h += linie(28, OBEN, 28, 206, 43, 206);
+      if (g.art !== 'stromstoss' || g.dimmen || g.dose) h += linie(28, OBEN, 28, 206, 43, 206);
       const k = spule + 90;
       h += linie(k, OBEN, k, 90) + kontakt(k, 90, 'K1') + linie(k, 130, k, 236);
       lasten(k);
@@ -79,4 +79,4 @@ export function stromlaufPlan(g: Schaltgruppe, nr: string, sicherung: string, is
   const breite = Math.max(260, x + 10);
   return `<svg class="stromlauf" viewBox="0 0 ${breite} 334" style="max-width:${breite * 1.5}px" role="img" aria-label="Stromlaufplan"><g fill="none" stroke="currentColor" stroke-width="1.5">${linie(20, OBEN, breite - 10, OBEN)}${linie(20, UNTEN, breite - 10, UNTEN)}${h.replace(/<text[^]*?<\/text>/g, '')}</g><g fill="currentColor" font-size="12">${wort(4, OBEN - 9, `L, Stromkreis ${nr}${sicherung ? `, ${sicherung}` : ''}`)}${wort(4, UNTEN + 14, 'N')}${(h.match(/<text[^]*?<\/text>/g) ?? []).join('')}</g></svg>`;
 }
-export const stromlaufLegende = (g: Schaltgruppe, geraetOrtName: (id: number) => string) => [...g.stellen.map((id, i) => `S${i + 1} ${geraetOrtName(id)}`), ...g.lasten.map((id, i) => `E${i + 1} ${geraetOrtName(id)}`), ...(g.steuerung || mitTaster(g.art) ? ['K1 Gerät im Verteiler'] : [])];
+export const stromlaufLegende = (g: Schaltgruppe, geraetOrtName: (id: number) => string) => [...g.stellen.map((id, i) => `S${i + 1} ${geraetOrtName(id)}`), ...g.lasten.map((id, i) => `E${i + 1} ${geraetOrtName(id)}`), ...(imVerteiler(g) ? ['K1 Gerät im Verteiler'] : g.dose ? ['K1 Aktor in der Dose von S1'] : [])];

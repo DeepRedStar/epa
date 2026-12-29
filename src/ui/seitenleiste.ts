@@ -311,7 +311,7 @@ const INHALT: Record<Schritt, () => string> = {
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
-      + (z.S.gruppen.some((g) => g.steuerung) ? '<button class="wide" data-kabelact="smartcsv">Smart-Home-Geräteliste als CSV speichern</button>' : '')
+      + (z.S.gruppen.some((g) => g.steuerung || g.dose) ? '<button class="wide" data-kabelact="smartcsv">Smart-Home-Geräteliste als CSV speichern</button>' : '')
       + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m);
   },
 };

@@ -6,7 +6,7 @@ Nur mit Server; ohne Anmeldung gilt immer die [Regeldatei](rechenkern.md#regelda
 
 ## Ablauf
 
-1. Ein Admin trägt unter „Nutzer verwalten“ die Fachkraft als Prüfer ein, mit Qualifikation.
+1. Prüfer sind alle Meister. Andere trägt ein Admin unter „Nutzer verwalten“ als Prüfer ein. Dort steht auch die Qualifikation, die in den Dokumenten erscheint.
 2. Auf der Startseite „Grenzwerte“ öffnen und die Herkunft der Werte angeben.
 3. Abschnitt für Abschnitt ausfüllen. Die App nennt Angaben, die noch wie in den Platzhaltern stehen.
 4. Der Prüfer bestätigt jeden Abschnitt. Ändert danach jemand einen Wert darin, ist die Bestätigung weg.
@@ -14,9 +14,9 @@ Nur mit Server; ohne Anmeldung gilt immer die [Regeldatei](rechenkern.md#regelda
 
 | Wer | Eintragen | Bestätigen, freigeben | Zurückziehen |
 | --- | --- | --- | --- |
-| Prüfer, auch als Mitarbeiter | ja | ja | ja |
-| Admin | ja | nur wenn auch Prüfer | ja |
-| Meister | ja | nur wenn auch Prüfer | nein |
+| Meister | ja | ja | ja |
+| Mitarbeiter mit Prüferlaubnis | ja | ja | ja |
+| Admin | ja | nur mit Prüferlaubnis | ja |
 | Mitarbeiter | nein | nein | nein |
 
 ## Gut zu wissen

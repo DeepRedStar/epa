@@ -76,7 +76,9 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-29 | Bus und Funk sind eine Eigenschaft der Schaltung, nicht eine eigene Planung | dieselbe Bedienung, andere Verdrahtung; dadurch vergleichbar |
 | 2026-12-29 | Einspeisung verringert den Bedarf am Hausanschluss nie; gesetzliche Schwellen stehen mit Quelle in der Regeldatei | sichere Seite; Gesetze sind frei zugänglich, Normen nicht |
 | 2026-12-29 | Erdtrassen sind Teil derselben Wegesuche wie die Wände | eine Rechnung für Länge, Häufung und Material |
-| 2026-12-29 | Prüfprotokolle schließen nur vom Admin eingetragene Prüfer ab, nie mit Platzhalterwerten | wer prüft, muss dafür qualifiziert sein; vorläufig, Bestätigung steht aus |
+| 2026-12-29 | Prüfprotokolle schließen Meister und eingetragene Prüfer ab, nie mit Platzhalterwerten | Entscheidung des Auftraggebers; vorher nur eingetragene Prüfer |
+| 2026-12-29 | Gängige Smart-Home-Systeme zur Auswahl, ohne Bestellnummern und Höchstlasten | Produktdaten veralten und gehören ins Datenblatt |
+| 2026-12-29 | Isolationswert je Stromkreis, Dokumente ohne Fristangabe dauerhaft | Entscheidung des Auftraggebers |
 | 2026-12-29 | Aufbewahrungsfristen stellt der Betrieb ein, ohne Angabe dauerhaft; externer Zeitstempel freiwillig | Fristen hängen vom Betrieb ab; ohne Dienst fließen keine Daten ab |
 | 2026-12-28 | Zunächst nur Ein- und Mehrfamilienhäuser; Protokolle mit Unterschrift auf dem Bildschirm; Bestandsaufnahme auch ohne Netz | siehe [Erweiterungskonzept](erweiterungskonzept.md#entschieden-2026-12-28) |
 | 2026-12-28 | Sicherungen und Zuleitungen richten sich nach der höchsten gleichzeitigen Last je Raum | übliches Vorgehen in der Praxis; die App schlägt die Summe der Geräte vor, der Wert ist änderbar |
@@ -86,5 +88,5 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-28 | Server mit Hono und PostgreSQL, ein Image für Betrieb mit und ohne Datenbank | wenige Bausteine; ohne `DATABASE_URL` bleibt der Browser-Modus |
 | 2026-12-28 | Demo auf GitHub Pages | der Browser-Modus braucht keinen Server |
 | 2026-12-28 | PDF über die Druckfunktion des Browsers | scharfe Vektorgrafik, kein Server und kein weiterer Baustein nötig |
-| 2026-12-29 | Eigene Grenzwerte je Firma in der App, Freigabe nur durch benannte Prüfer | wer Prüfprotokolle verantwortet, verantwortet auch die Sollwerte; die Werte bleiben auf dem eigenen Server |
+| 2026-12-29 | Eigene Grenzwerte je Firma in der App, Freigabe nur durch Meister und eingetragene Prüfer | wer Prüfprotokolle verantwortet, verantwortet auch die Sollwerte; die Werte bleiben auf dem eigenen Server |
 | 2026-12-28 | Grenzwerte im Repo sind erfunden | Norminhalte sind urheberrechtlich geschützt |

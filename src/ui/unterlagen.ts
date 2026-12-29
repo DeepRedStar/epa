@@ -1,4 +1,5 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { systemName } from '../modell/smarthome';
 import { istVerteiler } from '../modell/projekt';
 import { umgebungVon } from '../modell/raumarten';
 import { TIEFE } from '../modell/trassen';
@@ -147,7 +148,7 @@ function verteilerplan(e: VerteilerPruefung): Blatt {
 function schaltungsblatt(): Blatt {
   const p = z.pruefung!, name = (ids: number[]) => ids.map((id) => esc(geraetOrtName(id))).join('<br>') || 'fehlt';
   const zeilen = p.schaltungen.map((x) => {
-    const g = x.gruppe, zusatz = [g.steuerung ? `über ${STEUERUNG[g.steuerung]}` : '', g.zentral ? 'mit Zentralsteuerung' : '', g.waechter ? 'mit Wind- oder Sonnenwächter' : '', g.dimmen ? 'dimmbar' : '', g.melder?.length ? `${g.melder.length} Bewegungsmelder` : '', g.uhr?.sonne ? 'nach Sonnenstand' : g.uhr?.an && g.uhr.aus ? `${g.uhr.an} bis ${g.uhr.aus} Uhr` : '', g.art === 'treppe' ? `Nachlauf ${kurz(g.zeit ?? NACHLAUF)} min` : '', g.halb?.length ? 'Doppeldosen: eine Hälfte immer an' : '', ...x.meldungen.filter((m) => m.stufe !== 'ok').map((m) => m.text)].filter(Boolean);
+    const g = x.gruppe, zusatz = [g.steuerung ? `über ${STEUERUNG[g.steuerung]}` : '', g.dose ? 'Aktor in der Dose der ersten Bedienstelle' : '', systemName(g), g.zentral ? 'mit Zentralsteuerung' : '', g.waechter ? 'mit Wind- oder Sonnenwächter' : '', g.dimmen ? 'dimmbar' : '', g.melder?.length ? `${g.melder.length} Bewegungsmelder` : '', g.uhr?.sonne ? 'nach Sonnenstand' : g.uhr?.an && g.uhr.aus ? `${g.uhr.an} bis ${g.uhr.aus} Uhr` : '', g.art === 'treppe' ? `Nachlauf ${kurz(g.zeit ?? NACHLAUF)} min` : '', g.halb?.length ? 'Doppeldosen: eine Hälfte immer an' : '', ...x.meldungen.filter((m) => m.stufe !== 'ok').map((m) => m.text)].filter(Boolean);
     return `<tr><td>${x.kennung}</td><td>${SCHALTUNGEN[g.art].name}</td><td>${name(g.stellen)}</td><td>${name(g.lasten)}</td><td>${x.kreis == null ? 'offen' : x.kreis + 1}</td><td>${zusatz.map(esc).join('<br>')}</td></tr>`;
   }).join('');
   return {

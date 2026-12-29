@@ -101,10 +101,12 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     await a.q("INSERT INTO sitzung VALUES ($1, $2, now() + $3 * interval '1 day')", [pruefsumme(t), nutzerId, SITZUNG_TAGE]);
     setCookie(c, KEKS, t, { ...keks(c), maxAge: SITZUNG_TAGE * 86400 });
   };
+  /** Meister prüfen ohne eigenen Eintrag. Fehlt ihre Qualifikation, steht im Dokument „Meister“. */
+  const PRUEFER = "(n.pruefer OR n.rolle = 'meister') AS pruefer, CASE WHEN n.rolle = 'meister' AND n.qualifikation = '' THEN 'Meister' ELSE n.qualifikation END AS qualifikation";
   const angemeldet = async (c: Context) => {
     const t = getCookie(c, KEKS);
     if (!t) return undefined;
-    return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, n.pruefer, n.qualifikation, n.firma_id, f.name AS firma FROM sitzung s
+    return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, ${PRUEFER}, n.firma_id, f.name AS firma FROM sitzung s
       JOIN nutzer n ON n.id = s.nutzer_id JOIN firma f ON f.id = n.firma_id WHERE s.token_hash = $1 AND s.laeuft_ab > now() AND n.aktiv AND NOT f.gesperrt`, [pruefsumme(t)]))[0];
   };
   const nachAussen = (n: Zeile | undefined) => n && { id: n.id, name: n.name, email: n.email, rolle: n.rolle, betreiber: n.betreiber, firma: n.firma, pruefer: n.pruefer, qualifikation: n.qualifikation };
@@ -288,7 +290,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   const fassungVon = async (a: Abfrage, firma: string) => (await a.q('SELECT nr, daten FROM regelfassung WHERE firma_id = $1 ORDER BY nr DESC LIMIT 1', [firma]))[0];
   const regelnVon = async (a: Abfrage, firma: string): Promise<Regeln> => { const f = await fassungVon(a, firma); return f?.daten ? regelnPruefen(f.daten) : o.regeln(); };
   const darfRegeln = (c: K) => { if (c.var.ich.rolle === 'mitarbeiter' && !c.var.ich.pruefer) nein(403, 'Grenzwerte tragen nur Meister, Admins und Prüfer ein.'); return c.var.ich; };
-  const nurPruefer = (c: K) => { if (!c.var.ich.pruefer) nein(403, 'Grenzwerte freigeben dürfen nur Personen, die ein Admin als Prüfer eingetragen hat.'); return c.var.ich; };
+  const nurPruefer = (c: K) => { if (!c.var.ich.pruefer) nein(403, 'Grenzwerte freigeben dürfen nur Meister und Personen, die ein Admin als Prüfer eingetragen hat.'); return c.var.ich; };
   const VERALTET = 'Der Entwurf wurde inzwischen an anderer Stelle geändert. Bitte neu laden.';
 
   app.get('/regeln', async (c) => { const f = await fassungVon(db, c.var.ich.firma_id); return c.json({ daten: f?.daten ?? null }); });
@@ -339,7 +341,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   });
   app.post('/regeln/zurueckziehen', async (c) => {
     const ich = c.var.ich;
-    if (!ich.pruefer && ich.rolle !== 'admin') nein(403, 'Zurückziehen dürfen nur Prüfer und Admins.');
+    if (!ich.pruefer && ich.rolle !== 'admin') nein(403, 'Zurückziehen dürfen nur Meister, Prüfer und Admins.');
     return c.json(await db.tx(async (a) => {
       await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
       if (!(await fassungVon(a, ich.firma_id))?.daten) nein(409, 'Es gilt keine eigene Fassung.');
@@ -607,7 +609,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal abschließen.');
       const S = projektLesen((await a.q('SELECT daten FROM projekt WHERE id = $1', [id]))[0].daten), x = S.protokolle?.find((y) => y.id === b.protokoll) ?? nein(404, 'Diesen Entwurf gibt es nicht mehr.');
       if (istPruefung(x.art)) {
-        if (!ich.pruefer) nein(403, 'Prüfprotokolle schließen nur Personen ab, die ein Admin als Prüfer eingetragen hat.');
+        if (!ich.pruefer) nein(403, 'Prüfprotokolle schließen nur Meister und Personen ab, die ein Admin als Prüfer eingetragen hat.');
         const sperre = regelSperre(regeln);
         if (sperre) nein(409, sperre);
       } else if (x.art !== 'arbeit' && ich.rolle === 'mitarbeiter' && !ich.pruefer) nein(403, 'Abschließen dürfen Meister, Admins und Prüfer.');

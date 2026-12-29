@@ -4,8 +4,8 @@ Seit 0.18.0 gibt es den Schritt „Protokolle“, seit 0.27.0 mit sechs Dokument
 
 | Dokument | Inhalt | Abschließen dürfen |
 | --- | --- | --- |
-| Prüfprotokoll | Besichtigen, Erproben, Messen je Stromkreis, Messgeräte, Mängel, Ergebnis | nur eingetragene Prüfer |
-| Wiederkehrende Prüfung | wie das Prüfprotokoll, dazu Zustand, Nutzung und Mängel der letzten Prüfung; umfasst zunächst alle Stromkreise | nur eingetragene Prüfer |
+| Prüfprotokoll | Besichtigen, Erproben, Messen je Stromkreis, Messgeräte, Mängel, Ergebnis | Meister und eingetragene Prüfer |
+| Wiederkehrende Prüfung | wie das Prüfprotokoll, dazu Zustand, Nutzung und Mängel der letzten Prüfung; umfasst zunächst alle Stromkreise | Meister und eingetragene Prüfer |
 | Checkliste vor Arbeitsbeginn | fünf Sicherheitsregeln, Gefährdungen, Entscheidung | alle, die das Projekt bearbeiten |
 | Abnahmeprotokoll | Annahme durch den Auftraggeber, Mängel mit Frist, Vorbehalte | Meister, Admins, Prüfer |
 | Übergabebericht | übergebene Unterlagen, Einweisung | Meister, Admins, Prüfer |

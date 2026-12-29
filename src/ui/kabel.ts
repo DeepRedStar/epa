@@ -1,4 +1,5 @@
 /** Bedienung und Blätter für Kabelliste, Rohre und Kanäle, Durchführungen, Klemmen und Ringe. */
+import { bauart, systemName } from '../modell/smarthome';
 import { SCHALTUNGEN, STEUERUNG } from '../modell/schaltung';
 import { geraetOrtName } from './schaltleiste';
 import { KANALARTEN, KANALMASS, kanalLaenge, nummernFestschreiben, nummernFreigeben } from '../modell/kabel';
@@ -117,8 +118,8 @@ export function kabelKlick(el: HTMLElement) {
   const was = el.dataset.kabelact, p = z.kabel, S = z.S;
   if (was === 'csv' && p) return speichern('Kabelliste', csv([kopf, ...p.liste.map((x) => [x.nr, x.typen.join(' + '), x.von, x.nach, x.l, x.verlegeart, x.kreis == null ? null : x.kreis + 1, x.status ? STATUS[x.status] : 'Neu'])]));
   if (was === 'matcsv' && z.material) return speichern('Materialliste', csv([['Gruppe', 'Material', 'Menge', 'Einheit', 'Einzelpreis netto in Euro'], ...z.material.positionen.map((x) => [x.gruppe, x.name, x.menge, x.einheit, x.preis ?? null])]));
-  if (was === 'smartcsv') return speichern('Smart-Home', csv([['Schaltung', 'Funktion', 'System', 'Rolle', 'Gerät und Ort', 'Stromkreis', 'Adresse oder Kanal'], ...(z.pruefung?.schaltungen ?? []).filter((x) => x.gruppe.steuerung).flatMap((x) => {
-    const g = x.gruppe, zeile = (rolle: string) => (id: number) => [x.kennung, SCHALTUNGEN[g.art].name + (g.dimmen ? ', dimmbar' : ''), STEUERUNG[g.steuerung!], rolle, geraetOrtName(id), z.kreise.vonGeraet.has(id) ? z.kreise.vonGeraet.get(id)! + 1 : null, null];
+  if (was === 'smartcsv') return speichern('Smart-Home', csv([['Schaltung', 'Funktion', 'System', 'Bauart', 'Rolle', 'Gerät und Ort', 'Stromkreis', 'Adresse oder Kanal'], ...(z.pruefung?.schaltungen ?? []).filter((x) => bauart(x.gruppe)).flatMap((x) => {
+    const g = x.gruppe, zeile = (rolle: string) => (id: number) => [x.kennung, SCHALTUNGEN[g.art].name + (g.dimmen ? ', dimmbar' : ''), systemName(g) || 'offen', g.steuerung ? `${STEUERUNG[g.steuerung]}, Aktor im Verteiler` : 'Aktor in der Dose', rolle, geraetOrtName(id), z.kreise.vonGeraet.has(id) ? z.kreise.vonGeraet.get(id)! + 1 : null, null];
     return [...g.stellen.map((id) => zeile(g.melder?.includes(id) ? 'Bewegungsmelder' : 'Bedienstelle')(id)), ...g.lasten.map(zeile('Ausgang'))];
   })]));
   if (was === 'fest' && p) { aendern(() => nummernFestschreiben(S, p.nummern)); return toast('Die Nummern bleiben jetzt gleich, auch wenn Sie den Plan ändern.'); }

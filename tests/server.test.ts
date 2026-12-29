@@ -589,19 +589,23 @@ describe('Eigene Grenzwerte', () => {
     expect((await new Besucher().ruf('GET', '/regeln')).status).toBe(401);
     expect((await lehrling.ruf('GET', '/regeln/entwurf')).status).toBe(403);
     expect((await lehrling.ruf('PUT', '/regeln/entwurf', { daten: {}, version: 0 })).status).toBe(403);
-    expect(await holen(meister)).toMatchObject({ version: 0, geprueft: [], gilt: null, pruefer: false, fassungen: [] });
+    expect(await holen(meister)).toMatchObject({ version: 0, geprueft: [], gilt: null, pruefer: true, fassungen: [] });
   });
-  it('lässt Meister eintragen, aber nur Prüfer bestätigen und freigeben', async () => {
+  it('lässt Admins eintragen, aber nur Meister und Prüfer bestätigen und freigeben', async () => {
     d = (await holen(meister)).daten;
     d.quelle = 'Eigene Unterlagen';
     d.spannungsfall.grenzeProzent = 2.2;
-    expect((await sichern(meister, alle)).d.geprueft).toEqual([]);
-    expect((await meister.ruf('POST', '/regeln/freigeben', { version })).status).toBe(403);
+    const ich = (await chef.ruf('GET', '/status')).d.nutzer;
+    await chef.ruf('PATCH', '/nutzer/' + ich.id, { pruefer: false });
+    expect((await meister.ruf('GET', '/status')).d.nutzer).toMatchObject({ pruefer: true, qualifikation: 'Meister' });
+    expect((await sichern(chef, alle)).d.geprueft).toEqual([]);
+    expect((await chef.ruf('POST', '/regeln/freigeben', { version })).status).toBe(403);
     expect((await pruefer.ruf('POST', '/regeln/freigeben', { version })).status).toBe(409);
     expect((await sichern(pruefer, alle)).d.geprueft).toEqual(alle);
-    // Ein Meister ändert danach einen Wert: Die Bestätigung dieses Abschnitts ist weg
+    // Ein Admin ohne Prüferlaubnis ändert danach einen Wert: Die Bestätigung dieses Abschnitts ist weg
     d.motoren.anlaufSpannungsfallProzent = 5.5;
-    expect((await sichern(meister, alle)).d.geprueft).toEqual(alle.filter((k) => k !== 'motoren'));
+    expect((await sichern(chef, alle)).d.geprueft).toEqual(alle.filter((k) => k !== 'motoren'));
+    await chef.ruf('PATCH', '/nutzer/' + ich.id, { pruefer: ich.pruefer });
     expect((await pruefer.ruf('POST', '/regeln/freigeben', { version })).d.fehler).toContain('Motoren');
     expect((await pruefer.ruf('PUT', '/regeln/entwurf', { daten: d, geprueft: alle, version: version - 1 })).status).toBe(409);
     await sichern(pruefer, alle);
@@ -630,7 +634,7 @@ describe('Eigene Grenzwerte', () => {
     await expect(db.q("UPDATE regelfassung SET wer = 'x'")).rejects.toThrow('nicht ändern');
     await expect(db.q('DELETE FROM regelfassung')).rejects.toThrow('nicht ändern');
     expect(await holen(meister)).toMatchObject({ version: 0, gilt: 1, geprueft: alle });
-    expect((await meister.ruf('POST', '/regeln/zurueckziehen', {})).status).toBe(403);
+    expect((await lehrling.ruf('POST', '/regeln/zurueckziehen', {})).status).toBe(403);
     expect((await chef.ruf('POST', '/regeln/zurueckziehen', {})).d).toEqual({ nr: 2 });
     expect((await chef.ruf('POST', '/regeln/zurueckziehen', {})).status).toBe(409);
     expect((await lehrling.ruf('GET', '/regeln')).d).toEqual({ daten: null });

@@ -237,6 +237,8 @@ export interface Leitung {
 
 export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe' | 'uhr' | 'jalousie';
 
+export type SmartSystem = 'knx' | 'loxone' | 'hmip' | 'freeathome' | 'enet' | 'eltako' | 'shelly';
+
 /** Bedienstellen und was sie schalten, unabhängig vom Verlauf der Leitungen */
 export interface Schaltgruppe {
   id: number;
@@ -251,6 +253,10 @@ export interface Schaltgruppe {
   zeit?: number;
   /** Smart-Home: Die Bedienstelle sendet, geschaltet wird im Verteiler. Fehlt es, schaltet der Schalter selbst. */
   steuerung?: 'bus' | 'funk';
+  /** Der Aktor sitzt in der Dose der ersten Bedienstelle, nie zusammen mit `steuerung` */
+  dose?: true;
+  /** Hersteller oder System, nur mit `steuerung` oder `dose` */
+  system?: SmartSystem;
   /** Bedienstellen, die Bewegungsmelder sind */
   melder?: number[];
   /** Leuchten lassen sich dimmen */

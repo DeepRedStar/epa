@@ -2,6 +2,24 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.33.0 – 2026-12-29
+
+Smart-Home-Systeme und Prüferlaubnis für Meister
+
+### Neu
+
+- Smart-Home-System je Schaltung oder für alle zugleich: KNX, Loxone, Homematic IP, Busch-free@home, eNet, Eltako, Shelly. Materialliste, Schaltplan-Blatt und Geräteliste nennen das System und die nötige Zentrale. [Mehr dazu](docs/schaltungen.md#systeme)
+- Aktor in der Schalterdose statt im Verteiler, mit Neutralleiter am Schalter, tiefer Dose und Tastern als weiteren Bedienstellen
+
+### Geändert
+
+- **Meister dürfen Prüfprotokolle abschließen und Grenzwerte freigeben**, ohne als Prüfer eingetragen zu sein. Mitarbeiter und Admins brauchen weiter den Eintrag. Fehlt die Qualifikation, steht im Dokument „Meister“.
+- Die Smart-Home-Geräteliste hat eine Spalte mehr: „Bauart“.
+
+### Beim Aktualisieren
+
+- Prüfen Sie unter „Nutzer verwalten“, wer die Rolle Meister hat: Diese Personen dürfen ab jetzt Prüfprotokolle abschließen.
+
 ## 0.32.0 – 2026-12-29
 
 Seite für eigene Grenzwerte

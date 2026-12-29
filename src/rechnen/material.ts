@@ -1,4 +1,6 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
+import { kanal } from './schaltungen';
+import { bauart, SYSTEMARTEN, SYSTEME, zentralen } from '../modell/smarthome';
 import { zaehlerZahl } from './einheiten';
 import { teKreis } from './verteiler';
 import { KANALARTEN, kanalLaenge } from '../modell/kabel';
@@ -74,10 +76,14 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko - dosen.reduce((s, x) => s + x[1], 0));
   for (const [ip, n] of dosen) dazu(`steckdose-ip${ip}`, 'Geräte', `Schutzkontakt-Steckdose, IP${ip}`, n);
   dazu('steckdose-halb', 'Geräte', 'Doppelsteckdose, eine Hälfte geschaltet', halb);
-  const schalter = geraete.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus');
-  for (const art of Object.keys(SCHALTER) as SchalterArt[]) dazu(art === 'aus' ? 'schalter' : `schalter-${art}`, 'Geräte', SCHALTER[art], schalter.filter((x) => x === art).length);
+  // Taster und Melder für Bus oder Funk gibt es nur passend zum System
+  const schalter = geraete.filter((d) => d.t === 'switch').map((d) => ({ art: schalterArt(S, d.id)?.art ?? 'aus', system: S.gruppen.find((g) => g.steuerung && g.stellen.includes(d.id))?.system }));
+  for (const art of Object.keys(SCHALTER) as SchalterArt[]) for (const system of [undefined, ...SYSTEMARTEN]) dazu((art === 'aus' ? 'schalter' : `schalter-${art}`) + (system ? '-' + system : ''), 'Geräte', SCHALTER[art] + (system ? ', ' + SYSTEME[system].name : ''), schalter.filter((x) => x.art === art && x.system === system).length);
+  const inDose = S.gruppen.filter((g) => g.dose && g.stellen.length && [...g.stellen, ...g.lasten].some((id) => neu.has(id)));
+  for (const g of inDose) dazu(`dosenaktor-${kanal(g).toLowerCase().replaceAll(' ', '')}${g.system ? '-' + g.system : ''}`, 'Geräte', `Aktor für die Gerätedose${g.system ? ', ' + SYSTEME[g.system].name : ''}, ein Kanal ${kanal(g)}`, 1);
+  if (S.gruppen.some((g) => bauart(g) && [...g.stellen, ...g.lasten].some((id) => neu.has(id)))) for (const t of zentralen(S)) dazu(`zentrale-${t.toLowerCase().replace(/[^a-z]+/g, '-')}`, 'Geräte', t, 1);
   // Wo mehrere Leitungen ankommen, wird geklemmt; das braucht Platz hinter dem Einsatz
-  const tief = geraete.filter((d) => (d.t === 'socket' || d.t === 'switch') && S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1).length;
+  const tief = geraete.filter((d) => (d.t === 'socket' || d.t === 'switch') && (S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1 || inDose.some((g) => g.stellen[0] === d.id))).length;
   dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
@@ -132,7 +138,7 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
       if (q.kreis.speist != null) dazu(`vorsicherung-${q.In}`, 'Verteiler', `Vorsicherung für Unterverteiler ${k(q.In)} A, 3-polig`, 1);
       else dazu(`ls-${pole}x${q.In}${q.kennlinie ? '-' + q.kennlinie : ''}`, 'Verteiler', `Leitungsschutzschalter ${k(q.In)} A, ${pole}-polig${q.kennlinie ? ', Kennlinie ' + q.kennlinie : ''}`, 1);
     }
-    for (const v of p.verteiler) for (const x of v.relais) if (x.neu || neu.has(v.id)) dazu(x.key, 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
+    for (const v of p.verteiler) for (const x of v.relais) if (x.neu || neu.has(v.id)) dazu(x.key + (x.system ? '-' + x.system : ''), 'Verteiler', x.key === 'treppenlicht' ? 'Treppenlicht-Zeitschalter' : x.name, 1);
   }
 
   const positionen = [...mengen.values()], offen = S.devs.filter((d) => d.t !== 'board' && !ohneNetz(S, d)).length - new Set(p.kreise.flatMap((q) => q.kreis.abschnitte.map((a) => a.nach))).size;

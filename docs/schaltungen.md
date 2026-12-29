@@ -62,7 +62,37 @@ Verteiler. Beim Bus kommt eine Spannungsversorgung in den Hauptverteiler.
 Stromkreise, Platz im Verteiler und Preis gegenüber.
 
 Vereinfacht: Jede Leitung vom Verteiler zählt als eigener Stromkreis, auch wenn mehrere Aktorkanäle an einer Sicherung hängen
-könnten. Auch Funkaktoren sitzen im Verteiler, nicht in der Dose. Programmierung ist nicht vorgesehen.
+könnten. Programmierung ist nicht vorgesehen.
+
+### Aktor in der Dose
+
+„Aktor in der Schalterdose“ lässt die Verdrahtung herkömmlich: Der Strom kommt am Schalter an, dahinter schaltet der Aktor die Last.
+
+- Die erste Bedienstelle in der Liste trägt den Aktor. Sie bekommt den Neutralleiter und eine tiefe Dose.
+- Mehrere Bedienstellen werden Taster, die zur ersten Dose verdrahtet sind.
+- Wechsel-, Kreuz- und Zeitschaltung sowie Bewegungsmelder gehen damit nicht, dafür gibt es den Aktor im Verteiler.
+- Einzelne Dimmer für die Dose kommen ohne Neutralleiter aus. Die App plant ihn trotzdem immer ein.
+
+### Systeme
+
+| System | Bus | Funk | Dose | Zusätzlich in der Materialliste |
+| --- | --- | --- | --- | --- |
+| KNX | ja | ja | ja | – |
+| Loxone | Tree | Air | ja | Miniserver |
+| Homematic IP | Wired | ja | ja | Wired Access Point beim Bus, sonst Access Point oder Zentrale |
+| Busch-free@home | ja | ja | ja | System Access Point |
+| eNet (Gira, Jung) | – | ja | ja | eNet Server |
+| Eltako | – | ja | ja | Funkantennenmodul bei Aktoren im Verteiler |
+| Shelly | – | WLAN | ja | – |
+
+- Das System steht je Schaltung oder über „Smart-Home-System für alle Schaltungen“ für alle zugleich. Neue Schaltungen übernehmen das zuletzt gewählte.
+- Jedes System bekommt eigene Positionen und damit eigene Preise. Jeder Kanal zählt einzeln, Mehrfachaktoren bitte selbst zusammenfassen.
+- Mehrere Systeme in einem Projekt sind möglich, die App weist darauf hin.
+- Die Belastung prüft die App gegen die Regeldatei, nicht gegen das Datenblatt des Herstellers.
+- Platz im Verteiler ist nur für Aktoren und Busversorgung gerechnet, nicht für Miniserver, Server oder Antennenmodul.
+
+Code: `src/modell/smarthome.ts`, Tests: `tests/smart.test.ts`. Die Zuordnung stammt aus Herstellerunterlagen und Fachwissen, Stand
+29.12.2026. Produktreihen ändern sich, vor der Bestellung bitte beim Hersteller prüfen.
 
 ## Klemmstellen
 

@@ -3,7 +3,7 @@
 Dieses Dokument erweitert das [Konzept](konzept.md): von der Planung eines Neubaus zur Begleitung einer Anlage über
 Bestandsaufnahme, Planung, Prüfung und Übergabe.
 
-Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.32.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
+Stand: Entwurf vom 28.12.2026, umgesetzt bis Version 0.33.0 vom 29.12.2026. Der Text beschreibt weiter das ursprüngliche Ziel.
 Was davon fehlt, steht unter [Noch nicht gebaut](#noch-nicht-gebaut), offene Entscheidungen [am Ende](#offene-entscheidungen).
 
 Normen sind nur mit Nummer und Thema genannt. Vor der Umsetzung ist jeweils die geltende Ausgabe zu prüfen. Grenzwerte
@@ -302,7 +302,7 @@ Diese Punkte waren nicht genannt, gehören aber zu einer vollständigen Planung.
 
 **Arbeit im Betrieb**
 - Arbeitssicherheit: fünf Sicherheitsregeln und Gefährdungsbeurteilung als Checkliste vor Arbeiten am Bestand
-- Rolle „Prüfer“ mit hinterlegter Qualifikation; nur sie schließt Prüfprotokolle ab
+- Rolle „Prüfer“ mit hinterlegter Qualifikation; sie und Meister schließen Prüfprotokolle ab
 - Verwaltung der Messgeräte mit Erinnerung an die Kalibrierung, Wiedervorlage für die nächste Prüfung
 - Nachträge und Änderungen während der Bauzeit mit Freigabe durch den Kunden
 - Angebot und Aufmaß auf Basis der Materialliste, Export für die Kalkulation
@@ -381,15 +381,16 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 | Baustelle ohne Netz | Bestandsaufnahme läuft ohne Verbindung weiter, auch bei kurzen Unterbrechungen |
 | Gebäudearten | zunächst nur Ein- und Mehrfamilienhäuser |
 | Kabelmanagement | umfasst auch Rohre, Kanäle und Dosen |
+| Prüfer | Meister und Mitarbeiter mit Prüferlaubnis |
+| Smart-Home | die üblichen Systeme, auch Shelly |
+| Isolationsmessung | ein Wert je Stromkreis |
+| Aufbewahrung | Protokolle bleiben dauerhaft |
 
 ## Offene Entscheidungen
 
 Bis zur Antwort gilt die Voreinstellung in Klammern.
 
 1. **Externer Zeitstempel:** Soll der Server Prüfsummen an einen Zeitstempeldienst senden dürfen? (aus, einschaltbar)
-2. **Aufbewahrung:** Welche Fristen gelten im Betrieb je Dokumentart? Bitte mit Steuer- oder Rechtsberatung klären. (dauerhaft)
-3. **Smart-Home:** Welche Systeme setzen Sie ein? (Bus oder Funk ohne Hersteller)
-4. **Prüfer:** Wer darf Prüfprotokolle abschließen: jeder Meister oder nur benannte Personen? (nur benannte)
 
 ## Quellen
 

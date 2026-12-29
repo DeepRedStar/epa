@@ -5,12 +5,13 @@ import { stromkreiseBilden, wegeBerechnen } from '../src/modell/leitungswege';
 import { projektLesen } from '../src/modell/pruefen';
 import { beispielProjekt } from '../src/modell/projekt';
 import { mitgliedUmschalten, ohneNetz, schalterArt } from '../src/modell/schaltung';
+import { bauartSetzen } from '../src/modell/smarthome';
 import type { Antrieb, Projekt, Schaltgruppe, WandGeraet } from '../src/modell/typen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import { materialErmitteln } from '../src/rechnen/material';
 import { projektPruefen } from '../src/rechnen/pruefung';
 import { regelnPruefen } from '../src/rechnen/regeln';
-import { variantenVergleichen } from '../src/rechnen/varianten';
+import { umstellen, variantenVergleichen } from '../src/rechnen/varianten';
 
 const r = regelnPruefen(regelDatei);
 const rechnen = (S: Projekt) => { const wege = wegeBerechnen(S), p = projektPruefen(S, wege, stromkreiseBilden(S), r); return { p, wege, m: materialErmitteln(S, wege, p, r) }; };
@@ -92,6 +93,71 @@ describe('Bus und Funk', () => {
     expect([a.aktoren, b.aktoren, a.schalter, b.schalter]).toEqual([0, 1, 1, 1]);
     expect(b.te).toBeGreaterThan(a.te);
     expect(b.leitung).not.toBe(a.leitung);
+  });
+});
+
+describe('Smart-Home-Systeme', () => {
+  const schluessel = (S: Projekt) => rechnen(S).m.positionen.map((x) => x.key);
+  test('eigene Positionen je System, Zentrale nur wo nötig', () => {
+    const S = beispielProjekt(), g = S.gruppen[0];
+    Object.assign(g, { steuerung: 'funk', system: 'shelly' });
+    neuVerlegen(S);
+    expect(schluessel(S)).toEqual(expect.arrayContaining(['funkaktor-shelly', 'schalter-funktaster-shelly']));
+    expect(schluessel(S).some((x) => x.startsWith('zentrale'))).toBe(false);
+    Object.assign(g, { steuerung: 'bus', system: 'loxone' });
+    expect(schluessel(S)).toEqual(expect.arrayContaining(['aktor-loxone', 'busversorgung-loxone', 'zentrale-loxone-miniserver']));
+    g.system = 'hmip';
+    expect(rechnen(S).p.verteiler[0].relais[0].name).toContain('Wired Access Point');
+    g.system = 'shelly';
+    expect(texte(S, g)).toMatch(/unzulaessig: Shelly gibt es nicht/);
+  });
+  test('Aktor in der Dose: Neutralleiter am Schalter, tiefe Dose, nichts im Verteiler', () => {
+    const S = beispielProjekt(), g = S.gruppen[0];
+    bauartSetzen(g, 'dose', S);
+    g.system = 'shelly';
+    neuVerlegen(S);
+    const { p, m } = rechnen(S), zu = (id: number) => p.adern.get(S.cables.find((c) => c.b === id)!.id)!.leiter;
+    expect(zu(24)).toEqual(['L', 'N', 'PE']);
+    expect(zu(25)).toEqual(['geschaltet a', 'N', 'PE']);
+    expect(p.verteiler[0].relais).toEqual([]);
+    expect(m.positionen.find((x) => x.key === 'dosenaktor-schalten-shelly')?.menge).toBe(1);
+    expect(m.positionen.find((x) => x.key === 'geraetedose-tief')?.menge).toBeGreaterThan(0);
+    expect(texte(S, g)).not.toMatch(/unzulaessig|pruefen/);
+  });
+  test('zweiter Taster führt zur ersten Dose, zurück wird daraus eine Wechselschaltung', () => {
+    const S = beispielProjekt(), g = S.gruppen[0], t = setzen(S, { t: 'switch', w: 3, s: 1.5 });
+    bauartSetzen(g, 'dose', S);
+    mitgliedUmschalten(S, g, t);
+    expect(g.art).toBe('stromstoss');
+    neuVerlegen(S);
+    const alle = [...rechnen(S).p.adern.values()].map((a) => a.leiter), mitTaster = alle.filter((l) => l.includes('Taster a'));
+    expect(mitTaster.length).toBeGreaterThan(0);
+    // Vom Verteiler kommt nur die Zuleitung, weder Taster- noch geschalteter Leiter
+    const vomVerteiler = S.cables.filter((c) => c.a === S.devs.find((d) => d.t === 'board')!.id && [24, 25, t.id].includes(c.b));
+    expect(vomVerteiler.map((c) => rechnen(S).p.adern.get(c.id)!.leiter)).toEqual([['L', 'N', 'PE']]);
+    expect(rechnen(S).p.verteiler[0].relais).toEqual([]);
+    expect(texte(S, g)).not.toMatch(/unzulaessig/);
+    umstellen([g]);
+    expect(g).not.toHaveProperty('dose');
+    expect(g.art).toBe('wechsel');
+  });
+  test('System bleibt nur bei passender Bauart, Mischung wird gemeldet, Lesen ist streng', () => {
+    const S = beispielProjekt(), g = S.gruppen[0];
+    bauartSetzen(g, 'funk', S);
+    g.system = 'shelly';
+    bauartSetzen(g, 'dose', S);
+    expect(g.system).toBe('shelly');
+    const { g: h } = fenster(S, 1);
+    bauartSetzen(h, 'funk', S);
+    expect(h.system).toBe('shelly');
+    expect(projektLesen(JSON.parse(JSON.stringify(S)))).toEqual(S);
+    bauartSetzen(h, 'bus', S);
+    expect(h).not.toHaveProperty('system');
+    h.system = 'knx';
+    expect(rechnen(S).p.ohneSchaltung.map((x) => x.text).join()).toContain('Mehrere Systeme: Shelly, KNX');
+    expect(() => projektLesen({ ...S, gruppen: [{ ...g, system: 'x' }] })).toThrow();
+    // Eine Bauart allein zählt, ohne sie gibt es kein System
+    expect(projektLesen({ ...S, gruppen: [{ ...g, steuerung: 'bus' }] }).gruppen[0]).not.toHaveProperty('dose');
   });
 });
 
