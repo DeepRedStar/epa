@@ -30,6 +30,10 @@ export interface VKreis {
   strom?: Leiterstroeme;
   kennlinie?: Kennlinie;
   fiArt?: FiArt;
+  /** Liefert Strom: nur Erzeuger, oder Speicher, der auch lädt */
+  quelle?: 'nur' | 'auch';
+  /** Nur Zuleitungen: Einspeisung aus dem Unterverteiler je Außenleiter */
+  zurueck?: Leiterstroeme;
 }
 
 type Leiterstroeme = [number, number, number];
@@ -64,16 +68,18 @@ const z = (v: number) => v.toFixed(1).replace('.', ',');
 
 export const vKreise = (kreise: KreisPruefung[]): VKreis[] => kreise.map((k) => ({
   id: k.kreis.wurzel, nr: k.kreis.nr, Ib: k.Ib, In: k.In, dreiphasig: k.dreiphasig, arten: k.arten, ...(k.kennlinie ? { kennlinie: k.kennlinie } : {}), ...(k.fiArt ? { fiArt: k.fiArt } : {}),
-  ...(k.strom ? { zuleitung: true, strom: k.strom } : {}),
+  ...(k.strom ? { zuleitung: true, strom: k.strom } : {}), ...(k.quelle ? { quelle: k.quelle } : {}), ...(k.zurueck ? { zurueck: k.zurueck } : {}),
 }));
 
 function stroeme(kreise: VKreis[], leiter: Belegung['leiter']): Leiterstroeme {
-  const s: Leiterstroeme = [0, 0, 0];
-  for (const k of kreise) {
-    if (k.dreiphasig) s.forEach((_, i) => { s[i] += k.strom?.[i] ?? k.Ib; });
-    else s[(leiter[k.id] ?? 1) - 1] += k.Ib;
+  // Bezug und Einspeisung heben sich höchstens auf: Es zählt der größere Wert
+  const s: Leiterstroeme = [0, 0, 0], q: Leiterstroeme = [0, 0, 0];
+  for (const k of kreise) for (const i of k.dreiphasig ? [0, 1, 2] : [(leiter[k.id] ?? 1) - 1]) {
+    if (k.quelle !== 'nur') s[i] += k.strom?.[i] ?? k.Ib;
+    if (k.quelle) q[i] += k.Ib;
+    if (k.zurueck) q[i] += k.zurueck[i];
   }
-  return s;
+  return s.map((x, i) => Math.max(x, q[i])) as Leiterstroeme;
 }
 
 /** Verteilt einphasige Stromkreise, die größten zuerst, jeweils auf den schwächsten Außenleiter. */

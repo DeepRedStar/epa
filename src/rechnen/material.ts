@@ -84,6 +84,16 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
     dazu(`motorschutz-${I ?? 'offen'}`, 'Geräte', I ? `Motorschutzschalter, einzustellen auf ${I} A` : 'Motorschutzschalter, Einstellung offen', 1);
   }
 
+  for (const d of gross) {
+    const e = d.energie;
+    if (!e) continue;
+    const mehr = 1 + S.waste / 100;
+    dazu('steuerleitung', 'Leitungen', 'Steuerleitung für steuerbare Verbraucher', Math.ceil((e.steuer ?? 0) * mehr), 'm');
+    dazu('klimaleitung', 'Leitungen', 'Verbindungsleitung Klimaanlage', Math.ceil((e.verbindung ?? 0) * mehr), 'm');
+    // Hin- und Rückleiter je String
+    dazu('pvleitung', 'Leitungen', 'Photovoltaik-Gleichstromleitung, einadrig', Math.ceil(2 * (e.strings ?? 1) * (e.dcl ?? 0) * mehr), 'm');
+  }
+
   if (S.devs.some((d) => d.t === 'board')) {
     for (const v of p.verteiler) dazu(`gehaeuse-${v.reihen}`, 'Verteiler', `Verteilergehäuse, ${v.reihen} ${v.reihen === 1 ? 'Reihe' : 'Reihen'} mit je ${r.verteiler.teJeReihe} TE`, v.reihen && neu.has(v.id) ? 1 : 0);
     for (const v of p.verteiler) for (const g of v.gruppen) if (g.fi && (neu.has(v.id) || g.kreise.some((x) => neu.has(x.id)))) dazu(`fi-${g.fi.In}${g.fiArt ? '-' + g.fiArt : ''}`, 'Verteiler', `FI-Schutzschalter ${k(g.fi.In)} A, 4-polig${g.fiArt ? ', Typ ' + g.fiArt : ''}`, 1);

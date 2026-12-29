@@ -42,6 +42,10 @@ export function pruefpunkte(S: Projekt, p: Pruefung, art: ProtokollArt): Punkt[]
   neu(B, 'b-bad', 'Bad: Schutzbereiche und Schutzarten sind eingehalten', bad);
   neu(B, 'b-aussen', 'Außenbereich und feuchte Räume: Schutzarten und Befestigung passen', E.labels.some((x) => x.art === 'aussen' || x.art === 'feucht') || [...p.umgebung.values()].some((u) => u.ip === '44'));
   neu(B, 'b-erd', 'Erdkabel: Tiefe, Schutz und Warnband vor dem Verfüllen geprüft', !!E.trassen?.length);
+  const energie = new Set(E.devs.flatMap((d) => (d.t === 'big' && d.energie ? [d.energie.art] : [])));
+  neu(B, 'b-wallbox', 'Wallbox: Schutz gegen Gleichfehlerströme und Lastmanagement sind eingestellt', energie.has('wallbox'));
+  neu(B, 'b-pv', 'Photovoltaik: Freischaltung, Gleichstromleitungen, Überspannungsschutz und Kennzeichnung geprüft', energie.has('pv'));
+  neu(B, 'b-speicher', 'Speicher: Aufstellort, Kennzeichnung und Umschaltung geprüft', energie.has('speicher'));
   neu(B, 'b-unter', 'Unterverteiler sind richtig angeschlossen, Neutral- und Schutzleiter getrennt geführt', p.verteiler.length > 1);
   neu(B, 'b-motor', 'Motorschutz ist auf den Bemessungsstrom eingestellt', motor);
   neu(B, 'b-bestand', 'Übergänge zwischen neuer und vorhandener Anlage sind in Ordnung', mitBestand(S));

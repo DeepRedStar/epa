@@ -27,7 +27,7 @@ gehören in die Regeldatei, nie in den Code und nie als echte Normwerte in diese
 | Mehrere Etagen | **vorhanden** seit 0.9.0, Unterverteiler seit 0.10.0, Nebengebäude seit 0.19.0 | – |
 | Hausanschluss (HAK) | **vorhanden** seit 0.15.0, siehe [Hausanschluss](hausanschluss.md) | Platz im Plan, mehrere Wohnungen, Bestand neben Planung |
 | Nassräume und Außenanlagen | **vorhanden** seit 0.19.0, siehe [Räume](raeume.md) | Sauna, Schwimmbad, eigener Lageplan |
-| Wallbox, PV, Speicher, Wärmepumpe, Klima | Wallbox als einfacher Verbraucher | Erzeuger, Lastmanagement, Anmeldung |
+| Wallbox, PV, Speicher, Wärmepumpe, Klima | **vorhanden** seit 0.20.0, siehe [Energie](energie.md) | Gleichstromseite, Rechnung im Ersatzbetrieb |
 | Sprechanlage, Rollladen, Smart-Home | nein | Kleinspannung, Bus, Steuergruppen |
 | Kabelmanagement | Leitungswege und Längen | Kabelliste, Kennzeichnung, Rohre und Kanäle |
 | Bestandsaufnahme | **vorhanden** seit 0.16.0, Fotos und Arbeiten ohne Netz seit 0.17.0, siehe [Bestandsaufnahme](bestand.md) | – |

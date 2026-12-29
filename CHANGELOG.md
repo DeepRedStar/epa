@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.20.0 – 2026-12-29
+
+Energietechnik (Paket G aus dem Erweiterungskonzept). [Mehr dazu](docs/energie.md)
+
+### Neu
+
+- Photovoltaik und Speicher als Quellen, mit eigenen Zeichen im Plan
+- Wallbox, Wärmepumpe und Klimaanlage mit eigenen Angaben und Punkten zum Bestätigen
+- Lastmanagement mit Rangfolge und Obergrenze in der Leistungsbilanz
+- Prüfung von Einspeisung, Schieflast, Spannungsanhebung und Sammelschiene
+- Anmeldungen mit Stand, Datum, Notiz und Fotos der Schreiben
+- Unterlage „Energie und Anmeldungen“, Steuer- und Gleichstromleitungen in der Materialliste
+
+### Geändert
+
+- Regeldatei: Abschnitt `energie` mit erfundenen Platzhaltern, Abschnitt `anmeldung` mit Schwellen aus Gesetz und Verordnung samt Quelle
+
 ## 0.19.0 – 2026-12-29
 
 Räume, Bäder und Außenbereich (Paket F aus dem Erweiterungskonzept). [Mehr dazu](docs/raeume.md)

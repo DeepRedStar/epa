@@ -127,6 +127,21 @@ export interface Regeln {
     /** Mindesttiefe für Erdkabel in m */
     erdtiefe: number;
   };
+  /** Einspeisung. Beide Abschnitte fehlen in Regeldateien, die älter als Version 0.20 sind. */
+  energie?: {
+    /** Höchster Spannungsanstieg im Stromkreis eines Erzeugers in % */
+    spannungsanhebungProzent: number;
+    /** Höchster Unterschied der Einspeisung zwischen zwei Außenleitern in VA */
+    schieflastVA: number;
+  };
+  /** Schwellen aus Gesetzen und Verordnungen, mit Quelle und Stand */
+  anmeldung?: {
+    stand: string;
+    quellen: Record<'laden' | 'steuerbar' | 'register', string>;
+    ladenZustimmungKva: number;
+    steuerbarKw: number;
+    registerMonate: number;
+  };
 }
 
 /** Prüft den Aufbau und nennt den ersten Fehler; falsche Regeln dürfen nie still weiterrechnen. */
@@ -233,6 +248,12 @@ export function regelnPruefen(x: unknown): Regeln {
       if (!Array.isArray(erlaubt[k])) fehler(`umgebung.bad.erlaubt.${k} muss eine Liste sein`);
       if (!(bad.ip as Record<string, unknown>)[k]) fehler(`umgebung.bad.ip.${k} fehlt`);
     }
+  }
+  if (r.energie !== undefined) for (const k of ['spannungsanhebungProzent', 'schieflastVA']) zahl(objekt(r.energie, 'energie')[k], 'energie.' + k);
+  if (r.anmeldung !== undefined) {
+    const a = objekt(r.anmeldung, 'anmeldung'), q = objekt(a.quellen, 'anmeldung.quellen');
+    for (const k of ['ladenZustimmungKva', 'steuerbarKw', 'registerMonate']) zahl(a[k], 'anmeldung.' + k);
+    for (const [k, v] of Object.entries({ stand: a.stand, laden: q.laden, steuerbar: q.steuerbar, register: q.register })) if (typeof v !== 'string' || !v) fehler(`anmeldung: ${k} fehlt`);
   }
   return x as Regeln;
 }

@@ -55,7 +55,8 @@ npm run dev
 | 11 | [Bestandsaufnahme](docs/bestand.md), Umbau, Befunde, Fotos, Arbeiten ohne Netz | fertig |
 | 12 | [Protokolle](docs/protokolle.md), Unterschrift, unveränderliche Ablage, Archiv | fertig, Prüfprotokoll erst mit echten Regelwerten |
 | 13 | [Räume, Bäder, Außenbereich](docs/raeume.md), Erdkabel | fertig, mit Platzhalterwerten |
-| ab 14 | [Erweiterungen](docs/erweiterungskonzept.md): Energie, Gebäudetechnik, Kabel | Konzept |
+| 14 | [Wallbox, Photovoltaik, Speicher](docs/energie.md), Lastmanagement, Anmeldungen | fertig, mit Platzhalterwerten |
+| ab 15 | [Erweiterungen](docs/erweiterungskonzept.md): Gebäudetechnik, Kabel | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
 Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-import-im-einzelnen).
@@ -79,6 +80,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Änderungsprotokoll](CHANGELOG.md)
 - [Konzept, technischer Teil](docs/konzept.md)
 - [Räume, Bäder und Außenbereich](docs/raeume.md)
+- [Energie](docs/energie.md)
 - [Protokolle und Nachweise](docs/protokolle.md)
 - [Erweiterungskonzept](docs/erweiterungskonzept.md)
 - [Rechenkern und Regeldatei](docs/rechenkern.md)

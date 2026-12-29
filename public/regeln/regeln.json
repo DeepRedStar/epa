@@ -78,5 +78,20 @@
       "erlaubt": { "1": ["big"], "2": ["big", "lamp"] }
     },
     "erdtiefe": 0.7
+  },
+  "energie": {
+    "spannungsanhebungProzent": 1,
+    "schieflastVA": 5000
+  },
+  "anmeldung": {
+    "stand": "2026-12-29",
+    "quellen": {
+      "laden": "§ 19 NAV, https://www.gesetze-im-internet.de/nav/__19.html",
+      "steuerbar": "§ 14a EnWG, https://www.bundesnetzagentur.de/steuerbare-ve",
+      "register": "MaStRV, https://www.gesetze-im-internet.de/mastrv/"
+    },
+    "ladenZustimmungKva": 12,
+    "steuerbarKw": 4.2,
+    "registerMonate": 1
   }
 }

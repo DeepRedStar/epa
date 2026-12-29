@@ -3,6 +3,7 @@ import type { Anlaufart, FiArt, WandGeraet } from '../modell/typen';
 import { geschoss, geschossVon } from '../modell/geschosse';
 import { alsVorlage, ANLAUF, FI_ARTEN, istLink, KATALOG, MOTORSCHUTZ, vorlageAnwenden } from '../modell/grossgeraete';
 import { geraet, geraetName } from '../modell/projekt';
+import { energieFelder } from './energie';
 import { esc, kurz, toast } from './hilfen';
 import { aendern, z, zeichnen } from './zustand';
 
@@ -27,6 +28,7 @@ export function grossFelder(d: WandGeraet): string {
   const m = d.motor, vorhanden = eigene(geraetName(d));
   return haken('eigen', 'Eigener Stromkreis', !!d.eigen) + haken('dauer', 'Läuft lange mit voller Leistung', !!d.dauer) + haken('steck', 'Anschluss über Steckdose', !!d.steck)
     + wahl('fi', 'FI-Typ laut Hersteller', [['', 'Keine Angabe'], ...FI_ARTEN.map((a): [string, string] => [a, `Typ ${a}`])], d.fi)
+    + energieFelder(d)
     + haken('motor', 'Motor mit Werten vom Typenschild', !!m)
     + (m ? '<h3>Motor</h3><div class="two">' + zahlFeld('eta', 'Wirkungsgrad η', m.eta, 0.05, 1, 0.01, 'zum Beispiel 0,85') + zahlFeld('I', 'Bemessungsstrom in A', m.I, 0.05, 1000, 0.01, 'falls bekannt') + '</div>'
       + zahlFeld('k', 'Anlaufstrom, Vielfaches vom Bemessungsstrom', m.k, 1, 20, 0.1, 'laut Typenschild oder Hersteller')

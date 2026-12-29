@@ -4,8 +4,9 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
-import type { Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
+import type { AnmeldeStand, Anmeldung, Energie, EnergieArt, Anlaufart, Aussenleiter, Baustatus, Befund, Belegung, Beschriftung, Einbau, Geraet, GeraeteVorlage, Geraetewerte, Geschoss, Hausanschluss, Kennlinie, KreisVorgaben, Leitung, Motor, Netzform, Oeffnung, Projekt, Projektart, Protokoll, ProtokollArt, Punkt, Unterschrift, Rechteck, Schaltgruppe, SchaltungsArt, Steigpunkt, Verlegeart, Vorlage, Wand, Raumart, Trasse } from './typen';
 import { aufNeuenStand } from './geschosse';
+import { ANMELDESTAND, ENERGIE } from './energie';
 import { istLink } from './grossgeraete';
 import { RAUMARTEN } from './raumarten';
 import { ERGEBNISSE, MESSUNGEN } from './protokoll';
@@ -53,11 +54,26 @@ const motorLesen = (x: unknown): Motor => {
     ...optional(o, 'start', (v) => einer<Anlaufart>(v, ['direkt', 'stern', 'sternv', 'sanft', 'fu'], was)), ...optional(o, 'schutz', (v) => einer(v, ['schalter', 'eingebaut'] as const, was)),
   };
 };
+const energieLesen = (x: unknown): Energie => {
+  const o = obj(x, 'Energie'), was = 'Energie', z = (max: number) => (v: unknown) => zahl(v, was, 0, max);
+  return {
+    art: einer<EnergieArt>(o.art, Object.keys(ENERGIE) as EnergieArt[], was), ...optional(o, 'rang', (v) => ganz(v, was, 1, 99)), ...optional(o, 'steuer', z(1000)), ...(o.dc === true ? { dc: true as const } : {}),
+    ...optional(o, 'heizstab', z(1e5)), ...optional(o, 'verbindung', z(1000)), ...optional(o, 'kwp', z(1000)), ...optional(o, 'strings', (v) => ganz(v, was, 1, 100)), ...optional(o, 'dcl', z(1000)),
+    ...optional(o, 'richtung', (v) => text(v, was, 80)), ...optional(o, 'kwh', z(10000)), ...(o.ersatz === true ? { ersatz: true as const } : {}), ...optional(o, 'geklaert', (v) => liste(v, was, (y) => text(y, was, 20), 20)),
+  };
+};
+const anmeldungenLesen = (x: unknown): Record<string, Anmeldung> => Object.fromEntries(Object.entries(obj(x, 'Anmeldungen')).slice(0, 50).map(([k, v]) => {
+  const o = obj(v, 'Anmeldung'), was = 'Anmeldung';
+  return [/^[A-Za-z]{1,20}$/.test(k) ? k : fehler(was), {
+    stand: einer<AnmeldeStand>(o.stand, Object.keys(ANMELDESTAND) as AnmeldeStand[], was), ...optional(o, 'datum', (y) => (typeof y === 'string' && /^\d{4}-\d\d-\d\d$/.test(y) ? y : fehler(was))),
+    ...optional(o, 'text', (y) => text(y, was, 500)), ...optional(o, 'fotos', (y) => liste(y, was, vorlagenId, 20)),
+  }];
+}));
 const werteLesen = (o: Obj, was: string): Geraetewerte => ({
   ...elektrischLesen(o, was), ...optional(o, 'typ', (v) => text(v, was)),
   ...optional(o, 'link', (v) => { const l = text(v, was, 500); return istLink(l) ? l : fehler('Webadresse'); }),
   ...(o.eigen === true ? { eigen: true as const } : {}), ...(o.dauer === true ? { dauer: true as const } : {}), ...(o.steck === true ? { steck: true as const } : {}),
-  ...optional(o, 'fi', (v) => einer(v, ['A', 'F', 'B'] as const, was)), ...optional(o, 'motor', motorLesen),
+  ...optional(o, 'fi', (v) => einer(v, ['A', 'F', 'B'] as const, was)), ...optional(o, 'motor', motorLesen), ...optional(o, 'energie', energieLesen),
 });
 /** Vorlage einer Firma, die ID vergibt die Ablage */
 export function geraeteVorlageLesen(x: unknown): Omit<GeraeteVorlage, 'id'> {
@@ -202,6 +218,7 @@ export function projektLesen(x: unknown): Projekt {
     ...optional(o, 'befunde', (v) => liste(v, 'Befunde', befundLesen, 2000)),
     ...(o.klemmen === 'abzweig' ? { klemmen: 'abzweig' as const } : {}), ...(o.nSchalter === true ? { nSchalter: true as const } : {}),
     ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'anschluss', anschlussLesen),
+    ...optional(o, 'lastmanagement', (v) => zahl(v, 'Lastmanagement', 0, 10000)), ...optional(o, 'anmeldungen', anmeldungenLesen),
     ...optional(o, 'kunde', (v) => text(v, 'Kunde')), ...optional(o, 'adresse', (v) => text(v, 'Adresse')), ...optional(o, 'preise', preiseLesen),
   };
   const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));

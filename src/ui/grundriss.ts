@@ -1,6 +1,6 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
 import type { Blick } from '../modell/bestand';
-import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe } from '../modell/typen';
+import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe, EnergieArt } from '../modell/typen';
 import { bereichFlaeche, type BadMasse } from '../modell/raumarten';
 import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
@@ -39,10 +39,15 @@ export const SCHALTER_SYMBOLE: Record<SchalterArt, string> = {
   taster: '<circle r=".1"/><circle r=".045"/>',
   doppeltaster: '<circle r=".1"/><circle r=".045"/><path d="M0 -.1V.1"/>',
 };
+/** Erzeuger und Speicher heben sich von Verbrauchern ab */
+export const QUELLEN: Partial<Record<EnergieArt, string>> = {
+  pv: '<path d="M-.2 -.1H.2V.16H-.2zM-.2 .16L.2 -.1M-.14 0H-.04M.04 .1Q.07 .05 .1 .1T.16 .1"/>',
+  speicher: '<path d="M-.2 -.08H.2V.16H-.2zM-.13 -.08V-.12H-.06V-.08M.06 -.08V-.12H.13V-.08M-.13 .04H-.05M.05 .04H.13M.09 0V.08"/>',
+};
 /** Zusatz an einer geschalteten Steckdose */
 export const GESCHALTET = '<path d="M.04 .06L.2 -.1L.25 -.05"/>';
 const symbol = (S: Projekt, d: Geraet) => (d.t === 'switch' ? SCHALTER_SYMBOLE[schalterArt(S, d.id)?.art ?? 'aus']
-  : SYMBOLE[d.t] + (d.t === 'socket' && gruppenVon(S, d.id).length ? GESCHALTET : ''));
+  : d.t === 'big' && d.energie && QUELLEN[d.energie.art] ? QUELLEN[d.energie.art]! : SYMBOLE[d.t] + (d.t === 'socket' && gruppenVon(S, d.id).length ? GESCHALTET : ''));
 
 /** Was zusammengehört, gestrichelt verbunden und mit Kennbuchstaben. `S` darf nur ein Geschoss enthalten. */
 export const schaltungenSvg = (S: Projekt, offen?: Schaltgruppe) => S.gruppen.map((g) => {

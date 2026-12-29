@@ -8,21 +8,23 @@ import { GERAETE } from '../modell/projekt';
 import { gruppenVon, kennung, NACHLAUF, SCHALTER, schalterArt, SCHALTUNGEN, type SchalterArt } from '../modell/schaltung';
 import { betrag, type Materialliste, type Position } from '../rechnen/material';
 import type { VerteilerPruefung } from '../rechnen/pruefung';
-import { geraetLeistung } from '../rechnen/raumlast';
+import { aufnahme } from '../rechnen/motor';
 import { strom } from '../rechnen/stromkreis';
+import { ENERGIE, nurErzeuger } from '../modell/energie';
 import { ANLAUF, MOTORSCHUTZ } from '../modell/grossgeraete';
 import { aufschrift, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
+import { energieInhalt, hatEnergie } from './energie';
 import { anschlussTabellen } from './anschluss';
 import { geraetOrtName } from './schaltleiste';
-import { statusZeichen, geraetSvg, GESCHALTET, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
+import { statusZeichen, geraetSvg, GESCHALTET, QUELLEN, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
 import { kreisName } from './verteilerplan';
 import { z } from './zustand';
 
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, verteiler: true, bestand: true, anschluss: true, schaltungen: true, gross: true, material: true, preise: false };
+export const auswahlDruck = { plan: true, verteiler: true, bestand: true, anschluss: true, schaltungen: true, gross: true, energie: true, material: true, preise: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -71,7 +73,8 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
   const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
   const eintrag = (bild: string, name: string, h: number) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${bild}</svg>${name}${h ? `, ${meter(h)}` : ''}</span>`;
   const schalter = new Set(S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus'));
-  const legende = arten.map((t) => (t === 'switch'
+  const quellen = (['pv', 'speicher'] as const).filter((a) => S.devs.some((d) => d.t === 'big' && d.energie?.art === a)).map((a) => eintrag(QUELLEN[a]!, ENERGIE[a], 0)).join('');
+  const legende = quellen + arten.map((t) => (t === 'switch'
     ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], GERAETE.switch.hoehe)).join('')
     : eintrag(SYMBOLE[t], GERAETE[t].name, GERAETE[t].hoehe) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
     + (mehrere && steigpunkte(z.S).length ? `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true"><circle r=".17"/>${STEIG}</svg>Steigpunkt in andere Geschosse</span>` : '');
@@ -130,9 +133,9 @@ function grossblatt(): Blatt {
   const r = z.regeln!, w = (v: number | undefined, einheit = '') => (v == null ? 'offen' : kurz(v) + einheit);
   const zeilen = z.E.devs.flatMap((d) => {
     if (d.t !== 'big') return [];
-    const P = geraetLeistung(d, r), m = d.motor, nr = z.kreise.vonGeraet.get(d.id), kreis = nr == null ? undefined : z.pruefung!.kreise[nr];
+    const P = aufnahme(d, r) ?? r.annahmeLeistung.big, m = d.motor, nr = z.kreise.vonGeraet.get(d.id), kreis = nr == null ? undefined : z.pruefung!.kreise[nr];
     const angaben = [
-      d.p == null && m?.I == null ? 'Leistung angenommen' : '', d.eigen ? 'eigener Stromkreis' : '', d.fi ? `FI Typ ${d.fi}` : '',
+      nurErzeuger(d) ? 'speist ein' : '', d.p == null && m?.I == null ? 'Leistung angenommen' : '', d.eigen ? 'eigener Stromkreis' : '', d.fi ? `FI Typ ${d.fi}` : '',
       m ? `Motor: ${w(d.p, ' W')} an der Welle, cos φ ${w(d.cos)}, η ${w(m.eta)}, Bemessungsstrom ${w(m.I, ' A')}, Anlaufstrom ${m.k == null ? 'offen' : kurz(m.k) + '-fach'}` : '',
       m ? `Anlauf: ${ANLAUF[m.start ?? 'direkt']}. Schutz: ${m.schutz ? MOTORSCHUTZ[m.schutz] : 'offen'}` : '',
     ].filter(Boolean);
@@ -176,6 +179,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
     ...(auswahlDruck.gross && z.E.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
+    ...(auswahlDruck.energie && hatEnergie() ? [{ titel: 'Energie und Anmeldungen', inhalt: energieInhalt() }] : []),
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
   ];
   const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung, ...(pruefung.anschluss ? [pruefung.anschluss] : [])].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;

@@ -61,6 +61,36 @@ interface Elektrisch {
 }
 
 export type FiArt = 'A' | 'F' | 'B';
+
+export type EnergieArt = 'wallbox' | 'waermepumpe' | 'klima' | 'pv' | 'speicher';
+export interface Energie {
+  art: EnergieArt;
+  /** Rang im Lastmanagement, 1 wird zuerst versorgt; fehlt er, regelt es das Gerät nicht */
+  rang?: number;
+  /** Steuerleitung für den Netzbetreiber in m */
+  steuer?: number;
+  /** Wallbox: erkennt Gleichfehlerströme selbst */
+  dc?: true;
+  /** Wärmepumpe: elektrischer Heizstab in W, zusätzlich zur Leistung */
+  heizstab?: number;
+  /** Klimaanlage: Verbindungsleitung zwischen Innen- und Außengeräten in m */
+  verbindung?: number;
+  /** Photovoltaik: Leistung der Module in kWp, Anzahl der Strings, Leitungsweg je String in m, Ausrichtung */
+  kwp?: number; strings?: number; dcl?: number; richtung?: string;
+  /** Speicher: Kapazität in kWh, versorgt das Haus bei Netzausfall */
+  kwh?: number; ersatz?: true;
+  /** Von einer Person bestätigte Punkte, siehe `klaerpunkte` */
+  geklaert?: string[];
+}
+export type AnmeldeStand = 'offen' | 'gestellt' | 'bestaetigt' | 'abgelehnt' | 'entfaellt';
+export interface Anmeldung {
+  stand: AnmeldeStand;
+  /** JJJJ-MM-TT */
+  datum?: string;
+  text?: string;
+  /** Schreiben als Foto */
+  fotos?: string[];
+}
 export type Kennlinie = 'B' | 'C' | 'D';
 /** stern: Anlasser an der Maschine, sternv: Anlasser im Verteiler */
 export type Anlaufart = 'direkt' | 'stern' | 'sternv' | 'sanft' | 'fu';
@@ -93,6 +123,7 @@ export interface Geraetewerte extends Elektrisch {
   /** Vom Hersteller verlangter FI-Typ */
   fi?: FiArt;
   motor?: Motor;
+  energie?: Energie;
 }
 /** Vorlage für einen Großverbraucher, aus dem Katalog oder von der Firma */
 export interface GeraeteVorlage extends Geraetewerte { id: string; name: string; h?: number }
@@ -364,6 +395,10 @@ export interface Projekt {
   protokolle?: Protokoll[];
   /** Fehlt, solange der Hausanschluss nicht erfasst ist */
   anschluss?: Hausanschluss;
+  /** Zugesicherte Obergrenze des Lastmanagements je Außenleiter in A */
+  lastmanagement?: number;
+  /** Stand der Anmeldungen, siehe `anmeldungen` in `rechnen/energie.ts` */
+  anmeldungen?: Record<string, Anmeldung>;
   /** Klemmstellen in Abzweigdosen; fehlt es, wird in tiefen Gerätedosen geklemmt */
   klemmen?: 'abzweig';
   /** Neutralleiter in jede Schalterdose führen */
