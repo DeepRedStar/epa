@@ -2,10 +2,11 @@
 import type { Projekt, Protokoll, Unterschrift } from '../modell/typen';
 import { ARTEN, BEFUNDE, befundeSortiert, STATUS } from '../modell/bestand';
 import { finden, geraetName } from '../modell/projekt';
-import { DREHFELD, ERGEBNISSE, FELDER, istPruefung, MESSUNGEN, PROTOKOLLE, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
+import { DREHFELD, ERGEBNISSE, FELDER, GERAETEURTEIL, istPruefung, mitKreisen, MESSUNGEN, PROTOKOLLE, UNTERSCHRIFTEN, VERDRAHTUNG, type Messgroesse } from '../modell/protokoll';
 import { raumVon } from '../modell/raeume';
 import type { Pruefung } from './pruefung';
 import { offenerRundgang, protokollPruefen, type ProtokollStand } from './protokoll';
+import { daempfungMax } from './datenmessung';
 import { regelText, type Regeln } from './regeln';
 import { zahlText } from './stromkreis';
 
@@ -27,17 +28,30 @@ export function dokumentHtml(S: Projekt, x: Protokoll, p: Pruefung, r: Regeln, s
   if (x.korrektur) teile.push(`<p><b>Berichtigung.</b> Ersetzt Dokument Nr. ${x.korrektur.nr}. Grund: ${esc(x.korrektur.grund)}</p>`);
   teile.push(werte([
     ['Projekt', S.name], ['Datum', tagText(x.datum)], ...FELDER[x.art].filter((f) => f.k !== 'urteil' && f.k !== 'naechste').map((f): [string, string] => [f.name, wert(f.k)]),
-    ...(istPruefung(x.art) && a ? [['Netz', `${a.netz ?? 'Netzform nicht erfasst'}, ${a.ph === 1 ? 'einphasig' : 'dreiphasig'}${a.In ? `, Sicherung im Hausanschluss ${zahl(a.In)} A` : ''}${a.netzbetreiber ? `, ${a.netzbetreiber}` : ''}`] as [string, string]] : []),
+    ...(mitKreisen(x.art) && a ? [['Netz', `${a.netz ?? 'Netzform nicht erfasst'}, ${a.ph === 1 ? 'einphasig' : 'dreiphasig'}${a.In ? `, Sicherung im Hausanschluss ${zahl(a.In)} A` : ''}${a.netzbetreiber ? `, ${a.netzbetreiber}` : ''}`] as [string, string]] : []),
   ]));
   for (const bereich of new Set(stand.punkte.map((q) => q.bereich))) {
     teile.push(`<h3>${bereich}</h3><table><thead><tr><th>Punkt</th><th>Ergebnis</th><th>Bemerkung</th></tr></thead><tbody>${stand.punkte.filter((q) => q.bereich === bereich).map((q) => { const e = x.punkte[q.k]; return `<tr><td>${esc(q.text)}</td><td>${e ? ERGEBNISSE[e.e] : '<b>offen</b>'}</td><td>${esc(e?.text ?? '')}</td></tr>`; }).join('')}</tbody></table>`);
   }
-  if (istPruefung(x.art)) {
+  if (x.art === 'daten') {
+    const v = (id: string, k: string) => { const n = x.messung?.[id]?.werte[k]; return `<td class="r">${n == null ? '–' : zahl(n)}</td>`; };
+    for (const lwl of [false, true]) {
+      const l = stand.strecken.filter((k) => k.lwl === lwl);
+      if (!l.length) continue;
+      teile.push(`<h3>${lwl ? 'Glasfaser' : 'Kupfer'}</h3><table class="messung"><thead><tr><th>Nr.</th><th>Von, nach</th><th>Leitung</th><th class="r">Länge<br><small>m</small></th>${lwl ? '<th class="r">Faser 1<br><small>dB</small></th><th class="r">Faser 2<br><small>dB</small></th><th class="r">höchstens<br><small>dB</small></th><th>Zuordnung</th>' : '<th class="r">Reserve<br><small>dB</small></th><th>Verdrahtung</th><th>Messgerät</th>'}</tr></thead><tbody>${l.map((k) => {
+        const m = x.messung?.[k.k], max = daempfungMax(k, m?.werte.laenge), text = [...(stand.datenmeldungen.get(k.k) ?? []).map((q) => q.text), m?.grund ? `Bemerkung: ${m.grund}` : ''].filter(Boolean), verdrahtung = `<td>${m?.verdrahtung ? VERDRAHTUNG[m.verdrahtung] : '–'}</td>`;
+        return `<tr><td>${esc(k.nr)}</td><td>${esc(k.von)}<br>${esc(k.nach)}</td><td>${esc(k.typ)}</td>${v(k.k, 'laenge')}${lwl ? `${v(k.k, 'daempfung1')}${v(k.k, 'daempfung2')}<td class="r">${max == null ? '–' : zahl(max)}</td>${verdrahtung}` : `${v(k.k, 'reserve')}${verdrahtung}<td>${m?.geraet ? GERAETEURTEIL[m.geraet] : '–'}</td>`}</tr>${text.length ? `<tr class="zusatz"><td></td><td colspan="7">${text.map(esc).join('<br>')}</td></tr>` : ''}`;
+      }).join('')}</tbody></table>`);
+    }
+  }
+  if (mitKreisen(x.art)) {
     const g = Object.keys(MESSUNGEN) as Messgroesse[];
     teile.push(`<h3>Messen</h3><table class="messung"><thead><tr><th>Kreis</th><th>Bezeichnung</th><th>Schutz</th>${g.map((k) => `<th class="r">${MESSUNGEN[k].kurz}<br><small>${MESSUNGEN[k].einheit}</small></th>`).join('')}<th>Drehfeld</th></tr></thead><tbody>${stand.kreise.map((k) => {
       const m = x.messung?.[k.wurzel], ms = stand.meldungen.get(k.wurzel) ?? [], text = [...ms.map((q) => q.text), m?.grund ? `Bemerkung: ${m.grund}` : ''].filter(Boolean);
       return `<tr><td>${k.nr}</td><td>${esc(k.name)}<br><small>${esc(k.leitung)}</small></td><td>${esc(k.schutz)}${k.fi ? `<br><small>${esc(k.fi)}</small>` : ''}</td>${g.map((q) => `<td class="r">${m?.werte[q] == null ? '–' : zahl(m.werte[q])}</td>`).join('')}<td>${k.dreiphasig ? (m?.drehfeld ? DREHFELD[m.drehfeld] : '–') : ''}</td></tr>${text.length ? `<tr class="zusatz"><td></td><td colspan="${g.length + 3}">${text.map(esc).join('<br>')}</td></tr>` : ''}`;
     }).join('')}</tbody></table>`);
+  }
+  if (istPruefung(x.art)) {
     teile.push(`<h3>Messgeräte</h3><table><thead><tr><th>Gerät</th><th>Seriennummer</th><th>Kalibriert bis</th></tr></thead><tbody>${(x.messgeraete ?? []).map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.nr)}</td><td>${tagText(m.bis)}${m.bis < x.datum ? ' <b>abgelaufen</b>' : ''}</td></tr>`).join('') || '<tr><td colspan="3">keine Angabe</td></tr>'}</tbody></table>`);
   }
   if (x.art === 'bestand') {

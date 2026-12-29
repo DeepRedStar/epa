@@ -2,6 +2,23 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.35.0 – 2026-12-29
+
+Messprotokoll für Datenleitungen
+
+### Neu
+
+- „Messprotokoll Datennetz“ im Schritt „Protokolle“: ein Eintrag je Kupferleitung und je Faserpaar, mit Port, Dose und Nummer wie auf dem Etikett. [Mehr dazu](docs/protokolle.md#messprotokoll-datennetz)
+- Kupfer mit Länge, Reserve, Verdrahtung und Ergebnis des Messgeräts, Glasfaser mit Länge, Dämpfung je Faser und Zuordnung
+- Messwerte aus einer CSV-Datei einlesen, zugeordnet über die Kabelnummer
+- Unterschrift, Abschluss, Berichtigung, Archiv und Kundenmappe wie beim Prüfprotokoll
+- Grenzwerte für die Dämpfung je Fasertyp und Steckverbindung
+
+### Beim Aktualisieren
+
+- Die Regeldatei kennt neue, freiwillige Werte: `netz.lwlDaempfung` und `netz.steckerDaempfung`. Fehlen sie in Ihren eigenen Grenzwerten, steht die Dämpfung im Messprotokoll auf „Prüfen“ und braucht eine Bemerkung.
+- Wegen der neuen Werte in der mitgelieferten Regeldatei sind Unterschriften in offenen Entwürfen neu zu leisten, wenn Sie keine eigenen Grenzwerte nutzen.
+
 ## 0.34.0 – 2026-12-29
 
 Datennetz mit Kupfer, Glasfaser und Patchfeldern

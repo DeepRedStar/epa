@@ -8,7 +8,7 @@ import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt } from '../src/modell/projekt';
 import { protokollAnlegen } from '../src/modell/protokoll';
 import { inhaltSumme } from '../src/rechnen/protokoll';
-import { fertigesProtokoll } from './protokollhilfe';
+import { datenPlan, fertigesDatenprotokoll, fertigesProtokoll } from './protokollhilfe';
 import { regelnPruefen } from '../src/rechnen/regeln';
 import { ABSCHNITTE } from '../src/rechnen/regelfelder';
 
@@ -570,6 +570,16 @@ describe('Abgeschlossene Dokumente', () => {
     expect((await mit(chef, '/kette')).d).toMatchObject({ dokumente: 2, fehler: [] });
     expect((await chef.ruf('PUT', '/firma/fristen', { pruefung: 0 })).status).toBe(400);
     expect((await chef.ruf('PUT', '/firma/fristen', { pruefung: 10, abnahme: '' })).status).toBe(200);
+  });
+  it('das Messprotokoll fürs Datennetz folgt denselben Regeln wie das Prüfprotokoll', async () => {
+    const S = datenPlan(), x = fertigesDatenprotokoll(S, echt), version = await ablegen(S), ab = { protokoll: x.id, version, fenster: F1 }, ich = (await chef.ruf('GET', '/status')).d.nutzer.id;
+    expect((await chef.ruf('POST', `/projekte/${id}/dokumente`, ab)).d.fehler).toContain('Platzhalterwerte');
+    await chef.ruf('PATCH', '/nutzer/' + ich, { pruefer: false });
+    expect((await mit(chef, `/projekte/${id}/dokumente`, 'POST', ab)).status).toBe(403);
+    await chef.ruf('PATCH', '/nutzer/' + ich, { pruefer: true, qualifikation: 'Meister' });
+    const r = await mit(chef, `/projekte/${id}/dokumente`, 'POST', ab);
+    expect(r).toMatchObject({ status: 200, d: { nr: 4 } });
+    expect((await mit(chef, '/dokumente/' + r.d.id)).d.blatt).toContain('Glasfaserleitung OS2');
   });
 });
 

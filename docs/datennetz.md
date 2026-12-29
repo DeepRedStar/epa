@@ -54,11 +54,13 @@ Code: `src/modell/datennetz.ts`, `src/rechnen/netz.ts`, `src/ui/netz.ts`, Tests:
 Die Längen und die Liste der Räume mit Rauchwarnmelder stehen in der Regeldatei unter `netz` und sind Platzhalter.
 Welche Räume verlangt sind, regelt das jeweilige Bundesland.
 
+Nach dem Verlegen hält das [Messprotokoll](protokolle.md#messprotokoll-datennetz) die Messwerte jeder Strecke fest.
+
 ## Nutzung der Räume
 
 Die App schlägt die Nutzung aus dem Raumnamen vor, zum Beispiel „Kinderzimmer“ als Kind. Im Schritt „Räume“ lässt sie sich ändern.
 
 ## Nicht enthalten
 
-Switches und Router, Schrankgröße, Patchkabel, Spleiße und Stecker für Glasfaser, Messprotokolle für Datenleitungen, Stromversorgung über die Datenleitung (PoE), Dämpfung im Antennennetz, Programmierung des Busses und
+Switches und Router, Schrankgröße, Patchkabel, Spleiße und Stecker für Glasfaser, Stromversorgung über die Datenleitung (PoE), Dämpfung im Antennennetz, Programmierung des Busses und
 die Planung einer zertifizierten Alarmanlage. Netzteile am Stromkreis setzen Sie als Steckdose oder Großgerät.

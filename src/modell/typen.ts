@@ -408,7 +408,7 @@ export interface Hausanschluss {
   netzbetreiber?: string;
 }
 
-export type ProtokollArt = 'pruefung' | 'wiederholung' | 'arbeit' | 'abnahme' | 'uebergabe' | 'bestand';
+export type ProtokollArt = 'pruefung' | 'wiederholung' | 'arbeit' | 'abnahme' | 'uebergabe' | 'bestand' | 'daten';
 export interface Unterschrift {
   /** Rolle, siehe `UNTERSCHRIFTEN` */
   k: string;
@@ -423,7 +423,10 @@ export interface Unterschrift {
   summe: string;
 }
 /** Messwerte eines Stromkreises. Felder ohne Wert brauchen eine Begründung in `grund`. */
-export interface Messwerte { werte: Record<string, number>; drehfeld?: 'rechts' | 'links'; grund?: string }
+export interface Messwerte { werte: Record<string, number>; drehfeld?: 'rechts' | 'links'; grund?: string;
+  /** Nur Datenleitungen: Verdrahtung oder Faserzuordnung und das Urteil des Messgeräts; „ohne“ heißt nur Verdrahtung geprüft */
+  verdrahtung?: 'ok' | 'fehler'; geraet?: 'ok' | 'mangel' | 'ohne';
+}
 /** Entwurf eines Protokolls */
 export interface Protokoll {
   id: number;
@@ -434,6 +437,8 @@ export interface Protokoll {
   punkte: Record<string, { e: 'ok' | 'mangel' | 'entfaellt'; text?: string }>;
   /** Geprüfte Stromkreise über ihre erste Leitung */
   kreise?: number[];
+  /** Gemessene Datenleitungen als „Leitung_Anschluss“ */
+  strecken?: string[];
   messung?: Record<string, Messwerte>;
   messgeraete?: { name: string; nr: string; bis: string }[];
   maengel?: { text: string; frist?: string }[];

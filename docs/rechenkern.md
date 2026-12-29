@@ -125,7 +125,7 @@ rechnet die App nicht und nennt den Fehler.
 | `schutz` | Abstand für weiteren Überspannungsschutz, Räume mit Brandschutzschalter, Platzbedarf. Darf fehlen |
 | `ausstattung` | Anschlüsse je Nutzung für drei Stufen, Höhen und Eckabstand für barrierefreies Planen. Darf fehlen |
 | `kabel` | Füllgrade für Rohr, Kanal und Rinne, Außendurchmesser der Leitungen. Darf in älteren Dateien fehlen |
-| `netz` | Höchstlängen für Datenleitung und Buslinie, Nutzungen mit Rauchwarnmelder. Darf in älteren Dateien fehlen |
+| `netz` | Höchstlängen für Datenleitungen aus Kupfer und Glasfaser und für die Buslinie, Dämpfung je km und je Steckverbindung, Nutzungen mit Rauchwarnmelder. Darf in älteren Dateien fehlen |
 | `energie` | Grenzen für Spannungsanhebung in % und Schieflast der Einspeisung in VA. Darf in älteren Dateien fehlen |
 | `anmeldung` | Schwellen für Anmeldungen aus Gesetz und Verordnung, mit Quelle und Stand. Keine Platzhalter. Darf in älteren Dateien fehlen |
 

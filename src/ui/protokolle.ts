@@ -1,9 +1,10 @@
 /** Schritt „Protokolle“: Entwürfe ausfüllen, unterschreiben, abschließen und Abgeschlossenes ansehen. */
 import { messwerteLesen, type Einlesen } from '../rechnen/messwerte';
 import type { Protokoll, ProtokollArt } from '../modell/typen';
-import { DREHFELD, ERGEBNISSE, FELDER, istPruefung, MESSUNGEN, PROTOKOLLE, protokollAnlegen, UNTERSCHRIFTEN, type FeldInfo, type Messgroesse } from '../modell/protokoll';
+import { DATENMESSUNGEN, DREHFELD, ERGEBNISSE, FELDER, GERAETEURTEIL, istPruefung, mitKreisen, MESSUNGEN, VERDRAHTUNG, PROTOKOLLE, protokollAnlegen, UNTERSCHRIFTEN, type FeldInfo, type Messgroesse } from '../modell/protokoll';
 import { dokumentHtml, tagText, zeitText } from '../rechnen/dokument';
 import { inhaltSumme, kreiszeilen, messfelder, protokollPruefen, umfangVorschlag, type ProtokollStand } from '../rechnen/protokoll';
+import { datenfelder, datenwerteLesen, strecken, streckenVorschlag, ZIELE, zielKategorie, type DatenEinlesen } from '../rechnen/datenmessung';
 import { regelSperre } from '../rechnen/regeln';
 import { fensterId, geladeneVersion, ruf } from './ablage';
 import { $, esc, toast } from './hilfen';
@@ -15,7 +16,7 @@ import { aendern, z, zeichnen, type Messgeraet } from './zustand';
 export interface Info { id: string; nr: number; art: ProtokollArt; datum: string; erstellt: string; ersteller: string; summe: string; ersetzt_durch: number | null; naechste: string | null; aufbewahren_bis: string | null; leer: boolean; abgelaufen: boolean; gestempelt: boolean }
 export interface Dokument { blatt: string; protokoll: Protokoll; zeit: string; wer: string; firma: string; summe: string; fotos: Record<string, string> }
 
-let projekt = '', liste: Info[] = [], geraete: Messgeraet[] = [], offen: number | null = null, dokument: (Dokument & { info: Info }) | null = null, kreisAuf: number | null = null, sicher = '', einlesen: Einlesen | null = null;
+let projekt = '', liste: Info[] = [], geraete: Messgeraet[] = [], offen: number | null = null, dokument: (Dokument & { info: Info }) | null = null, kreisAuf: number | null = null, sicher = '', einlesen: Einlesen | null = null, datenEinlesen: DatenEinlesen | null = null, streckeAuf = '';
 const entwurf = () => z.S.protokolle?.find((x) => x.id === offen);
 const server = () => z.ablage.art === 'server';
 
@@ -53,14 +54,34 @@ function messen(x: Protokoll, stand: ProtokollStand) {
     const e = einlesen;
     return `<h3>Messwerte einlesen</h3><p>${e.werte.size} von ${alle.length} Stromkreisen gefunden. Erkannte Spalten:</p><ul>${e.spalten.map((s) => `<li>${esc(s.name)} → ${MESSUNGEN[s.groesse].name}</li>`).join('')}</ul>`
       + `<table class="einlesen"><tbody>${alle.filter((k) => e.werte.has(k.wurzel)).map((k) => `<tr><th>${k.nr}</th><td>${Object.entries(e.werte.get(k.wurzel)!).map(([g, v]) => `${MESSUNGEN[g as Messgroesse].kurz} ${String(v).replace('.', ',')} ${MESSUNGEN[g as Messgroesse].einheit}`).join(', ')}</td></tr>`).join('')}</tbody></table>`
-      + (e.hinweise.length ? `<div class="stufe pruefen"><span>${e.hinweise.slice(0, 8).map(esc).join('<br>')}${e.hinweise.length > 8 ? `<br>und ${e.hinweise.length - 8} weitere` : ''}</span></div>` : '')
-      + '<p class="note">Vorhandene Werte in diesen Feldern werden ersetzt. Bitte Spalten und Einheiten mit dem Messgerät vergleichen.</p>' + knopf('einlesenja', 'Werte übernehmen', '', 'go') + knopf('einlesennein', 'Abbrechen');
+      + einlesenEnde(e.hinweise);
   }
   return '<h3>Messen</h3><button class="wide" data-protact="einlesen">Messwerte aus CSV-Datei einlesen</button><p class="note">Haken heißt: Dieser Stromkreis gehört zum Prüfumfang.</p>' + alle.map((k) => {
     const dabei = !!x.kreise?.includes(k.wurzel), m = x.messung?.[k.wurzel], ms = stand.meldungen.get(k.wurzel) ?? [], fertig = dabei && !stand.fehlt.some((t) => t.startsWith(`Stromkreis ${k.nr}:`)), auf = kreisAuf === k.wurzel && dabei;
     const zahlen = messfelder(k).map((g: Messgroesse) => eingabe(`m-${k.wurzel}-${g}`, `${MESSUNGEN[g].name} in ${MESSUNGEN[g].einheit}`, m?.werte[g] == null ? '' : String(m.werte[g]), 'type="number" inputmode="decimal" min="0" max="1000000" step="any"')).join('');
     return `<div class="kreis"><input type="checkbox" id="p-k-${k.wurzel}" data-prot="k-${k.wurzel}"${dabei ? ' checked' : ''} aria-label="Stromkreis ${k.nr} prüfen"><button class="row" data-protact="kreis" data-id="${k.wurzel}" aria-expanded="${auf}"${dabei ? '' : ' disabled'}><span>${k.nr}: ${esc(k.name)}<small>${esc(k.schutz)}, ${esc(k.leitung)}${k.fi ? ', ' + esc(k.fi) : ''}</small></span><b>${!dabei ? 'nicht geprüft' : fertig ? '✓' : 'offen'}</b></button></div>`
       + (auf ? `<div class="befund"><div class="two">${zahlen}</div>${k.dreiphasig ? wahl(`m-${k.wurzel}-drehfeld`, 'Drehfeld', [['', 'Bitte wählen'], ...Object.entries(DREHFELD)], m?.drehfeld) : ''}${ms.map((q) => `<div class="stufe ${q.stufe}"><span>${esc(q.text)}</span></div>`).join('')}${eingabe(`m-${k.wurzel}-grund`, 'Bemerkung, nötig bei leeren Feldern oder Abweichungen', m?.grund, 'maxlength="500"')}</div>` : '');
+  }).join('');
+}
+
+/** Knöpfe und Hinweise unter jeder Vorschau eingelesener Werte */
+const einlesenEnde = (hinweise: string[]) => (hinweise.length ? `<div class="stufe pruefen"><span>${hinweise.slice(0, 8).map(esc).join('<br>')}${hinweise.length > 8 ? `<br>und ${hinweise.length - 8} weitere` : ''}</span></div>` : '')
+  + '<p class="note">Vorhandene Werte in diesen Feldern werden ersetzt. Bitte Spalten und Einheiten mit dem Messgerät vergleichen.</p>' + knopf('einlesenja', 'Werte übernehmen', '', 'go') + knopf('einlesennein', 'Abbrechen');
+const mitKomma = (v: number) => String(v).replace('.', ',');
+
+function streckenMessen(x: Protokoll, stand: ProtokollStand) {
+  const alle = strecken(z.S, z.regeln!);
+  if (!alle.length) return '<h3>Messen</h3><p class="note">Im Plan gibt es noch keine Datenleitung. Legen Sie das Datennetz in den Schritten „Geräte“ und „Leitungen“ an.</p>';
+  if (datenEinlesen) {
+    const e = datenEinlesen;
+    return `<h3>Messwerte einlesen</h3><p>${e.werte.size} von ${alle.length} Strecken gefunden. Erkannte Spalten:</p><ul>${e.spalten.map((s) => `<li>${esc(s.name)} → ${ZIELE[s.ziel]}</li>`).join('')}</ul>`
+      + `<table class="einlesen"><tbody>${alle.filter((k) => e.werte.has(k.k)).map((k) => { const m = e.werte.get(k.k)!; return `<tr><th>${esc(k.nr)}</th><td>${[...datenfelder(k).filter((g) => m.werte[g] != null).map((g) => `${DATENMESSUNGEN[g].name} ${mitKomma(m.werte[g])} ${DATENMESSUNGEN[g].einheit}`), ...(m.verdrahtung ? [`Verdrahtung: ${VERDRAHTUNG[m.verdrahtung]}`] : []), ...(m.geraet ? [`Messgerät: ${GERAETEURTEIL[m.geraet]}`] : [])].join(', ')}</td></tr>`; }).join('')}</tbody></table>` + einlesenEnde(e.hinweise);
+  }
+  return '<h3>Messen</h3><button class="wide" data-protact="einlesen">Messwerte aus CSV-Datei einlesen</button><p class="note">Haken heißt: Diese Strecke gehört zum Umfang. Gemessen wird zwischen Patchfeld und Dose, ohne Patchkabel.</p>' + alle.map((k) => {
+    const dabei = !!x.strecken?.includes(k.k), m = x.messung?.[k.k], ms = stand.datenmeldungen.get(k.k) ?? [], fertig = dabei && !stand.fehlt.some((t) => t.startsWith(`Strecke ${k.nr}:`)), auf = streckeAuf === k.k && dabei;
+    const zahlen = datenfelder(k).map((g) => eingabe(`m-${k.k}-${g}`, `${DATENMESSUNGEN[g].name} in ${DATENMESSUNGEN[g].einheit}${g === 'reserve' ? ', freiwillig' : ''}`, m?.werte[g] == null ? '' : String(m.werte[g]), `type="number" inputmode="decimal" min="${g === 'reserve' ? -1000 : 0}" max="1000000" step="any"`)).join('');
+    return `<div class="kreis"><input type="checkbox" id="p-s-${k.k}" data-prot="s-${k.k}"${dabei ? ' checked' : ''} aria-label="Strecke ${esc(k.nr)} messen"><button class="row" data-protact="strecke" data-id="${k.k}" aria-expanded="${auf}"${dabei ? '' : ' disabled'}><span>${esc(k.nr)}: ${esc(k.nach)}<small>${esc(k.von)}, ${esc(k.typ)}</small></span><b>${!dabei ? 'nicht gemessen' : fertig ? '✓' : 'offen'}</b></button></div>`
+      + (auf ? `<div class="befund"><div class="two">${zahlen}</div>${wahl(`m-${k.k}-verdrahtung`, k.lwl ? 'Zuordnung der Fasern' : 'Verdrahtung', [['', 'Bitte wählen'], ...Object.entries(VERDRAHTUNG)], m?.verdrahtung)}${k.lwl ? '' : wahl(`m-${k.k}-geraet`, 'Ergebnis des Messgeräts', [['', 'Bitte wählen'], ...Object.entries(GERAETEURTEIL)], m?.geraet)}${ms.map((q) => `<div class="stufe ${q.stufe}"><span>${esc(q.text)}</span></div>`).join('')}${eingabe(`m-${k.k}-grund`, 'Bemerkung, nötig bei leeren Feldern oder Abweichungen', m?.grund, 'maxlength="500"')}</div>` : '');
   }).join('');
 }
 
@@ -89,7 +110,7 @@ function entwurfFelder(x: Protokoll): string {
     : !darf ? `<p class="note">${istPruefung(x.art) ? 'Abschließen können nur Personen, die ein Admin unter „Nutzer verwalten“ als Prüfer eingetragen hat.' : 'Abschließen können Meister, Admins und Prüfer.'}</p>`
     : knopf('abschliessen', sicher === 'abschliessen' ? 'Endgültig abschließen? Danach ist nichts mehr änderbar' : 'Protokoll abschließen', stand.fehlt.length ? 'disabled' : '', 'go');
   return `${knopf('zurueck', '‹ Alle Protokolle')}<h3>${PROTOKOLLE[x.art].name}, Entwurf</h3>` + (x.korrektur ? eingabe('korrektur', `Berichtigt Nr. ${x.korrektur.nr}. Grund`, x.korrektur.grund, 'maxlength="500"') : '')
-    + datum('datum', 'Datum', x.datum) + kopf.map((f) => feld(x, f)).join('') + punkte + (istPruefung(x.art) ? messen(x, stand) + messgeraeteFelder(x) : '') + maengel + (ende.length ? '<h3>Ergebnis</h3>' + ende.map((f) => feld(x, f)).join('') : '')
+    + datum('datum', 'Datum', x.datum) + kopf.map((f) => feld(x, f)).join('') + punkte + (istPruefung(x.art) ? (x.art === 'daten' ? streckenMessen(x, stand) : messen(x, stand)) + messgeraeteFelder(x) : '') + maengel + (ende.length ? '<h3>Ergebnis</h3>' + ende.map((f) => feld(x, f)).join('') : '')
     + unterschriften + (stand.fehlt.length ? `<details><summary>${stand.fehlt.length} ${stand.fehlt.length === 1 ? 'Angabe fehlt' : 'Angaben fehlen'} noch</summary><ul>${stand.fehlt.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : '') + abschluss
     + knopf('drucken', 'Entwurf drucken') + knopf('weg', sicher === 'weg' ? 'Entwurf wirklich löschen?' : 'Entwurf löschen');
 }
@@ -143,13 +164,16 @@ export function protokollEingabe(el: HTMLInputElement | HTMLSelectElement | HTML
     else if (art === 'a') { if (wert) x.angaben[a] = wert; else delete x.angaben[a]; }
     else if (art === 'q') { const q = x.punkte[k.slice(2)]; if (q) { if (wert) q.text = wert; else delete q.text; } }
     else if (art === 'k') { const n = +a; x.kreise = (x.kreise ?? []).filter((y) => y !== n); if ((el as HTMLInputElement).checked) { x.kreise.push(n); kreisAuf = n; } }
+    else if (art === 's') { x.strecken = (x.strecken ?? []).filter((y) => y !== a); if ((el as HTMLInputElement).checked) { x.strecken.push(a); streckeAuf = a; } }
     else if (art === 'mt') x.maengel![+a].text = wert;
     else if (art === 'mf') { if (wert) x.maengel![+a].frist = wert; else delete x.maengel![+a].frist; }
     else if (art === 'm') {
       const m = ((x.messung ??= {})[a] ??= { werte: {} });
       if (b === 'grund') { if (wert) m.grund = wert; else delete m.grund; }
       else if (b === 'drehfeld') { if (wert) m.drehfeld = wert as 'rechts'; else delete m.drehfeld; }
-      else if (wert === '') delete m.werte[b]; else m.werte[b] = Math.max(0, Math.min(1e6, +wert));
+      else if (b === 'verdrahtung') { if (wert) m.verdrahtung = wert as 'ok'; else delete m.verdrahtung; }
+      else if (b === 'geraet') { if (wert) m.geraet = wert as 'ok'; else delete m.geraet; }
+      else if (wert === '') delete m.werte[b]; else m.werte[b] = Math.max(b === 'reserve' ? -1000 : 0, Math.min(1e6, +wert));
     }
   });
 }
@@ -185,15 +209,30 @@ const AKTIONEN: Record<string, (id: string, el: HTMLButtonElement) => unknown> =
       try {
         if (f.size > 5e6) throw Error('Die Datei ist größer als 5 MB.');
         const roh = await f.arrayBuffer(), utf = new TextDecoder().decode(roh);
-        einlesen = messwerteLesen(utf.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(roh) : utf, kreiszeilen(z.S, z.pruefung!, z.regeln!));
+        const text = utf.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(roh) : utf;
+        if (entwurf()?.art === 'daten') datenEinlesen = datenwerteLesen(text, strecken(z.S, z.regeln!)); else einlesen = messwerteLesen(text, kreiszeilen(z.S, z.pruefung!, z.regeln!));
         zeichnen();
       } catch (e) { toast((e as Error).message, 7000); }
     };
     document.body.append(feldDatei);
     feldDatei.click();
   },
-  einlesennein() { einlesen = null; zeichnen(); },
+  einlesennein() { einlesen = datenEinlesen = null; zeichnen(); },
   einlesenja() {
+    if (datenEinlesen) {
+      const { werte } = datenEinlesen;
+      datenEinlesen = null;
+      aendern(() => {
+        const x = entwurf()!;
+        for (const [id, m] of werte) {
+          const { werte: w, ...rest } = m, ziel = ((x.messung ??= {})[id] ??= { werte: {} });
+          Object.assign(ziel.werte, w);
+          Object.assign(ziel, rest);
+          if (!x.strecken?.includes(id)) (x.strecken ??= []).push(id);
+        }
+      });
+      return toast(`Messwerte für ${werte.size} ${werte.size === 1 ? 'Strecke' : 'Strecken'} übernommen.`);
+    }
     const e = einlesen!;
     einlesen = null;
     aendern(() => {
@@ -205,18 +244,20 @@ const AKTIONEN: Record<string, (id: string, el: HTMLButtonElement) => unknown> =
     });
     toast(`Messwerte für ${e.werte.size} ${e.werte.size === 1 ? 'Stromkreis' : 'Stromkreise'} übernommen.`);
   },
-  zurueck() { einlesen = null; offen = null; dokument = null; kreisAuf = null; zeichnen(); },
-  oeffnen(id) { einlesen = null; offen = +id; zeichnen(); $('panel').scrollTop = 0; },
+  zurueck() { einlesen = datenEinlesen = null; offen = null; streckeAuf = ''; dokument = null; kreisAuf = null; zeichnen(); },
+  oeffnen(id) { einlesen = datenEinlesen = null; offen = +id; zeichnen(); $('panel').scrollTop = 0; },
   dokument: (id) => dokumentOeffnen(id),
   neu(id) {
     aendern(() => {
-      const x = protokollAnlegen(z.S, id as ProtokollArt, umfangVorschlag(z.S, z.pruefung!, id as ProtokollArt), heute()), j = z.regeln!.pruefung?.naechstePruefungJahre;
-      if (istPruefung(x.art) && j) x.angaben.naechste = String(+x.datum.slice(0, 4) + j) + (x.datum.endsWith('02-29') ? '-02-28' : x.datum.slice(4));
+      const x = protokollAnlegen(z.S, id as ProtokollArt, umfangVorschlag(z.S, z.pruefung!, id as ProtokollArt), heute(), id === 'daten' ? streckenVorschlag(z.S, z.regeln!) : []), j = z.regeln!.pruefung?.naechstePruefungJahre;
+      if (x.art === 'daten') { const k = zielKategorie(z.S); if (k) x.angaben.klasse = k; }
+      if (mitKreisen(x.art) && j) x.angaben.naechste = String(+x.datum.slice(0, 4) + j) + (x.datum.endsWith('02-29') ? '-02-28' : x.datum.slice(4));
       offen = x.id;
     });
     $('panel').scrollTop = 0;
   },
   kreis(id) { kreisAuf = kreisAuf === +id ? null : +id; zeichnen(); },
+  strecke(id) { streckeAuf = streckeAuf === id ? '' : id; zeichnen(); },
   punkt(id, el) { const x = entwurf()!; aendern(() => { const e = el.dataset.wert as 'ok', t = x.punkte[id]?.text; if (x.punkte[id]?.e === e) delete x.punkte[id]; else x.punkte[id] = { e, ...(t && e !== 'ok' ? { text: t } : {}) }; }); },
   mangel() { aendern(() => { (entwurf()!.maengel ??= []).push({ text: '' }); }); },
   mangelweg(id) { aendern(() => { const x = entwurf()!; x.maengel!.splice(+id, 1); if (!x.maengel!.length) delete x.maengel; }); },
@@ -262,7 +303,7 @@ const AKTIONEN: Record<string, (id: string, el: HTMLButtonElement) => unknown> =
   },
 };
 /** Auch beim Ansehen erlaubt */
-export const PROTOKOLL_LESEN = new Set(['zurueck', 'oeffnen', 'dokument', 'kreis', 'drucken', 'ausgeben']);
+export const PROTOKOLL_LESEN = new Set(['zurueck', 'oeffnen', 'dokument', 'kreis', 'strecke', 'drucken', 'ausgeben']);
 export async function protokollKlick(el: HTMLButtonElement) {
   const was = el.dataset.protact!;
   if (z.nurLesen && !PROTOKOLL_LESEN.has(was)) return;

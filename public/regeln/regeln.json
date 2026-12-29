@@ -112,6 +112,8 @@
     "datenLaenge": 80,
     "cat8Laenge": 20,
     "lwlLaenge": { "om3": 200, "om4": 300, "os2": 900 },
+    "lwlDaempfung": { "om3": 6, "om4": 5, "os2": 2 },
+    "steckerDaempfung": 1.2,
     "busLaenge": 500,
     "rauchmelder": ["schlafen", "kind", "flur"]
   },

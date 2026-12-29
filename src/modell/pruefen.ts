@@ -13,7 +13,7 @@ import { ANMELDESTAND, ENERGIE } from './energie';
 import { NETZ, NUTZUNGEN } from './netz';
 import { istLink } from './grossgeraete';
 import { RAUMARTEN } from './raumarten';
-import { ERGEBNISSE, MESSUNGEN } from './protokoll';
+import { DATENMESSUNGEN, ERGEBNISSE, MESSUNGEN } from './protokoll';
 
 type Obj = Record<string, unknown>;
 const fehler = (was: string): never => { throw new DatenFehler(`Ungültige Projektdaten: ${was}`); };
@@ -247,14 +247,16 @@ const unterschriftLesen = (x: unknown): Unterschrift => {
 const protokollLesen = (x: unknown): Protokoll => {
   const o = obj(x, 'Protokoll'), was = 'Protokoll';
   return {
-    id: ganz(o.id, was), art: einer<ProtokollArt>(o.art, ['pruefung', 'wiederholung', 'arbeit', 'abnahme', 'uebergabe', 'bestand'], was), datum: tag(o.datum, was), angaben: paare(o.angaben, was, (v) => text(v, was, 2000), 30),
+    id: ganz(o.id, was), art: einer<ProtokollArt>(o.art, ['pruefung', 'wiederholung', 'arbeit', 'abnahme', 'uebergabe', 'bestand', 'daten'], was), datum: tag(o.datum, was), angaben: paare(o.angaben, was, (v) => text(v, was, 2000), 30),
     punkte: paare(o.punkte, was, (v) => { const p = obj(v, was); return { e: einer(p.e, Object.keys(ERGEBNISSE) as (keyof typeof ERGEBNISSE)[], was), ...optional(p, 'text', (t) => text(t, was, 500)) }; }, 100),
     ...optional(o, 'kreise', (v) => liste(v, was, (i) => ganz(i, was), 1000)),
+    ...optional(o, 'strecken', (v) => liste(v, was, (i) => { const k = text(i, was, 40); return SCHLUESSEL.test(k) ? k : fehler(was); }, 5000)),
     ...optional(o, 'messung', (v) => paare(v, was, (y) => {
-      const m = obj(y, was), werte = paare(m.werte, was, (n) => zahl(n, was, 0, 1e6), 20);
-      if (Object.keys(werte).some((k) => !(k in MESSUNGEN))) fehler(was);
-      return { werte, ...optional(m, 'drehfeld', (d) => einer(d, ['rechts', 'links'] as const, was)), ...optional(m, 'grund', (t) => text(t, was, 500)) };
-    })),
+      const m = obj(y, was), werte = paare(m.werte, was, (n) => zahl(n, was, -1000, 1e6), 20);
+      if (Object.entries(werte).some(([k, n]) => !(k in MESSUNGEN || k in DATENMESSUNGEN) || (n < 0 && k !== 'reserve'))) fehler(was);
+      return { werte, ...optional(m, 'drehfeld', (d) => einer(d, ['rechts', 'links'] as const, was)), ...optional(m, 'grund', (t) => text(t, was, 500)),
+        ...optional(m, 'verdrahtung', (d) => einer(d, ['ok', 'fehler'] as const, was)), ...optional(m, 'geraet', (d) => einer(d, ['ok', 'mangel', 'ohne'] as const, was)) };
+    }, 6000)),
     ...optional(o, 'messgeraete', (v) => liste(v, was, (y) => { const g = obj(y, was); return { name: text(g.name, was, 120), nr: text(g.nr, was, 80), bis: tag(g.bis, was) }; }, 20)),
     ...optional(o, 'maengel', (v) => liste(v, was, (y) => { const m = obj(y, was); return { text: text(m.text, was, 500), ...optional(m, 'frist', (f) => tag(f, was)) }; }, 200)),
     ...optional(o, 'korrektur', (v) => { const k = obj(v, was), id = text(k.id, was, 36); return { id: /^[0-9a-f-]{36}$/.test(id) ? id : fehler(was), nr: ganz(k.nr, was), grund: text(k.grund, was, 500) }; }),

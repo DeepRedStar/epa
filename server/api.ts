@@ -609,7 +609,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal abschließen.');
       const S = projektLesen((await a.q('SELECT daten FROM projekt WHERE id = $1', [id]))[0].daten), x = S.protokolle?.find((y) => y.id === b.protokoll) ?? nein(404, 'Diesen Entwurf gibt es nicht mehr.');
       if (istPruefung(x.art)) {
-        if (!ich.pruefer) nein(403, 'Prüfprotokolle schließen nur Meister und Personen ab, die ein Admin als Prüfer eingetragen hat.');
+        if (!ich.pruefer) nein(403, 'Protokolle mit Messwerten schließen nur Meister und Personen ab, die ein Admin als Prüfer eingetragen hat.');
         const sperre = regelSperre(regeln);
         if (sperre) nein(409, sperre);
       } else if (x.art !== 'arbeit' && ich.rolle === 'mitarbeiter' && !ich.pruefer) nein(403, 'Abschließen dürfen Meister, Admins und Prüfer.');

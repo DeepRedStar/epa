@@ -164,6 +164,9 @@ export interface Regeln {
     /** Seit Version 0.34: Cat 8 und Glasfaser je Fasertyp, in m */
     cat8Laenge?: number | null;
     lwlLaenge?: Partial<Record<Faser, number | null>>;
+    /** Seit Version 0.35, fürs Messprotokoll: Dämpfung in dB je km und je Steckverbindung */
+    lwlDaempfung?: Partial<Record<Faser, number | null>>;
+    steckerDaempfung?: number | null;
     busLaenge: number;
     /** Nutzungen, für die ein Rauchwarnmelder vorgesehen ist */
     rauchmelder: Raumnutzung[];
@@ -335,6 +338,8 @@ export function regelnPruefen(x: unknown): Regeln {
     for (const k of ['datenLaenge', 'busLaenge']) zahl(n[k], 'netz.' + k);
     if (n.cat8Laenge != null) zahl(n.cat8Laenge, 'netz.cat8Laenge');
     if (n.lwlLaenge != null) for (const [k, v] of Object.entries(objekt(n.lwlLaenge, 'netz.lwlLaenge'))) if (v != null) zahl(v, 'netz.lwlLaenge.' + k);
+    if (n.lwlDaempfung != null) for (const [k, v] of Object.entries(objekt(n.lwlDaempfung, 'netz.lwlDaempfung'))) if (v != null) zahl(v, 'netz.lwlDaempfung.' + k);
+    if (n.steckerDaempfung != null) zahl(n.steckerDaempfung, 'netz.steckerDaempfung');
     if (!Array.isArray(n.rauchmelder)) fehler('netz.rauchmelder muss eine Liste sein');
   }
   if (r.energie !== undefined) for (const k of ['spannungsanhebungProzent', 'schieflastVA']) zahl(objekt(r.energie, 'energie')[k], 'energie.' + k);

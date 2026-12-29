@@ -1,11 +1,12 @@
 # Protokolle und Nachweise
 
-Seit 0.18.0 gibt es den Schritt „Protokolle“, seit 0.27.0 mit sechs Dokumenten:
+Seit 0.18.0 gibt es den Schritt „Protokolle“, inzwischen mit sieben Dokumenten:
 
 | Dokument | Inhalt | Abschließen dürfen |
 | --- | --- | --- |
 | Prüfprotokoll | Besichtigen, Erproben, Messen je Stromkreis, Messgeräte, Mängel, Ergebnis | Meister und eingetragene Prüfer |
 | Wiederkehrende Prüfung | wie das Prüfprotokoll, dazu Zustand, Nutzung und Mängel der letzten Prüfung; umfasst zunächst alle Stromkreise | Meister und eingetragene Prüfer |
+| Messprotokoll Datennetz | Messwerte je Kupferleitung und Faserpaar, Besichtigen, Messgeräte, Mängel | Meister und eingetragene Prüfer |
 | Checkliste vor Arbeitsbeginn | fünf Sicherheitsregeln, Gefährdungen, Entscheidung | alle, die das Projekt bearbeiten |
 | Abnahmeprotokoll | Annahme durch den Auftraggeber, Mängel mit Frist, Vorbehalte | Meister, Admins, Prüfer |
 | Übergabebericht | übergebene Unterlagen, Einweisung | Meister, Admins, Prüfer |
@@ -19,11 +20,33 @@ Seit 0.18.0 gibt es den Schritt „Protokolle“, seit 0.27.0 mit sechs Dokument
 4. **Abschließen** mit Verbindung zum Server. Der Server rechnet selbst nach und vergibt die Nummer. Danach ist nichts mehr änderbar.
 5. Fehler gefunden? **Berichtigen** legt ein neues Dokument mit Grund an und verweist auf das alte. Beide bleiben.
 
-Mit den mitgelieferten Platzhalterwerten lässt sich kein Prüfprotokoll abschließen, ebenso ohne Ausgabestand und Freigabe in der [Regeldatei](rechenkern.md#regeldatei).
+Mit den mitgelieferten Platzhalterwerten lässt sich kein Protokoll mit Messwerten abschließen, ebenso ohne Ausgabestand und Freigabe in der [Regeldatei](rechenkern.md#regeldatei).
 
 Mit einem Mangel in der Checkliste lässt sich „Arbeit darf beginnen“ nicht abschließen. Die Liste ersetzt keine Gefährdungsbeurteilung des Betriebs. Im Browser-Modus und in der Demo gibt es nur Entwürfe.
 
+## Messprotokoll Datennetz
+
+Code: `src/rechnen/datenmessung.ts`, Tests: `tests/datenmessung.test.ts`.
+
+Die Strecken kommen aus dem [Datennetz](datennetz.md) im Plan: jede Kupferleitung und jedes Faserpaar einzeln, mit Port und Dose.
+Bei Umbauten sind nur neue und ersetzte Leitungen vorgeschlagen. Gemessen wird zwischen Patchfeld und Dose, ohne Patchkabel.
+
+| Strecke | Einzutragen | Die App vergleicht |
+| --- | --- | --- |
+| Kupfer | Länge, Verdrahtung, Ergebnis des Messgeräts, freiwillig die kleinste Reserve | Länge mit der Regeldatei, Reserve unter 0 dB, „nicht bestanden“ |
+| Glasfaser | Länge, Dämpfung beider Fasern, Zuordnung der Fasern | Länge und Dämpfung mit der Regeldatei |
+
+- **Kupfer:** Ob Cat 6A eingehalten ist, entscheidet das Messgerät. Die App rechnet Übersprechen und Rückflussdämpfung nicht nach.
+- **Nur ein Verdrahtungstester?** „Nur Verdrahtung geprüft“ wählen. Das steht im Dokument und braucht eine Bemerkung, weil die Kategorie nicht nachgewiesen ist.
+- **Glasfaser:** Erlaubt ist die Dämpfung der Faser für die gemessene Länge plus zwei Steckverbindungen. Bei mehreren Wellenlängen den ungünstigsten Wert eintragen; die Wellenlängen stehen im Kopf.
+- **Vorher Nummern festschreiben.** Dann passen Etikett, Messgerät und Protokoll zusammen, auch nach Änderungen am Plan.
+
+**CSV-Datei:** Nötig ist eine Spalte mit der Kabelnummer, zum Beispiel „Cable ID“ oder „Kabelnummer“, mit Einträgen wie `D1/2` oder `D1-2`.
+Bei mehreren Messungen je Strecke zählt der ungünstigste Wert, bei mehreren Reserven die kleinste. Mit Dateien echter Messgeräte ist das noch nicht getestet.
+
 ## Messwerte einlesen
+
+Dieser Abschnitt gilt für Stromkreise.
 
 Code: `src/rechnen/messwerte.ts`, Tests: `tests/messwerte.test.ts`.
 

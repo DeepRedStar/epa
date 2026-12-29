@@ -3,11 +3,13 @@ import type { Projekt, Protokoll, ProtokollArt } from '../modell/typen';
 import { ergebnisProjekt, mitBestand } from '../modell/bestand';
 import { geraet, geraetName, istVerteiler } from '../modell/projekt';
 import { projektLesen } from '../modell/pruefen';
-import { FELDER, istPruefung, MESSUNGEN, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
+import { FELDER, istPruefung, mitKreisen, MESSUNGEN, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
 import { raumVon } from '../modell/raeume';
 import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
 import { rundgang } from '../modell/rundgang';
 import { sha256 } from '../modell/summe';
+import { streckeBewerten, streckeFehlt, strecken, type Strecke } from './datenmessung';
+import { datenkabel } from '../modell/datennetz';
 import { projektPruefen, type Pruefung } from './pruefung';
 import type { Regeln } from './regeln';
 import { zahlText, type Meldung } from './stromkreis';
@@ -45,7 +47,17 @@ export function pruefpunkte(S: Projekt, p: Pruefung, art: ProtokollArt): Punkt[]
     neu(G, 'g-notfall', 'Erste Hilfe und Notruf vor Ort geklärt, niemand arbeitet unbemerkt allein');
     return l;
   }
-  if (!istPruefung(art)) return l;
+  if (art === 'daten') {
+    const B = 'Besichtigen', kabel = (E.netzleitungen ?? []).flatMap((x) => datenkabel(E, x) ?? []), cu = kabel.filter((k) => !k.lwl), lwl = kabel.length > cu.length;
+    neu(B, 'd-verlegung', 'Leitungen sind ohne Knick, Quetschung oder zu enge Biegung verlegt und zugentlastet');
+    neu(B, 'd-trennung', 'Abstand oder Trennung zu Stromleitungen ist eingehalten', cu.length > 0);
+    neu(B, 'd-auflegen', 'Adern sind auf Dosen und Patchfeldern nach demselben Schema aufgelegt', cu.length > 0);
+    neu(B, 'd-schirm', 'Schirm ist an beiden Enden aufgelegt, Patchfelder liegen am Potentialausgleich', cu.some((k) => k.schirm && k.schirm !== 'utp'));
+    neu(B, 'd-faser', 'Glasfaserstecker sind sauber und mit Schutzkappen versehen, Fasern sicher abgelegt', lwl);
+    neu(B, 'd-beschriftung', 'Dosen, Leitungen und Ports sind beschriftet wie im Plan');
+    return l;
+  }
+  if (!mitKreisen(art)) return l;
   const wieder = art === 'wiederholung';
   const B = 'Besichtigen', P = 'Erproben', bad = E.labels.some((x) => x.art === 'bad' || /\bbad|dusch|\bwc\b/i.test(x.name)), motor = E.devs.some((d) => d.t === 'big' && d.motor), fi = p.verteiler.some((v) => v.gruppen.some((g) => g.fi));
   neu(B, 'w-zustand', 'Keine Schäden, Verfärbungen durch Wärme, Feuchtigkeit oder starke Verschmutzung', wieder);
@@ -148,9 +160,10 @@ export function inhaltSumme(S: Projekt, x: Protokoll, r: Regeln): string {
   return sha256(JSON.stringify(kanonisch([rest, inhalt, r])));
 }
 
-export interface ProtokollStand { fehlt: string[]; punkte: Punkt[]; kreise: Kreiszeile[]; meldungen: Map<number, Meldung[]>; ungueltig: string[] }
+export interface ProtokollStand { fehlt: string[]; punkte: Punkt[]; kreise: Kreiszeile[]; meldungen: Map<number, Meldung[]>; ungueltig: string[]; strecken: Strecke[]; datenmeldungen: Map<string, Meldung[]> }
 export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regeln, heute = x.datum): ProtokollStand {
-  const punkte = pruefpunkte(S, p, x.art), alle = istPruefung(x.art) ? kreiszeilen(S, p, r) : [], kreise = alle.filter((k) => x.kreise?.includes(k.wurzel)), fehlt: string[] = [], meldungen = new Map<number, Meldung[]>();
+  const punkte = pruefpunkte(S, p, x.art), alle = mitKreisen(x.art) ? kreiszeilen(S, p, r) : [], kreise = alle.filter((k) => x.kreise?.includes(k.wurzel)), fehlt: string[] = [], meldungen = new Map<number, Meldung[]>(), datenmeldungen = new Map<string, Meldung[]>();
+  const alleStrecken = x.art === 'daten' ? strecken(S, r) : [], gemessen = alleStrecken.filter((k) => x.strecken?.includes(k.k));
   for (const f of FELDER[x.art]) if (f.pflicht && (f.werte ? !f.werte.some((w) => w[0] === x.angaben[f.k]) : !x.angaben[f.k]?.trim())) fehlt.push(f.name);
   for (const q of punkte) {
     const e = x.punkte[q.k];
@@ -160,8 +173,10 @@ export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regel
   const maengel = (x.maengel ?? []).filter((m) => m.text.trim());
   if (x.art === 'arbeit' && x.angaben.urteil === 'frei' && punkte.some((q) => x.punkte[q.k]?.e === 'mangel')) fehlt.push('Mit einem Mangel in der Liste darf die Arbeit nicht beginnen');
   if (istPruefung(x.art)) {
-    if (!kreise.length) fehlt.push('Mindestens ein geprüfter Stromkreis');
-    if (kreise.length < alle.length && !x.angaben.nichtGeprueft?.trim()) fehlt.push('Was nicht geprüft wurde');
+    if (mitKreisen(x.art) && !kreise.length) fehlt.push('Mindestens ein geprüfter Stromkreis');
+    if (x.art === 'daten' && !gemessen.length) fehlt.push('Mindestens eine gemessene Strecke');
+    if ((kreise.length < alle.length || gemessen.length < alleStrecken.length) && !x.angaben.nichtGeprueft?.trim()) fehlt.push(x.art === 'daten' ? 'Was nicht gemessen wurde' : 'Was nicht geprüft wurde');
+    if (gemessen.some((k) => k.lwl) && !x.angaben.wellenlaenge?.trim()) fehlt.push('Glasfaser: Wellenlängen der Messung');
     if (!x.messgeraete?.length) fehlt.push('Verwendetes Messgerät');
     for (const k of kreise) {
       const m = x.messung?.[k.wurzel], leer = messfelder(k).filter((g) => m?.werte[g] == null).map((g) => MESSUNGEN[g].name), ms = messungPruefen(k, m, r);
@@ -172,7 +187,16 @@ export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regel
         else if (ms.length) fehlt.push(`Stromkreis ${k.nr}: Bemerkung zur Abweichung`);
       }
     }
-    if (x.angaben.urteil === 'ohne' && Object.values(x.punkte).some((q) => q.e === 'mangel')) fehlt.push('Das Ergebnis „keine Mängel“ passt nicht zu einem Prüfpunkt mit Mangel');
+    for (const k of gemessen) {
+      const m = x.messung?.[k.k], leer = streckeFehlt(k, m), ms = streckeBewerten(k, m);
+      datenmeldungen.set(k.k, ms);
+      if (!m?.grund?.trim()) {
+        if (leer.length) fehlt.push(`Strecke ${k.nr}: ${leer.join(', ')}, oder eine Begründung`);
+        else if (ms.length) fehlt.push(`Strecke ${k.nr}: Bemerkung zur Abweichung`);
+      }
+    }
+    if (x.art === 'daten' && x.angaben.urteil === 'ohne' && [...datenmeldungen.values()].flat().some((m) => m.stufe === 'unzulaessig')) fehlt.push('Das Ergebnis „in Ordnung“ passt nicht zu einer Strecke mit Fehler');
+    if (x.angaben.urteil === 'ohne' && Object.values(x.punkte).some((q) => q.e === 'mangel')) fehlt.push('Das Ergebnis ohne Mängel passt nicht zu einem Prüfpunkt mit Mangel');
   }
   if ((istPruefung(x.art) || x.art === 'abnahme') && ['mangel', 'eingeschraenkt'].includes(x.angaben.urteil) && !maengel.length) fehlt.push('Beschreibung der Mängel');
   if (x.korrektur && !x.korrektur.grund.trim()) fehlt.push('Grund der Korrektur');
@@ -186,7 +210,7 @@ export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regel
     const da = x.unterschriften?.find((v) => v.k === u.k);
     if (!da) fehlt.push(`Unterschrift: ${u.name}`); else if (ungueltig.includes(u.k)) fehlt.push(`Neue Unterschrift, der Inhalt wurde geändert: ${u.name}`);
   }
-  return { fehlt, punkte, kreise, meldungen, ungueltig };
+  return { fehlt, punkte, kreise, meldungen, ungueltig, strecken: gemessen, datenmeldungen };
 }
 
 export const allesRechnen = (S: Projekt, r: Regeln) => { const E = ergebnisProjekt(S); return projektPruefen(E, wegeBerechnen(E), stromkreiseBilden(E), r); };

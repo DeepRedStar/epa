@@ -69,6 +69,7 @@ npm run dev
 | 25 | [Seite für eigene Grenzwerte](docs/grenzwerte.md) | fertig, nur mit eigenem Server |
 | 26 | [Smart-Home-Systeme](docs/schaltungen.md#systeme), Prüferlaubnis für Meister | fertig |
 | 27 | [Datennetz mit Kupfer, Glasfaser und Patchfeldern](docs/datennetz.md#leitungen-dosen-und-patchfelder) | fertig, mit Platzhalterwerten |
+| 28 | [Messprotokoll für Datenleitungen](docs/protokolle.md#messprotokoll-datennetz) | fertig, Abschluss erst mit echten Regelwerten |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

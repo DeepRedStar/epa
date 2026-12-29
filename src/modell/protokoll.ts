@@ -9,10 +9,13 @@ export const PROTOKOLLE: Record<ProtokollArt, { name: string; zweck: string }> =
   abnahme: { name: 'Abnahmeprotokoll', zweck: 'Der Auftraggeber nimmt die Leistung an, mit Mängeln und Vorbehalten' },
   uebergabe: { name: 'Übergabebericht', zweck: 'Unterlagen und Einweisung' },
   bestand: { name: 'Bestandsaufnahme', zweck: 'Hält den vorgefundenen Zustand mit Datum fest' },
+  daten: { name: 'Messprotokoll Datennetz', zweck: 'Messwerte jeder Datenleitung aus Kupfer und Glasfaser' },
 };
 
 /** Mit Messwerten; nur Prüfer schließen sie ab, und nur mit freigegebener Regeldatei */
-export const istPruefung = (a: ProtokollArt) => a === 'pruefung' || a === 'wiederholung';
+export const istPruefung = (a: ProtokollArt) => mitKreisen(a) || a === 'daten';
+/** Misst Stromkreise, nicht Datenleitungen */
+export const mitKreisen = (a: ProtokollArt) => a === 'pruefung' || a === 'wiederholung';
 
 export interface FeldInfo { k: string; name: string; art?: 'lang' | 'datum' | 'wahl'; pflicht?: true; werte?: [string, string][] }
 const KOPF: FeldInfo[] = [{ k: 'auftraggeber', name: 'Auftraggeber', pflicht: true }, { k: 'ort', name: 'Ort der Anlage', pflicht: true }];
@@ -50,6 +53,14 @@ export const FELDER: Record<ProtokollArt, FeldInfo[]> = {
   ],
   uebergabe: [...KOPF, { k: 'teilnehmer', name: 'Eingewiesene Personen' }, { k: 'bemerkung', name: 'Bemerkungen', art: 'lang' }],
   bestand: [...KOPF, { k: 'umfang', name: 'Nicht zugänglich oder nicht aufgenommen', art: 'lang' }, { k: 'bemerkung', name: 'Bemerkungen', art: 'lang' }],
+  daten: [
+    ...KOPF,
+    { k: 'grundlage', name: 'Messnorm mit Ausgabe', pflicht: true },
+    { k: 'klasse', name: 'Gemessen als Kategorie oder Klasse', pflicht: true },
+    { k: 'wellenlaenge', name: 'Glasfaser: Wellenlängen der Messung' },
+    { k: 'nichtGeprueft', name: 'Nicht gemessen wurde', art: 'lang' },
+    { k: 'urteil', name: 'Ergebnis', art: 'wahl', pflicht: true, werte: [['ohne', 'Alle gemessenen Strecken in Ordnung'], ['mangel', 'Mängel festgestellt']] },
+  ],
 };
 
 /** Wer unterschreibt */
@@ -60,6 +71,7 @@ export const UNTERSCHRIFTEN: Record<ProtokollArt, { k: string; name: string; qua
   abnahme: [{ k: 'auftraggeber', name: 'Auftraggeber' }, { k: 'betrieb', name: 'Elektrobetrieb' }],
   uebergabe: [{ k: 'auftraggeber', name: 'Auftraggeber' }, { k: 'betrieb', name: 'Elektrobetrieb' }],
   bestand: [{ k: 'betrieb', name: 'Aufgenommen von' }],
+  daten: [{ k: 'pruefer', name: 'Prüfende Person', quali: true }],
 };
 
 export type Messgroesse = 'schutzleiter' | 'isolation' | 'schleife' | 'kurzschluss' | 'fiZeit' | 'fiStrom' | 'spannungsfall';
@@ -72,13 +84,20 @@ export const MESSUNGEN: Record<Messgroesse, { name: string; einheit: string; kur
   fiStrom: { name: 'FI, Auslösestrom', einheit: 'mA', kurz: 'FI I' },
   spannungsfall: { name: 'Spannungsfall', einheit: '%', kurz: 'ΔU' },
 };
+export type Datengroesse = 'laenge' | 'reserve' | 'daempfung1' | 'daempfung2';
+export const DATENMESSUNGEN: Record<Datengroesse, { name: string; einheit: string }> = {
+  laenge: { name: 'Länge', einheit: 'm' }, reserve: { name: 'Kleinste Reserve', einheit: 'dB' },
+  daempfung1: { name: 'Dämpfung Faser 1', einheit: 'dB' }, daempfung2: { name: 'Dämpfung Faser 2', einheit: 'dB' },
+};
+export const VERDRAHTUNG = { ok: 'In Ordnung', fehler: 'Fehler' } as const;
+export const GERAETEURTEIL = { ok: 'Bestanden', mangel: 'Nicht bestanden', ohne: 'Nur Verdrahtung geprüft' } as const;
 export const DREHFELD = { rechts: 'rechts', links: 'links' } as const;
 export const ERGEBNISSE = { ok: 'In Ordnung', mangel: 'Mangel', entfaellt: 'Entfällt' } as const;
 
-export function protokollAnlegen(S: Projekt, art: ProtokollArt, kreise: number[], heute: string): Protokoll {
+export function protokollAnlegen(S: Projekt, art: ProtokollArt, kreise: number[], heute: string, strecken: string[] = []): Protokoll {
   const angaben: Record<string, string> = { ...(S.kunde ? { auftraggeber: S.kunde } : {}), ...(S.adresse ? { ort: S.adresse } : {}) };
   if (art === 'pruefung') angaben.anlass = !S.art ? 'neu' : S.art === 'aenderung' || S.art === 'sanierung' ? 'aenderung' : 'erweiterung';
-  const p: Protokoll = { id: neueId(S), art, datum: heute, angaben, punkte: {}, ...(istPruefung(art) ? { kreise } : {}) };
+  const p: Protokoll = { id: neueId(S), art, datum: heute, angaben, punkte: {}, ...(mitKreisen(art) ? { kreise } : art === 'daten' ? { strecken } : {}) };
   (S.protokolle ??= []).push(p);
   return p;
 }
