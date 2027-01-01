@@ -1,5 +1,17 @@
 # Kabelmanagement
 
+## Leitungen von Hand führen
+
+Die App verlegt jede Leitung auf dem kürzesten Weg. Im Schritt „Leitungen“ lässt sich das ändern:
+
+- **Verbinden:** mit dem Werkzeug „Leitung“ zwei Geräte nacheinander antippen.
+- **Verschieben:** Leitung antippen und an eine andere Wand ziehen. Es entsteht ein Punkt, über den sie läuft, oben oder unten an
+  der Wand. Mehrere Punkte sind möglich. „Wieder selbsttätig führen“ entfernt sie.
+- **Umhängen:** Ein Ende an ein anderes Gerät legen. Kabelnummer und Vorgaben bleiben, der gezogene Verlauf entfällt.
+
+Auch von Hand geführte Leitungen laufen nur waagerecht und senkrecht. Vorhandene Leitungen lassen sich nicht verschieben.
+„Neu verlegen“ verwirft auch die von Hand geführten.
+
 ## Kabelnummern und Kabelliste
 
 Jede Leitung bekommt eine Nummer: `W3` ist die Leitung von Stromkreis 3, bei mehreren `W3.1`, `W3.2` und so weiter. Im Netz

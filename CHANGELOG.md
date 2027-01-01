@@ -2,6 +2,24 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.41.0 – 2027-01-01
+
+Bauform der Wände, Steckdosen mit eigenem Stromkreis, Leitungen von Hand führen
+
+### Neu
+
+- Bauform je Wand: Mauerwerk, Beton, Hohlraum, Holzständer, Vorwand oder auf Putz, dazu „Tragende Wand“. Auf alle Außen- oder Innenwände übertragbar
+- Die Bauform bestimmt Schlitze, Art der Gerätedosen und die voreingestellte Verlegeart
+- Schlitze in tragenden Wänden als eigene Spalte
+- Aus einer Mehrfachsteckdose die linke oder rechte abtrennen und mit eigenem Stromkreis versorgen, der Rahmen bleibt
+- „Eigener Stromkreis“ auch für einzelne Steckdosen
+- Leitungen im Plan an eine andere Wand ziehen, mit mehreren Punkten, oben oder unten an der Wand
+- Ende einer Leitung an ein anderes Gerät umhängen.
+
+### Geändert
+
+- Mehrfachsteckdosen zählen im Stromkreis als ein Anschluss, weil sie gebrückt sind. Bisher zählte jeder Einsatz.
+
 ## 0.40.0 – 2027-01-01
 
 Baustelle: was ein Elektromeister zwischen Planung und Prüfung braucht

@@ -25,6 +25,8 @@ export interface Weg {
   kanten: Kante[];
   /** Davon im Erdreich in m; fehlt, wenn die Leitung nur im Haus läuft */
   erd?: number;
+  /** Der von Hand gezogene Weg ist nicht erreichbar, gezeigt wird der kürzeste */
+  ohneVia?: true;
 }
 
 interface Knoten { p: Punkt3; g: number }
@@ -58,8 +60,9 @@ function graphBauen(S: Projekt): Graph {
     const boden = lagen.get(f.id)!;
     const erreicht = steig.flatMap((r) => { const n = steigAnschluss(S, r, f.id); return n ? [{ r, n }] : []; });
     const F = geschossSicht(S, f.id), trassen = (F.trassen ?? []).map((t) => ({ t, enden: trassenEnden(F, t) }));
+    const vonHand = S.cables.flatMap((c) => c.via ?? []).flatMap((v) => { const w = F.walls.find((x) => x.id === v.w); return w ? [{ ...auf(w, anStelle(w, v.s)), s: v.s }] : []; });
     const imGarten = new Set(trassen.flatMap((x) => x.enden.flatMap((e) => (e && 'leuchte' in e ? [e.leuchte.id] : []))));
-    geschossBauen(F, f, boden, [...erreicht.map((x) => x.n), ...trassen.flatMap((x) => x.enden.flatMap((e) => (e && 'wand' in e ? [e.wand] : [])))], imGarten, { knoten, kante });
+    geschossBauen(F, f, boden, [...vonHand, ...erreicht.map((x) => x.n), ...trassen.flatMap((x) => x.enden.flatMap((e) => (e && 'wand' in e ? [e.wand] : [])))], imGarten, { knoten, kante });
     for (const { t, enden } of trassen) {
       const tk = (p: Punkt) => `T${f.id}:${key(p)}`, z = boden - (t.tiefe ?? TIEFE);
       for (const [i, p] of [t.a, t.b].entries()) {
@@ -211,9 +214,22 @@ function wegSuchen({ nachbarn, punkte, ecken }: Graph, a: string, b: string): We
   return { pts, g, l: kanten.reduce((s, x) => s + x.l, 0), kanten, ...(erd ? { erd } : {}) };
 }
 
+/** Teilstücke hintereinander; gemeinsame Punkte zählen einmal */
+const verketten = (l: Weg[]): Weg => {
+  const erd = l.reduce((s, t) => s + (t.erd ?? 0), 0);
+  return { pts: l.flatMap((t, i) => t.pts.slice(i ? 1 : 0)), g: l.flatMap((t, i) => t.g.slice(i ? 1 : 0)), l: l.reduce((s, t) => s + t.l, 0), kanten: l.flatMap((t) => t.kanten), ...(erd ? { erd } : {}) };
+};
 export function wegeBerechnen(S: Projekt): Map<number, Weg | null> {
   const g = graphBauen(S);
-  return new Map(S.cables.map((c) => [c.id, wegSuchen(g, 'D' + c.a, 'D' + c.b)]));
+  return new Map(S.cables.map((c) => {
+    const ziele = (c.via ?? []).flatMap((v) => { const w = wand(S, v.w); return w ? [`${v.z === 'o' ? 'U' : 'L'}${w.g}:${key(anStelle(w, v.s))}`] : []; });
+    const direkt = () => wegSuchen(g, 'D' + c.a, 'D' + c.b);
+    if (!ziele.length) return [c.id, direkt()];
+    const orte = ['D' + c.a, ...ziele, 'D' + c.b].filter((k, i, l) => k !== l[i - 1]), teile = orte.slice(1).map((k, i) => (g.punkte.has(k) ? wegSuchen(g, orte[i], k) : null));
+    if (teile.every((t) => t != null)) return [c.id, verketten(teile)];
+    const weg = direkt();
+    return [c.id, weg && { ...weg, ohneVia: true }];
+  }));
 }
 
 export const keinWegText = (S: Projekt, c: Leitung) => {

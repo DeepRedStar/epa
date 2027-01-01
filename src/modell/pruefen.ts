@@ -4,6 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
+import type { Bauform } from './typen';
 import type { Tageseintrag } from './typen';
 import type { Faser, Netzkabel, Schirm } from './typen';
 import { DOSENKAT, FASERN, LEITUNGSKAT, SCHIRME } from './datennetz';
@@ -31,7 +32,7 @@ const punkt = (v: unknown, was: string): Punkt => (Array.isArray(v) && v.length 
 const optional = <K extends string, T>(o: Obj, k: K, f: (v: unknown) => T): { [P in K]?: T } => (o[k] == null ? {} : ({ [k]: f(o[k]) } as { [P in K]?: T }));
 
 const wandLesen = (x: unknown): Wand => {
-  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)), ...optional(o, 'bau', (v) => einer(v, ['neu', 'abbruch'] as const, 'Wand')), ...(o.brand === true ? { brand: true as const } : {}) };
+  const o = obj(x, 'Wand'), w = { id: ganz(o.id, 'Wand'), g: ganz(o.g, 'Wand'), a: punkt(o.a, 'Wand'), b: punkt(o.b, 'Wand'), ...optional(o, 't', (v) => zahl(v, 'Wanddicke', 0.01, 2)), ...optional(o, 'bau', (v) => einer(v, ['neu', 'abbruch'] as const, 'Wand')), ...(o.brand === true ? { brand: true as const } : {}), ...optional(o, 'bauform', (v) => einer<Bauform>(v, ['mauer', 'beton', 'hohl', 'holz', 'vorwand', 'auf'], 'Wand')), ...(o.tragend === true ? { tragend: true as const } : {}) };
   return Math.hypot(w.a[0] - w.b[0], w.a[1] - w.b[1]) > 0 ? w : fehler('Wand ohne Länge');
 };
 const hoehenLesen = (v: unknown): [number, number] => {
@@ -113,7 +114,7 @@ const vorgabenLesen = (x: unknown): KreisVorgaben => {
 };
 const leitungLesen = (x: unknown): Leitung => {
   const o = obj(x, 'Leitung');
-  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'nr', (v) => text(v, 'Leitung', 20)), ...optional(o, 'kreis', vorgabenLesen), ...statusLesen(o) };
+  return { id: ganz(o.id, 'Leitung'), a: ganz(o.a, 'Leitung'), b: ganz(o.b, 'Leitung'), ...optional(o, 'nr', (v) => text(v, 'Leitung', 20)), ...optional(o, 'kreis', vorgabenLesen), ...optional(o, 'via', (v) => liste(v, 'Leitung', (x) => { const q = obj(x, 'Leitung'); return { w: ganz(q.w, 'Leitung'), s: zahl(q.s, 'Leitung', 0), z: einer(q.z, ['o', 'u'] as const, 'Leitung') }; }, 20)), ...statusLesen(o) };
 };
 const rechteckLesen = (v: unknown): Rechteck => {
   const r = liste(v, 'Raum', (z) => zahl(z, 'Raum'), 4);

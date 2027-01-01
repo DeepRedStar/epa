@@ -8,7 +8,7 @@ import { raumVon } from '../modell/raeume';
 import { leiterBedarf } from '../modell/schaltung';
 import type { Stromkreise, Weg } from '../modell/leitungswege';
 import type { Baustatus, Durchgang, Kanal, Projekt } from '../modell/typen';
-import { STANDARD, type Pruefung } from './pruefung';
+import type { Pruefung } from './pruefung';
 import type { Regeln } from './regeln';
 import { passt, schlimmste, zahlText as z, type Meldung, type Stufe } from './stromkreis';
 
@@ -54,7 +54,7 @@ export function kabelPlanen(S: Projekt, wege: Map<number, Weg | null>, kreise: S
     const d = q && t && adern.length ? adern.map((n) => t.durchmesser[`${n}x${q.A}`]) : [];
     return {
       id: c.id, nr: nummern.get(c.id)!, typen: q ? adern.map((n) => `${w?.erd ? 'Erdkabel' : 'Mantelleitung'} ${n} × ${k(q.A)} mm²`) : ['noch offen'],
-      von: ortVon(S, a?.von ?? c.a), nach: ortVon(S, a?.nach ?? c.b), l: w?.l ?? null, verlegeart: q ? S.cables.find((x) => x.id === q.kreis.wurzel)!.kreis?.verlegeart ?? STANDARD.verlegeart : '', ...(nr == null ? {} : { kreis: nr }), ...(c.status ? { status: c.status } : {}),
+      von: ortVon(S, a?.von ?? c.a), nach: ortVon(S, a?.nach ?? c.b), l: w?.l ?? null, verlegeart: q ? q.bedingungen.verlegeart : '', ...(nr == null ? {} : { kreis: nr }), ...(c.status ? { status: c.status } : {}),
       // Mehrere Leitungen nebeneinander zählen wie eine mit gleicher Fläche
       d: d.length && d.every((x) => x != null) ? Math.sqrt(d.reduce((s, x) => s + x! * x!, 0)) : null,
     };

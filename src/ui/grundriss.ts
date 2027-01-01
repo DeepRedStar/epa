@@ -1,4 +1,5 @@
 /** Zeichenbausteine des Grundrisses in Metern, gemeinsam für Bildschirm und Ausdruck. */
+import { bauformVon } from '../modell/bauform';
 import { alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ } from '../modell/netz';
 import type { NetzArt } from '../modell/typen';
 import type { Blick } from '../modell/bestand';
@@ -101,6 +102,8 @@ export function waendeSvg(S: Projekt, sel: number | null = null) {
   const waende = (c: string, t: number) => S.walls.map((v) =>
     `<path d="M${v.a}L${v.b}" stroke="${sel === v.id ? 'var(--acc)' : c}" stroke-width="${dicke(v) + t}" stroke-linecap="square"/>`).join('');
   let h = waende('var(--ink)', 0.05) + waende('var(--wall)', -0.01)
+    // Tragend dunkel gefüllt, Hohlräume und Holzständer mit gestrichelter Mittellinie
+    + S.walls.map((v) => (v.tragend ? `<path d="M${v.a}L${v.b}" stroke="var(--mute)" stroke-width="${dicke(v) - 0.01}" stroke-linecap="square" pointer-events="none"/>` : '') + (bauformVon(v).dose === 'hohlwand' ? `<path d="M${v.a}L${v.b}" stroke="var(--ink)" stroke-width=".02" stroke-dasharray=".12 .08" pointer-events="none"/>` : '')).join('')
     + S.walls.map((v) => (v.bau ? `<path d="M${v.a}L${v.b}" stroke="${BAUFARBE[v.bau]}" stroke-width="${dicke(v) - 0.01}"${v.bau === 'abbruch' ? ' stroke-dasharray=".18 .1"' : ' stroke-linecap="square"'}/>` : '')).join('');
   for (const o of S.opens) {
     const v = wand(S, o.w)!, u = richtung(v), a = anStelle(v, o.s - o.l / 2), b = anStelle(v, o.s + o.l / 2), c = sel === o.id ? 'var(--acc)' : 'var(--ink)';

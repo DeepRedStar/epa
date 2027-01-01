@@ -84,6 +84,7 @@ npm run dev
 | 31 | [Zusammengefasste Stromkreise, Anzahl der FI, Selektivität](docs/verteiler.md) | fertig, Platzhalterwerte |
 | 32 | Leitungen nur waagerecht und senkrecht, Höhen der Steckdosen je Projekt | fertig |
 | 33 | [Baustelle: Wandansichten, Schlitze, Beschriftung, Bautagebuch](docs/baustelle.md) | fertig |
+| 34 | [Bauform der Wände, Steckdosen mit eigenem Stromkreis](docs/baustelle.md), [Leitungen von Hand führen](docs/kabel.md#leitungen-von-hand-führen) | fertig |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

@@ -31,7 +31,14 @@ export interface Wand {
   bau?: 'neu' | 'abbruch';
   /** Brandwand oder Wohnungstrennwand: Durchführungen brauchen ein Brandschott */
   brand?: true;
+  /** Ohne Angabe Mauerwerk, siehe `bauform.ts` */
+  bauform?: Bauform;
+  /** Trägt Lasten: Schlitze und Durchbrüche nur nach Rücksprache mit der Tragwerksplanung */
+  tragend?: true;
 }
+export type Bauform = 'mauer' | 'beton' | 'hohl' | 'holz' | 'vorwand' | 'auf';
+/** Stelle, über die eine Leitung von Hand geführt ist: Wand, Abstand vom Wandanfang, obere oder untere Installationszone */
+export interface Wegpunkt { w: number; s: number; z: 'o' | 'u' }
 
 export interface Oeffnung {
   id: number;
@@ -236,6 +243,8 @@ export interface Leitung {
   nr?: string;
   /** Nur an der ersten Leitung ab Verteiler: Vorgaben für den ganzen Stromkreis */
   kreis?: KreisVorgaben;
+  /** Von Hand gezogener Weg, in der Reihenfolge von a nach b */
+  via?: Wegpunkt[];
 }
 
 export type SchaltungsArt = 'aus' | 'wechsel' | 'kreuz' | 'stromstoss' | 'treppe' | 'uhr' | 'jalousie';

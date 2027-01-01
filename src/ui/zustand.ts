@@ -27,7 +27,7 @@ export interface Konto { id?: string; name: string; email?: string; rolle?: 'adm
 export type Ziehen =
   | { k: 'room' | 'wall'; p: Punkt; q: Punkt }
   | { k: 'pan'; x: number; y: number; cx: number; cy: number }
-  | { k: 'move'; id: number; s0: string; x: number; y: number; on?: boolean };
+  | { k: 'move'; id: number; s0: string; x: number; y: number; on?: boolean; griff?: { i: number; neu: boolean; zone: 'o' | 'u' } };
 
 export type VorlagenDatei = { src: string } | { layers: Ebenen };
 
@@ -62,6 +62,8 @@ export const z = {
   sel: null as number | null,
   /** Erstes Gerät beim Leitungziehen */
   from: null as number | null,
+  /** Leitung, deren Ende beim nächsten Antippen an ein anderes Gerät kommt */
+  umhaengen: null as { id: number; ende: 'a' | 'b' } | null,
   /** Schaltgruppe, die das Werkzeug „Schaltung“ gerade zusammenstellt */
   gruppe: null as number | null,
   /** Punkte für den Maßstab */

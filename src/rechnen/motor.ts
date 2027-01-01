@@ -1,5 +1,4 @@
 /** Motoren: aufgenommene Leistung aus dem Typenschild und Prüfung des Anlaufs. */
-import { einsaetze } from '../modell/projekt';
 import { energieVon } from '../modell/energie';
 import { motorVon } from '../modell/grossgeraete';
 import type { Geraet, Kennlinie } from '../modell/typen';
@@ -14,8 +13,7 @@ export const KENNLINIEN: Kennlinie[] = ['B', 'C', 'D'];
  */
 export function aufnahme(d: Geraet, r: Regeln): number | undefined {
   const m = motorVon(d), stab = energieVon(d)?.heizstab ?? 0;
-  // Ohne eingetragene Leistung zählt die Annahme für jede Steckdose im Rahmen
-  if (!m) return d.p == null ? (einsaetze(d) > 1 ? einsaetze(d) * r.annahmeLeistung.socket : undefined) : d.p + stab;
+  if (!m) return d.p == null ? undefined : d.p + stab;
   if (m.I != null) return (d.ph === 3 ? Math.sqrt(3) * r.spannung.dreiphasig : (d.ph ?? 1) * r.spannung.einphasig) * m.I * (d.cos ?? 1) + stab;
   return d.p == null ? undefined : d.p / (m.eta ?? 1) + stab;
 }

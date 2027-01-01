@@ -1,4 +1,5 @@
 /** Verbindet Geräte selbsttätig, je nach Klemmstelle von Gerät zu Gerät oder über Abzweigdosen. */
+import { MODUL } from './rahmen';
 import type { Geraet, Projekt, Punkt, Schaltgruppe, WandGeraet } from './typen';
 import { abstand, anStelle } from './geometrie';
 import { geschoss, geschossVon } from './geschosse';
@@ -79,7 +80,7 @@ function aufteilen(S: Projekt, teile: Teil[], g?: Kreisgrenzen): Teil[][] {
   if (!g) return [teile];
   const zaehlen = (l: Teil[]) => {
     const d = l.flatMap((x) => x.ids).map((id) => geraet(S, id)!);
-    return [d.reduce((s, x) => s + (x.t === 'socket' ? einsaetze(x) : 0), 0) / g.steckdosen, d.filter((x) => x.t === 'lamp').length / g.leuchten, d.reduce((s, x) => s + (x.t === 'socket' || x.t === 'lamp' ? x.p ?? g.annahme[x.t] * einsaetze(x) : 0), 0) / g.leistung];
+    return [d.filter((x) => x.t === 'socket').length / g.steckdosen, d.filter((x) => x.t === 'lamp').length / g.leuchten, d.reduce((s, x) => s + (x.t === 'socket' || x.t === 'lamp' ? x.p ?? g.annahme[x.t] : 0), 0) / g.leistung];
   };
   const n = Math.max(1, ...zaehlen(teile).map((x) => Math.ceil(x - 1e-9))), r: Teil[][] = [[]], ziel = Math.max(...zaehlen(teile)) / n;
   for (const x of teile) {
@@ -100,10 +101,7 @@ export function offeneAnschliessen(S: Projekt, grenzen?: Kreisgrenzen) {
   if (!b) return;
   for (const d of S.devs) if (d.t === 'sub') leitung(S, b.id, d.id);
   const orte = S.devs.filter(istVerteiler), dosen = S.klemmen === 'abzweig';
-  const quelle = (id: number) => {
-    const d = geraet(S, id)!, g = geschossVon(S, d);
-    return orte.filter((o) => geschossVon(S, o) === g).sort((x, y) => entfernung(S, x, d) - entfernung(S, y, d))[0] ?? b;
-  };
+  const quelle = (id: number) => naechsterVerteiler(S, id, orte) ?? b;
   const speisen = (id: number) => { if (!verbunden(S, b.id, id)) leitung(S, quelle(id).id, id); };
   const sammlung = new Map<string, Teil[]>();
   const sammeln = (teil: Teil) => {
@@ -134,7 +132,8 @@ export function offeneAnschliessen(S: Projekt, grenzen?: Kreisgrenzen) {
   const versorgt = new Set([...sammlung.values()].flatMap((l) => l.flatMap((x) => x.ids)));
   for (const d of [...S.devs]) {
     if (istVerteiler(d) || versorgt.has(d.id) || ohneNetz(S, d) || verbunden(S, b.id, d.id)) continue;
-    if (d.t === 'socket' || d.t === 'lamp' || d.t === 'switch') sammeln({ ids: [d.id], kopf: d.id });
+    if (d.t === 'socket' && d.eigen) speisen(d.id);
+    else if (d.t === 'socket' || d.t === 'lamp' || d.t === 'switch') sammeln({ ids: [d.id], kopf: d.id });
     else if (d.t !== 'dose') speisen(d.id);
   }
   for (const [k, teile] of sammlung) {
@@ -170,6 +169,47 @@ function einschleifen(S: Projekt, teile: Teil[], dosen: boolean, speisen: (id: n
     else if (vor !== kopf) leitung(S, vor, kopf);
     vor = kopf;
   }
+}
+
+const naechsterVerteiler = (S: Projekt, id: number, orte = S.devs.filter(istVerteiler)) => {
+  const d = geraet(S, id)!, g = geschossVon(S, d);
+  return orte.filter((o) => geschossVon(S, o) === g).sort((x, y) => entfernung(S, x, d) - entfernung(S, y, d))[0];
+};
+
+/**
+ * Gibt einer Steckdose ihren eigenen Stromkreis: Sie kommt aus der bisherigen Reihe heraus, die Nachbarn bleiben verbunden, und
+ * bekommt eine Leitung zum Verteiler. Vorhandene Leitungen rührt die App nicht an, dann ist das Ergebnis `false`.
+ */
+export function eigenerKreis(S: Projekt, id: number): boolean {
+  const d = geraet(S, id), haupt = verteiler(S);
+  if (d?.t !== 'socket') return false;
+  const eigene = S.cables.filter((c) => c.a === id || c.b === id);
+  if (eigene.some((c) => c.status)) return false;
+  d.eigen = true;
+  if (!haupt) return true;
+  const nachbarn = eigene.map((c) => (c.a === id ? c.b : c.a));
+  S.cables = S.cables.filter((c) => !eigene.includes(c));
+  // Zuerst der Nachbar, der noch am Verteiler hängt
+  nachbarn.sort((x, y) => +verbunden(S, haupt.id, y) - +verbunden(S, haupt.id, x));
+  const quelle = (naechsterVerteiler(S, id) ?? haupt).id;
+  for (const n of nachbarn.slice(1)) leitung(S, nachbarn[0], n);
+  // Die Vorgaben des alten Stromkreises gelten weiter für den Rest
+  const wurzel = eigene.find((c) => c.kreis), neu = wurzel && nachbarn.length > 1 && istVerteiler(geraet(S, nachbarn[0])!) ? S.cables.find((c) => c.a === nachbarn[0] && c.b === nachbarn[1]) : undefined;
+  if (neu) neu.kreis = wurzel!.kreis;
+  if (!S.cables.some((c) => [c.a, c.b].includes(id) && [c.a, c.b].includes(quelle))) S.cables.push({ id: neueId(S), a: quelle, b: id });
+  return true;
+}
+/** Nimmt aus einer Mehrfachsteckdose die linke oder rechte heraus. Sie bleibt im selben Rahmen und bekommt einen eigenen Stromkreis. */
+export function einsatzAbtrennen(S: Projekt, id: number, seite: 'links' | 'rechts'): number | null {
+  const d = geraet(S, id);
+  if (d?.t !== 'socket' || d.status || einsaetze(d) < 2) return null;
+  // Von der Seite d = 1 aus gesehen läuft die Wand von links nach rechts
+  const n = einsaetze(d), v = (seite === 'rechts' ? 1 : -1) * d.d, neu: WandGeraet = { id: neueId(S), t: 'socket', w: d.w, s: d.s + (v * (n - 1) * MODUL) / 2, d: d.d, h: d.h, ...(d.ip ? { ip: d.ip } : {}) };
+  S.devs.push(neu);
+  d.s -= (v * MODUL) / 2;
+  if (n > 2) d.fach = n - 1; else delete d.fach;
+  eigenerKreis(S, neu.id);
+  return neu.id;
 }
 
 /** Verwirft alle Leitungen und Abzweigdosen und schließt neu an, zum Beispiel nach dem Wechsel der Klemmstelle. */

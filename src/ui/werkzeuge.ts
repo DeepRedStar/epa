@@ -101,13 +101,13 @@ export const FERTIG: Record<Schritt, () => boolean> = {
 };
 
 export function hinweisZeigen() {
-  $('hint').textContent = z.tool === 'cable' && z.from ? `Von ${geraetName(knoten(z.S, z.from)!)} zu …` : z.nurLesen ? 'Antippen zum Auswählen' : WERKZEUGE[z.tool].hinweis;
+  $('hint').textContent = z.umhaengen ? 'Neues Gerät für dieses Ende antippen' : z.tool === 'cable' && z.from ? `Von ${geraetName(knoten(z.S, z.from)!)} zu …` : z.nurLesen ? 'Antippen zum Auswählen' : WERKZEUGE[z.tool].hinweis;
   for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.t === z.tool));
 }
 
 export function werkzeugWaehlen(t: Werkzeug) {
   z.tool = t;
-  z.from = z.ptr = z.gruppe = null;
+  z.from = z.ptr = z.gruppe = z.umhaengen = null;
   if (t === 'schalt') z.sel = null;
   z.cal = [];
   hinweisZeigen();
@@ -129,7 +129,8 @@ export function schrittWaehlen(k: Schritt) {
 /** Leitung ziehen: erstes Gerät merken, beim zweiten verbinden */
 export function verbinden(d?: Geraet) {
   if (!d) return toast('Bitte ein Gerät oder den Verteiler antippen.');
-  const a = z.from;
+  const a = z.from, um = z.umhaengen;
+  if (um && a != null) return umhaengen(um, a, d);
   if (a == null || a === d.id) z.from = a == null ? d.id : null;
   else {
     z.from = null;
@@ -156,6 +157,18 @@ export function verbinden(d?: Geraet) {
   }
   zeichnen();
   hinweisZeigen();
+}
+
+/** Hängt das Ende einer Leitung an ein anderes Gerät; Nummer und Vorgaben bleiben */
+function umhaengen({ id, ende }: { id: number; ende: 'a' | 'b' }, fest: number, d: Geraet) {
+  const c = z.S.cables.find((x) => x.id === id), E = { ...z.E, cables: z.E.cables.filter((x) => x.id !== id) };
+  const nein = !c || netzgeraet(z.S, d.id) || !geraet(z.E, d.id) ? 'Hier lässt sich die Leitung nicht anschließen.' : d.id === fest ? 'Das ist schon das andere Ende dieser Leitung.'
+    : verbunden(E, fest, d.id) ? 'Diese beiden sind bereits verbunden.' : verbindungVerboten(E, fest, d.id);
+  if (nein) return toast(nein, 6000);
+  aendern(() => { c![ende] = d.id; delete c!.via; });
+  werkzeugWaehlen('select');
+  z.sel = id;
+  zeichnen();
 }
 
 export function leuchteSetzen(p: Punkt, g = z.g) {

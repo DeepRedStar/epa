@@ -130,6 +130,11 @@ export function aufraeumen(S: Projekt) {
   for (const o of S.opens) klemmen(o, o.l / 2);
   for (const d of S.devs) if (d.t !== 'lamp') klemmen(d, 0.05);
   S.cables = S.cables.filter((c) => geraet(S, c.a) && geraet(S, c.b));
+  for (const c of S.cables) if (c.via) {
+    c.via = c.via.filter((v) => wand(S, v.w));
+    for (const v of c.via) v.s = Math.max(0, Math.min(laenge(wand(S, v.w)!), v.s));
+    if (!c.via.length) delete c.via;
+  }
   gruppenAufraeumen(S);
   S.netz = S.netz?.filter((n) => n.w == null || wand(S, n.w));
   for (const n of S.netz ?? []) if (n.w != null) klemmen(n as { w: number; s: number }, 0.05);

@@ -1,4 +1,5 @@
 /** Grundriss als SVG: Darstellung und Eingabe. */
+import { wegAnfassen, wegPunkte, wegZiehen } from './wandart';
 import { ebenenSicht, zeigt } from './ebenen';
 import { KANALMASS } from '../modell/kabel';
 import { kanaeleSvg } from './grundriss';
@@ -104,7 +105,7 @@ export function planZeichnen() {
   h += S.devs.map((d) => {
     const an = sel === d.id || z.from === d.id || !!inGruppe?.includes(d.id);
     return geraetSvg(S, d, an ? 'var(--acc)' : statusStrich(d.status, z.blick)?.farbe ?? farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)'), an) + statusZeichen(S, d);
-  }).join('') + netzSvg(z.S, S, z.netzwege, g0, sel, z.from) + zeichen;
+  }).join('') + netzSvg(z.S, S, z.netzwege, g0, sel, z.from) + zeichen + wegPunkte(g0);
 
   const start = z.from && knoten(S, z.from), von = start && symbolOrt(S, start);
   const fs = 13 / k;
@@ -222,9 +223,9 @@ function druecken(e: PointerEvent) {
   const nah = tool === 'netz' ? geraetBei(p, true) : istGeraetTyp(tool) ? geraetBei(p) : undefined, vorhanden = tool === 'dose' && nah?.t !== 'dose' ? undefined : nah;
   if (tool === 'select' || vorhanden) {
     z.sel = vorhanden ? vorhanden.id : treffer(e, p);
-    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'netz' || t.k === 'steig' || t.k === 'einbauten' || (t.k === 'labels' && !t.o.r));
+    const t = finden(S, z.sel), beweglich = !z.nurLesen && t && (t.k === 'opens' || t.k === 'devs' || t.k === 'netz' || t.k === 'steig' || t.k === 'einbauten' || (t.k === 'cables' && !t.o.status && z.step === 'cables') || (t.k === 'labels' && !t.o.r));
     z.drag = beweglich
-      ? { k: 'move', id: t.o.id, s0: JSON.stringify(S), x: e.clientX, y: e.clientY }
+      ? { k: 'move', id: t.o.id, s0: JSON.stringify(S), x: e.clientX, y: e.clientY, ...(t.k === 'cables' ? { griff: wegAnfassen(t.o, p) } : {}) }
       : { k: 'pan', x: e.clientX, y: e.clientY, cx: z.cam.x, cy: z.cam.y };
     planZeichnen();
     seitenleiste();
@@ -250,7 +251,8 @@ function bewegen(e: PointerEvent) {
     if (!d.on && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
     d.on = true;
     const t = finden(z.S, d.id), raster = (v: number) => Math.round(v * 20) / 20;
-    if (t?.k === 'opens') t.o.s = auf(wand(z.S, t.o.w)!, p).s;
+    if (t?.k === 'cables') wegZiehen(t.o, d.griff!, p);
+    else if (t?.k === 'opens') t.o.s = auf(wand(z.S, t.o.w)!, p).s;
     else if ((t?.k === 'devs' && t.o.t !== 'lamp') || (t?.k === 'netz' && t.o.w != null)) {
       const n = naechsteWand(z.S, z.g, p);
       if (n.dist < 1) Object.assign(t.o, { w: n.w.id, s: raster(n.s), d: n.d });
@@ -278,6 +280,12 @@ function loslassen(e: PointerEvent) {
   const d = z.drag;
   z.drag = null;
   if (!d) return;
+  if (d.k === 'move' && d.on && d.griff && z.wege.get(d.id)?.ohneVia) {
+    z.S = JSON.parse(d.s0);
+    berechnen();
+    zeichnen();
+    return toast('Dorthin führt kein Weg. Die Leitung bleibt, wie sie war.');
+  }
   if (d.k === 'move' && d.on) { schrittMerken(d.s0); speichern(); return zeichnen(); }
   if (e.type === 'pointercancel') return planZeichnen();
   if (d.k === 'room') {

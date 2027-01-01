@@ -100,3 +100,5 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2026-12-29 | Leitungen nur waagerecht und senkrecht, an der Decke im rechten Winkel zur Wand | so wird verlegt, und Längen und Plan stimmen mit der Baustelle überein |
 | 2027-01-01 | Leuchten über die Decke verbinden, nicht an den Außenwänden entlang | kürzer und so, wie verlegt wird |
 | 2027-01-01 | Bautagebuch ist änderbar und nicht im Kundenlink | es ist ein Arbeitsmittel, verbindlich ist der unterschriebene Regiebericht |
+| 2027-01-01 | Mehrfachsteckdosen zählen im Stromkreis als ein Anschluss | die Einsätze sind gebrückt; Großverbraucher bekommen eine eigene Leitung |
+| 2027-01-01 | Die Bauform der Wand bestimmt die voreingestellte Verlegeart, das ungünstigste Stück gilt für den ganzen Stromkreis | lieber zu vorsichtig als eine überlastete Leitung in der Dämmung |

@@ -1,4 +1,5 @@
 /** Baustelle: Arbeitsstand, Bautagebuch und die Blätter zum Mitnehmen. */
+import { bauformVon } from '../modell/bauform';
 import { arbeitsraeume, fortschritt, SCHRITTE, SCHRITTFOLGE, schrittSetzen, stunden, tagebuchSortiert } from '../modell/baustelle';
 import { auf, oeffnungHoehe } from '../modell/geometrie';
 import { geschossSicht, hoehenlagen } from '../modell/geschosse';
@@ -89,7 +90,7 @@ function wandbild(a: Wandansicht, boden: number): { html: string; hoehe: number 
   const zeilen = a.punkte.map((p, i) => `<tr><td>${i + 1}</td><td>${esc(p.name)}</td><td class="r">${meter(p.x)}</td><td class="r">${meter(a.breite - p.x)}</td><td class="r">${meter(p.h)}</td><td>${p.dosen.length > 1 ? p.dosen.map((x) => zahl(x, 2)).join(' / ') : ''}</td></tr>`).join('');
   return {
     hoehe: h * mm + 16 + 7 * (a.punkte.length + 1),
-    html: `<section class="wand"><h3>${esc(a.raum || 'Ohne Raum')}, Wand ${meter(a.breite)} breit, 1:${m}</h3>${bild}<table><thead><tr><th>Nr.</th><th>Gerät</th><th class="r">von links</th><th class="r">von rechts</th><th class="r">Höhe</th><th>Mitten der Dosen</th></tr></thead><tbody>${zeilen}</tbody></table></section>`,
+    html: `<section class="wand"><h3>${esc(a.raum || 'Ohne Raum')}, Wand ${meter(a.breite)} breit, ${bauformVon(a.w).kurz}${a.w.tragend ? ', tragend' : ''}, 1:${m}</h3>${bild}<table><thead><tr><th>Nr.</th><th>Gerät</th><th class="r">von links</th><th class="r">von rechts</th><th class="r">Höhe</th><th>Mitten der Dosen</th></tr></thead><tbody>${zeilen}</tbody></table></section>`,
   };
 }
 export function wandBlaetter(): Blatt[] {
@@ -112,12 +113,12 @@ export function wandBlaetter(): Blatt[] {
 
 export const rohbau = () => rohbauErmitteln(z.S, new Map([...z.wege, ...z.netzwege]));
 export function rohbauBlatt(): Blatt {
-  const l = rohbau(), m = (v: number) => `<td class="r">${zahl(v, 1)} m</td>`, summe = (k: 'waagerecht' | 'senkrecht' | 'decke' | 'dosen') => l.reduce((s, x) => s + x[k], 0), d = z.kabel?.durchfuehrungen ?? [];
+  const l = rohbau(), m = (v: number) => `<td class="r">${zahl(v, 1)} m</td>`, summe = (k: 'waagerecht' | 'senkrecht' | 'tragend' | 'decke' | 'dosen') => l.reduce((s, x) => s + x[k], 0), d = z.kabel?.durchfuehrungen ?? [];
   return {
     titel: 'Schlitze, Dosen und Durchbrüche',
-    inhalt: `<table><thead><tr><th>Geschoss</th><th class="r">Schlitze waagerecht</th><th class="r">Schlitze senkrecht</th><th class="r">An der Decke</th><th class="r">Dosen</th><th class="r">Leitungen je Schlitz</th></tr></thead><tbody>${l.map((x) => `<tr><td>${esc(x.name)}</td>${m(x.waagerecht)}${m(x.senkrecht)}${m(x.decke)}<td class="r">${x.dosen}</td><td class="r">bis ${x.hoechstens}</td></tr>`).join('')}</tbody>${l.length > 1 ? `<tfoot><tr><th>Zusammen</th>${m(summe('waagerecht'))}${m(summe('senkrecht'))}${m(summe('decke'))}<td class="r">${summe('dosen')}</td><td></td></tr></tfoot>` : ''}</table>`
+    inhalt: `<table><thead><tr><th>Geschoss</th><th class="r">Schlitze waagerecht</th><th class="r">Schlitze senkrecht</th><th class="r">davon tragend</th><th class="r">An der Decke</th><th class="r">Dosen</th><th class="r">Leitungen je Schlitz</th></tr></thead><tbody>${l.map((x) => `<tr><td>${esc(x.name)}</td>${m(x.waagerecht)}${m(x.senkrecht)}${m(x.tragend)}${m(x.decke)}<td class="r">${x.dosen}</td><td class="r">bis ${x.hoechstens}</td></tr>`).join('')}</tbody>${l.length > 1 ? `<tfoot><tr><th>Zusammen</th>${m(summe('waagerecht'))}${m(summe('senkrecht'))}${m(summe('tragend'))}${m(summe('decke'))}<td class="r">${summe('dosen')}</td><td></td></tr></tfoot>` : ''}</table>`
       + (d.length ? `<h3>Durchbrüche</h3><table><thead><tr><th>Ort</th><th class="r">Leitungen</th></tr></thead><tbody>${d.map((x) => `<tr><td>${esc(x.ort)}</td><td class="r">${x.leitungen.length}</td></tr>`).join('')}</tbody></table>` : '')
-      + '<p>Gezählt ist nur Neues. Parallele Leitungen teilen sich einen Schlitz, in Kabelkanälen entfällt er. Wo Leitungen auf der Wand, im Hohlraum oder auf dem Rohfußboden liegen, bitte abziehen.</p><p><b>Tragende Wände:</b> Lage, Tiefe und Länge von Schlitzen vorher mit der Tragwerksplanung klären, besonders bei waagerechten Schlitzen.</p>',
+      + '<p>Gezählt ist nur Neues. Parallele Leitungen teilen sich einen Schlitz, in Kabelkanälen, Hohlwänden und auf Putz entfällt er. Maßgebend ist die Bauform der Wand. Leitungen im Fußboden bitte abziehen.</p><p><b>Tragende Wände:</b> Lage, Tiefe und Länge von Schlitzen vorher mit der Tragwerksplanung klären, besonders bei waagerechten Schlitzen.</p>',
   };
 }
 

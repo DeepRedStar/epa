@@ -55,6 +55,8 @@ select{font:inherit;color:inherit;height:44px;border:1px solid var(--line);borde
 #panel .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #panel .chk{display:flex;gap:10px;align-items:center;min-height:44px;margin:0;color:var(--ink);font-size:16px}#panel .chk input{margin:0}
 #panel section>button.go,#panel section>button.wide{width:100%}
+#panel .wide[data-wandact]{margin-top:8px;width:100%}
+#panel .two .wide[data-wandact]{align-self:end;margin-top:0}
 #nav{margin:auto -16px 0;padding:12px 16px max(12px,env(safe-area-inset-bottom,0px));position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);display:flex;gap:8px}
 #nav .go{flex:1}
 #home{position:fixed;inset:0;z-index:5;background:var(--bg);overflow:auto}

@@ -1,5 +1,5 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
-import { einsaetze } from '../modell/projekt';
+import { verlegeartEntlang } from '../modell/bauform';
 import { einheitenPruefen, type Einheiten } from './einheiten';
 import { vorrangFaelle, vorrangHinweise } from './vorrang';
 import { aussenleiter } from './verteiler';
@@ -104,11 +104,14 @@ export function haeufungErmitteln(kreise: Stromkreis[], wege: Map<number, Weg | 
   });
 }
 
+/** Voreinstellung aus der Bauform der Wände, durch die der Stromkreis läuft */
+export const verlegeartVon = (S: Projekt, kreis: Stromkreis, wege: Map<number, Weg | null>): Verlegeart => (kreis.abschnitte.some((a) => verlegeartEntlang(S, wege.get(a.leitung)) === 'A2') ? 'A2' : STANDARD.verlegeart);
+
 export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise: Stromkreise, r: Regeln): Pruefung {
   const haeufung = haeufungErmitteln(kreise.liste, wege, r.haeufungAbLaenge);
   const vorgabenVon = (kreis: Stromkreis) => S.cables.find((c) => c.id === kreis.wurzel)?.kreis ?? {};
   const bedingungenVon = (kreis: Stromkreis, v: KreisVorgaben): Bedingungen => ({
-    verlegeart: v.verlegeart ?? STANDARD.verlegeart, temp: v.temp ?? STANDARD.temp,
+    verlegeart: v.verlegeart ?? verlegeartVon(S, kreis, wege), temp: v.temp ?? STANDARD.temp,
     haeufung: v.haeufung ?? haeufung[kreis.nr], gleich: v.gleich ?? gleichStandard(kreis, r), A: v.A, In: v.In, ...(kreis.abschnitte.some((a) => wege.get(a.leitung)?.erd) ? { erde: true } : {}),
   });
   const raeume = raumlasten(S, r), raumJe = new Map(S.devs.map((d) => [d.id, raeume.get(raumVon(S, d)?.id ?? -1)]));
@@ -166,13 +169,13 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     const anlauf = anlaufPruefen(motoren, { In: e.In, A: e.A, Ib: e.Ib, gleich: bedingungen.gleich, kennlinie: vorgaben.kennlinie, zuleitung }, r);
     hinweise.push(...geraete.flatMap((d) => [...motorHinweise(d, geraetName(d)), ...energieHinweise(d, geraetName(d), r), ...(vorrang.get(d.id) ?? [])]), ...anlauf.meldungen);
     const verbrauchen = geraete.filter((_, i) => leistung(teile[i].last, r) > 0);
-    if (verbrauchen.length > 1) for (const d of verbrauchen) if (d.t === 'big' && d.eigen) hinweise.push({ stufe: 'pruefen', text: `„${geraetName(d)}“ soll einen eigenen Stromkreis haben, hier hängen weitere Verbraucher.` });
+    if (verbrauchen.length > 1) for (const d of verbrauchen) if ((d.t === 'big' || d.t === 'socket') && d.eigen) hinweise.push({ stufe: 'pruefen', text: `„${geraetName(d)}“ soll einen eigenen Stromkreis haben, hier hängen weitere Verbraucher.` });
     const quellen = geraete.filter(istQuelle), quelle = !quellen.length ? undefined : quellen.every(nurErzeuger) ? 'nur' as const : 'auch' as const;
     if (quelle && verbrauchen.length > 1) hinweise.push({ stufe: 'unzulaessig', text: 'Erzeuger und Speicher brauchen einen eigenen Stromkreis: Sonst kann die Leitung mehr Strom führen, als die Sicherung begrenzt.' });
     if (quelle && r.energie) hinweise.push({ stufe: e.duMax <= r.energie.spannungsanhebungProzent + 1e-9 ? 'ok' : 'unzulaessig', text: `Beim Einspeisen steigt die Spannung um ${zahlText(e.duMax, 2)} % von höchstens ${zahlText(r.energie.spannungsanhebungProzent)} %` });
     const strecken = teile.map((t, i) => { const l = strecke(i); return l == null ? null : l + (t.umweg?.l ?? 0); });
     const fiArt = hoechsteFiArt(geraete.map(fiArtVon));
-    const max = r.aufteilung, zahlVon = (t: string) => geraete.reduce((s, d) => s + (d.t === t ? einsaetze(d) : 0), 0);
+    const max = r.aufteilung, zahlVon = (t: string) => geraete.filter((d) => d.t === t).length;
     if (max) for (const [n, hoechstens, was] of [[zahlVon('socket'), max.maxSteckdosen, 'Steckdosen'], [zahlVon('lamp'), max.maxLeuchten, 'Leuchten']] as const) if (n > hoechstens) hinweise.push({ stufe: 'pruefen', text: `${n} ${was} an einem Stromkreis, vorgesehen sind höchstens ${hoechstens}.` });
     if (hinweise.length) for (const x of [e, ...e.teile]) { x.meldungen = [...x.meldungen, ...hinweise]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); }
     if (kreis.abschnitte.some((a) => geraet(S, a.nach)!.t === 'sub')) {

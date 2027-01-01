@@ -20,15 +20,13 @@ const menge = (S: Projekt, key: string) => planen(S).m.positionen.find((x) => x.
 const steckdose = (S: Projekt, id = 21) => S.devs.find((d) => d.id === id) as WandGeraet;
 
 describe('Mehrfachsteckdosen', () => {
-  it('zählen in Material und Leistung', () => {
+  it('zählen im Material einzeln, im Stromkreis als ein Anschluss', () => {
     const S = beispielProjekt(), vorher = menge(S, 'steckdose'), dosen = menge(S, 'geraetedose'), W = (x: Projekt) => planen(x).p.kreise.reduce((s, k) => s + k.Ib, 0), I = W(S);
     steckdose(S).fach = 3;
     expect(menge(S, 'steckdose')).toBe(vorher + 2);
     expect(menge(S, 'geraetedose')).toBe(dosen + 2);
     expect(menge(S, 'rahmen-3')).toBe(1);
-    expect(W(S)).toBeGreaterThan(I);
-    // Eine eingetragene Leistung gilt für alle zusammen
-    steckdose(S).p = R.annahmeLeistung.socket;
+    // Untereinander gebrückt, also ein Anschluss
     expect(W(S)).toBeCloseTo(I, 5);
     expect((projektLesen(JSON.parse(JSON.stringify(S))).devs.find((d) => d.id === 21) as WandGeraet).fach).toBe(3);
     expect(() => projektLesen({ ...S, devs: [{ ...steckdose(S), fach: 9 }] })).toThrow();

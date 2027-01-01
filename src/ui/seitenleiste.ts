@@ -1,4 +1,6 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { steckdosenFelder, wandartEingabe, wandartKlick, wandFelder, wegFelder } from './wandart';
+import { verlegeartVon } from '../rechnen/pruefung';
 import { baustellenEingabe, baustellenKlick } from './baustelle';
 import { hoechste, passt, hoeheVon, hoeheSetzen, HOEHEN, TIEFSTE, type Hoehenart } from '../modell/hoehen';
 import { SELEKTIV_HINWEIS, selektivitaet } from '../rechnen/selektivitaet';
@@ -78,9 +80,9 @@ function geraetFelder(d: Geraet) {
   if (d.t === 'big') h += katalogAuswahl();
   h += textfeld(geraetName(d));
   if (d.t === 'dose') h += feld('s', 'Ab Wandanfang in m', d.s) + notiz('Sitzt 30 cm unter der Decke.');
-  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s)) + (d.t === 'socket' || d.t === 'switch' ? hoehenKnoepfe(d) : '') + (d.t === 'socket' ? auswahl('fach', 'Im Rahmen', [1, 2, 3, 4, 5].map((n) => [n, n === 1 ? 'Eine Steckdose' : `${n} Steckdosen nebeneinander`]), einsaetze(d)) : '');
+  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s)) + (d.t === 'socket' || d.t === 'switch' ? hoehenKnoepfe(d) : '') + (d.t === 'socket' ? auswahl('fach', 'Im Rahmen', [1, 2, 3, 4, 5].map((n) => [n, n === 1 ? 'Eine Steckdose' : `${n} Steckdosen nebeneinander`]), einsaetze(d)) + steckdosenFelder(d) : '');
   if (d.t === 'socket' || d.t === 'lamp' || d.t === 'big') {
-    const annahme = z.regeln && z.regeln.annahmeLeistung[d.t] * einsaetze(d);
+    const annahme = z.regeln?.annahmeLeistung[d.t];
     h += '<h3>Anschluss</h3>' + zwei(
       feld('p', motor ? 'Leistung an der Welle in W' : 'Leistung in W', d.p, 1, 100000, 1, annahme ? `Annahme ${annahme}` : ''),
       auswahl('ph', 'Phasen', [[1, 'Einphasig'], ...(d.t === 'big' && !motor && !d.antrieb ? [[2, 'Zweiphasig'] as [number, string]] : []), [3, 'Dreiphasig']], d.ph ?? 1),
@@ -137,7 +139,7 @@ function kreisFelder(k: KreisPruefung) {
   return `<h3>${kreisTitel(k.kreis)}: Vorgaben</h3>` + zwei(
     auswahl('kA', 'Querschnitt', [['', `Auto (${kurz(k.A)} mm²)`], ...r.querschnitte.map((q): [number, string] => [q, kurz(q) + ' mm²'])], v.A),
     auswahl('kIn', 'Sicherung', [['', `Auto (${kurz(k.In)} A)`], ...r.nennstroeme.map((n): [number, string] => [n, n + ' A'])], v.In),
-  ) + auswahl('kverlegeart', 'Verlegeart', VERLEGEARTEN.map((x): [string, string] => [x, `${x}: ${r.strombelastbarkeit[x].name}`]), b.verlegeart) + zwei(
+  ) + auswahl('kverlegeart', 'Verlegeart', [['', `Auto nach Bauform der Wände (${verlegeartVon(z.E, k.kreis, z.wege)})`], ...VERLEGEARTEN.map((x): [string, string] => [x, `${x}: ${r.strombelastbarkeit[x].name}`])], v.verlegeart) + zwei(
     feld('ktemp', 'Umgebung in °C', b.temp, 1, 90, 1),
     feld('khaeufung', 'Gehäufte Kreise', v.haeufung, 1, 50, 1, `aus Plan: ${k.haeufungPlan}`),
   ) + feld('kgleich', 'Gleichzeitigkeit (1 = alles zugleich an)', b.gleich, 0.05, 1)
@@ -179,7 +181,7 @@ function ausgewaehlt() {
   switch (t.k) {
     case 'walls':
       titel = 'Wand';
-      h = feld('len', 'Länge in m, Wandmitte zu Wandmitte', laenge(t.o), 0.3, 50) + notiz('Alles dahinter rückt mit.') + brandFeld(t.o.brand);
+      h = feld('len', 'Länge in m, Wandmitte zu Wandmitte', laenge(t.o), 0.3, 50) + notiz('Alles dahinter rückt mit.') + wandFelder(t.o) + brandFeld(t.o.brand);
       break;
     case 'opens':
       titel = t.o.t === 'door' ? 'Tür' : 'Fenster';
@@ -208,7 +210,7 @@ function ausgewaehlt() {
     case 'devs': titel = geraetName(t.o); h = geraetFelder(t.o); break;
     case 'netz': titel = netzTitel(t.o.id); h = netzFelder(t.o, meldungen); break;
     case 'netzleitungen': titel = netzTitel(t.o.id); h = nummerFeld(t.o) + netzleitungFelder(t.o, meldungen); break;
-    case 'cables': titel = 'Leitung'; h = nummerFeld(t.o) + leitungFelder(t.o); break;
+    case 'cables': titel = 'Leitung'; h = nummerFeld(t.o) + (z.step === 'cables' && !z.nurLesen ? wegFelder(t.o) : '') + leitungFelder(t.o); break;
     case 'kanaele': titel = kanalTitel(t.o); h = kanalFelder(t.o, meldungen); break;
   }
   const st = t.k === 'devs' || t.k === 'cables' || t.k === 'netz' || t.k === 'netzleitungen' ? t.o.status : undefined, zurueck = !z.S.aufnahme && (st === 'bestand' || st === 'aendern');
@@ -385,12 +387,11 @@ function kreisAendern(k: string, wert: string) {
   const p = z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1], c = z.S.cables.find((x) => x.id === p?.kreis.wurzel);
   if (!c) return;
   const v: KreisVorgaben = { ...c.kreis }, n = wert === '' ? undefined : +wert;
-  if (k === 'verlegeart') v.verlegeart = wert as Verlegeart;
+  if (k === 'verlegeart') { if (wert) v.verlegeart = wert as Verlegeart; else delete v.verlegeart; }
   else if (k === 'A' || k === 'In' || k === 'temp' || k === 'gleich') v[k] = n;
   else if (k === 'kennlinie') { if (wert) v.kennlinie = wert as Kennlinie; else delete v.kennlinie; }
   else if (k === 'haeufung') v.haeufung = n && Math.round(n);
   // Standardwerte nicht speichern, damit das Projekt klein und eindeutig bleibt
-  if (v.verlegeart === STANDARD.verlegeart) delete v.verlegeart;
   if (v.temp === STANDARD.temp) delete v.temp;
   if (v.gleich === gleichStandard(p!.kreis, z.regeln!)) delete v.gleich;
   c.kreis = v;
@@ -428,6 +429,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.wandart) return wandartEingabe(el);
   if (el.dataset.bau) return baustellenEingabe(el);
   if (el.dataset.einheit) return einheitEingabe(el);
   if (el.dataset.nord != null) return aendern(() => { const v = parseFloat(el.value); if (Number.isFinite(v)) z.S.nord = Math.max(0, Math.min(360, v)); else delete z.S.nord; });
@@ -617,6 +619,7 @@ export function seitenleisteStarten() {
     else if (b.dataset.einheitact) einheitKlick(b.dataset.einheitact, +(b.dataset.id ?? 0));
     else if (b.dataset.angact) angebotKlick(b);
     else if (b.dataset.bauact) baustellenKlick(b);
+    else if (b.dataset.wandact) wandartKlick(b);
     else if (b.dataset.schutzact) schutzKlick(b.dataset.schutzact);
     else if (b.dataset.kabelact) kabelKlick(b);
     else if (b.dataset.netzact) netzKlick(b.dataset.netzact);

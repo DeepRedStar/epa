@@ -1,5 +1,6 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
-import { einsaetze } from '../modell/projekt';
+import { bauformVon } from '../modell/bauform';
+import { einsaetze, wand } from '../modell/projekt';
 import { einsaetzeIn, rahmen } from '../modell/rahmen';
 import { datenkabel } from '../modell/datennetz';
 import { kanal } from './schaltungen';
@@ -86,9 +87,16 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   for (const g of inDose) dazu(`dosenaktor-${kanal(g).toLowerCase().replaceAll(' ', '')}${g.system ? '-' + g.system : ''}`, 'Geräte', `Aktor für die Gerätedose${g.system ? ', ' + SYSTEME[g.system].name : ''}, ein Kanal ${kanal(g)}`, 1);
   if (S.gruppen.some((g) => bauart(g) && [...g.stellen, ...g.lasten].some((id) => neu.has(id)))) for (const t of zentralen(S)) dazu(`zentrale-${t.toLowerCase().replace(/[^a-z]+/g, '-')}`, 'Geräte', t, 1);
   // Wo mehrere Leitungen ankommen, wird geklemmt; das braucht Platz hinter dem Einsatz
-  const tief = geraete.filter((d) => (d.t === 'socket' || d.t === 'switch') && (S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1 || inDose.some((g) => g.stellen[0] === d.id))).length;
-  dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
-  dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
+  const tief = new Set(geraete.filter((d) => (d.t === 'socket' || d.t === 'switch') && (S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1 || inDose.some((g) => g.stellen[0] === d.id))).map((d) => d.id));
+  // Die Dose richtet sich nach der Wand: Hohlwanddosen klemmen in der Platte, auf Putz steckt das Gerät in einem Gehäuse
+  const dosenart = (d: WandGeraet) => bauformVon(wand(S, d.w)).dose, ART = { unterputz: ['', ''], beton: ['-beton', ' für Beton'], hohlwand: ['-hohl', ' für Hohlwände'], aufputz: ['-auf', ''] } as const;
+  for (const art of Object.keys(ART) as (keyof typeof ART)[]) {
+    const l = geraete.filter((d): d is WandGeraet => (d.t === 'socket' || d.t === 'switch' || (d.t === 'big' && !!d.steck && (d.ph ?? 1) === 1)) && dosenart(d) === art), n = l.reduce((s, d) => s + einsaetze(d), 0), [key, zusatz] = ART[art];
+    if (art === 'aufputz') { dazu('gehaeuse-auf', 'Geräte', 'Aufputzgehäuse für Steckdosen und Schalter', n); continue; }
+    const t = l.filter((d) => tief.has(d.id)).length;
+    dazu('geraetedose' + key, 'Geräte', 'Gerätedose für Steckdosen und Schalter' + zusatz.replace(' für', ', für'), n - t);
+    dazu('geraetedose-tief' + key, 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen' + zusatz.replace(' für', ', für'), t);
+  }
   // Feuchtraumgeräte haben eigene Gehäuse
   for (const x of rahmen(einsaetzeIn({ ...S, devs: geraete, netz: (S.netz ?? []).filter(istNeu) }).filter((e) => { const d = geraete.find((y) => y.id === e.id); return !d || !ipVon(d); })).sort((a, b) => a.n - b.n)) dazu(`rahmen-${x.n}`, 'Geräte', `Abdeckrahmen, ${x.n}-fach`, 1);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
