@@ -102,3 +102,6 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-01 | Bautagebuch ist änderbar und nicht im Kundenlink | es ist ein Arbeitsmittel, verbindlich ist der unterschriebene Regiebericht |
 | 2027-01-01 | Mehrfachsteckdosen zählen im Stromkreis als ein Anschluss | die Einsätze sind gebrückt; Großverbraucher bekommen eine eigene Leitung |
 | 2027-01-01 | Die Bauform der Wand bestimmt die voreingestellte Verlegeart, das ungünstigste Stück gilt für den ganzen Stromkreis | lieber zu vorsichtig als eine überlastete Leitung in der Dämmung |
+| 2027-01-01 | Richtwerte und Selektivitätstabellen kommen als private Datei, nicht ins Repo | Entscheidung des Auftraggebers; Normen und Druckschriften sind urheberrechtlich geschützt |
+| 2027-01-01 | Geladene Richtwerte gelten weiter als Platzhalter und sperren Prüfprotokolle | ohne Freigabe einer Elektrofachkraft ist nicht gesichert, dass sie der Norm entsprechen |
+| 2027-01-01 | Herstellerdaten über Dateien (JSON, BMEcat, CSV) statt über Schnittstellen | keine frei nutzbare Schnittstelle mit Selektivitätswerten bekannt |

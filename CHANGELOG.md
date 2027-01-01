@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.42.0 – 2027-01-01
+
+Richtwerte laden, Produktlager mit Selektivitätstabellen der Hersteller
+
+### Neu
+
+- „Grenzwerte“ auch ohne Server: Datei mit Richtwerten laden oder Werte selbst ändern. Die App kennzeichnet sie überall als nicht in jedem Fall VDE-konform und nennt, wie viele Angaben noch erfunden sind
+- Mit Server lässt sich ein Entwurf auf dem eigenen Gerät ausprobieren, bevor er freigegeben ist
+- Produktlager: Schutzgeräte und Selektivitätstabellen aus Katalogdatei, BMEcat oder CSV laden, durchsuchen und entfernen
+- Baureihen je Einbauort wählen. Die App vergleicht die Grenze der Herstellertabelle mit dem Kurzschlussstrom
+- Artikelnummern in der Materialliste
+- Erfundene Beispieldaten zum Ausprobieren.
+
+Echte Normwerte und Herstellertabellen sind nicht enthalten. Prüfprotokolle brauchen weiter eine freigegebene Fassung.
+
 ## 0.41.0 – 2027-01-01
 
 Bauform der Wände, Steckdosen mit eigenem Stromkreis, Leitungen von Hand führen

@@ -16,6 +16,8 @@ interface Belastbarkeit { name: string; zweiAdern: number[]; dreiAdern: number[]
 export interface Regeln {
   /** true, solange keine geprüften Normwerte eingetragen sind */
   platzhalter: boolean;
+  /** Selbst geladene oder geänderte Werte ohne Freigabe. Nur zusammen mit `platzhalter`, Prüfprotokolle bleiben gesperrt. */
+  richtwerte?: true;
   quelle: string;
   /** Ausgabestand der Datei, JJJJ-MM-TT */
   stand?: string;
@@ -210,6 +212,7 @@ export function regelnPruefen(x: unknown): Regeln {
   };
   const r = objekt(x, 'Inhalt');
   if (typeof r.platzhalter !== 'boolean') fehler('platzhalter muss true oder false sein');
+  if (r.richtwerte !== undefined && (r.richtwerte !== true || !r.platzhalter)) fehler('richtwerte geht nur zusammen mit platzhalter: true');
   if (typeof r.quelle !== 'string' || !r.quelle) fehler('quelle fehlt');
   const tag = (v: unknown, name: string) => { if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v))) fehler(`${name} muss ein Datum JJJJ-MM-TT sein`); };
   if (r.stand !== undefined) tag(r.stand, 'stand');
@@ -369,7 +372,7 @@ export function regelnPruefen(x: unknown): Regeln {
 export const faktor = (t: Faktoren, wert: number) => t.find((z) => wert <= z[0])?.[1] ?? null;
 
 /** Warum sich mit dieser Regeldatei kein Prüfprotokoll abschließen lässt, sonst null */
-export const regelSperre = (r: Regeln): string | null => (r.platzhalter ? 'Die Regeldatei enthält erfundene Platzhalterwerte. Damit lässt sich kein Prüfprotokoll abschließen.'
+export const regelSperre = (r: Regeln): string | null => (r.richtwerte ? 'Es gelten Richtwerte ohne Freigabe. Damit lässt sich kein Prüfprotokoll abschließen.' : r.platzhalter ? 'Die Regeldatei enthält erfundene Platzhalterwerte. Damit lässt sich kein Prüfprotokoll abschließen.'
   : !r.stand || !r.freigabe ? 'In der Regeldatei fehlen Ausgabestand oder Freigabe. Damit lässt sich kein Prüfprotokoll abschließen.' : null);
 const deutsch = (d: string) => d.split('-').reverse().join('.');
 export const regelText = (r: Regeln) => r.quelle + (r.stand ? ` Stand ${deutsch(r.stand)}.` : '') + (r.freigabe ? ` Freigegeben von ${r.freigabe.name} am ${deutsch(r.freigabe.datum)}.` : '');

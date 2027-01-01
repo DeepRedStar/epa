@@ -1,3 +1,4 @@
+import { lagerLaden } from './ui/lager';
 import { geraetStarten } from './ui/geraet';
 import { rueckmeldungStarten } from './ui/rueckmeldung';
 import { regelnLaden } from './ui/regelwerk';
@@ -110,7 +111,7 @@ groesse.observe($('d3'));
 new ResizeObserver(vorschauAnpassen).observe($('ul'));
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', () => { planZeichnen(); ansichtBauen(); });
 
-await regelnLaden();
+await Promise.all([regelnLaden(), lagerLaden()]);
 
 // Für Starts ohne Netz. Braucht HTTPS oder localhost; ohne bleibt nur die offene Seite benutzbar.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

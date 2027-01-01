@@ -76,7 +76,7 @@ Code: `src/rechnen/zuleitung.ts`. Die Zuleitung ist immer dreiphasig und fünfad
 ## Noch nicht geprüft
 
 - besondere Regeln für Bäder
-- Selektivität anhand der Kennlinien, bisher nur über die Nennströme
+- Selektivität anhand der Kennlinien, bisher über die Nennströme und die [Tabellen der Hersteller](produktlager.md)
 - Aufteilung einphasiger Verbraucher auf die Außenleiter
 
 Abschaltung, Kurzschlussschutz und Leistungsbilanz prüft die App nur mit erfasstem [Hausanschluss](hausanschluss.md).

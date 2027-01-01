@@ -1,21 +1,27 @@
-/** Seite „Grenzwerte“: eigene Werte eintragen, abschnittsweise bestätigen und freigeben. Nur mit Server. */
+/** Seite „Grenzwerte“: eigene Werte eintragen, abschnittsweise bestätigen und freigeben. Ohne Server gelten sie als Richtwerte auf diesem Gerät. */
 import { ABSCHNITTE, BELASTUNG, bestaetigtBleibt, feldFehlt, felderVon, istDabei, regelLuecken, regelnBereinigen, wertSetzen, wertVon, wieVorlage, type Abschnitt, type Regeldaten, type Regelfeld } from '../rechnen/regelfelder';
 import { ruf, ServerFehler } from './ablage';
 import { $, esc, kurz, toast } from './hilfen';
 import type { Seite } from './konto';
-import { regelnLaden } from './regelwerk';
+import { erfundene, regeldatei, regelnLaden, richtwerteLesen, richtwerteSetzen } from './regelwerk';
 import { z } from './zustand';
 
 interface Stand { daten: Regeldaten; geprueft: string[]; version: number; geaendert: string | null; wer: string | null; pruefer: boolean; gilt: number | null; datei: Regeldaten & { platzhalter: boolean }; fassungen: { nr: number; wer: string; zeit: string; zurueckgezogen: boolean }[] }
 
-let s: Stand, vorlage: Regeldaten, geaendert = false, meldung = '', sicher = '';
+let lokal = false, vorlage0: Regeldaten, s: Stand, vorlage: Regeldaten, geaendert = false, meldung = '', sicher = '';
 /** Aufgeklappte Abschnitte überstehen das Neuzeichnen */
 const auf = new Set<string>();
 
 /* Speichern: immer nur eine Anfrage zugleich, danach der neueste Stand */
 let laeuft: Promise<void> | null = null, offen = false;
 function speichern() {
-  offen = geaendert = true;
+  geaendert = true;
+  if (lokal) {
+    try { richtwerteSetzen(s.daten); meldung = ''; } catch { meldung = 'Nicht gespeichert: Der Speicher des Browsers ist voll oder gesperrt.'; }
+    void regelnLaden().then(() => { const m = document.getElementById('g-stand'); if (m) m.innerHTML = standText(); });
+    return;
+  }
+  offen = true;
   laeuft ??= (async () => {
     try {
       while (offen) {
@@ -32,7 +38,7 @@ function speichern() {
     if (m) m.innerHTML = standText();
   })();
 }
-const standText = () => (meldung ? `<span class="warn">${esc(meldung)}</span>` : laeuft ? 'Wird gespeichert …' : geaendert || s.version ? 'Entwurf gespeichert. Er gilt erst nach der Freigabe.' : 'Noch nichts geändert.');
+const standText = () => (lokal ? (meldung || z.regelFehler ? `<span class="warn">${esc(meldung || `So kann die App noch nicht rechnen. ${z.regelFehler}`)}</span>` : s.gilt || geaendert ? 'Gespeichert, gilt sofort auf diesem Gerät.' : 'Noch nichts geändert.') : meldung ? `<span class="warn">${esc(meldung)}</span>` : laeuft ? 'Wird gespeichert …' : geaendert || s.version ? 'Entwurf gespeichert. Er gilt erst nach der Freigabe.' : 'Noch nichts geändert.');
 
 /* Felder */
 const id = (pfad: string, i?: number, j?: number) => `g-${pfad}${i == null ? '' : `~${i}~${j}`}`;
@@ -62,17 +68,26 @@ function feldHtml(f: Regelfeld): string {
 function abschnittHtml(a: Abschnitt) {
   const dabei = istDabei(s.daten, a), felder = dabei ? felderVon(s.daten, a) : [], leer = felder.filter((f) => feldFehlt(s.daten, f)).length, ok = s.geprueft.includes(a.k);
   const gleich = dabei && s.datei.platzhalter && a.k !== 'anmeldung' ? wieVorlage(s.daten, vorlage, a) : [];
-  const stand = !dabei ? 'weggelassen' : leer ? `${leer} ${leer === 1 ? 'Wert fehlt' : 'Werte fehlen'}` : ok ? '✓ bestätigt' : 'noch nicht bestätigt';
+  const stand = !dabei ? 'weggelassen' : leer ? `${leer} ${leer === 1 ? 'Wert fehlt' : 'Werte fehlen'}` : lokal ? gleich.length ? `${gleich.length} noch erfunden` : 'eigene Werte' : ok ? '✓ bestätigt' : 'noch nicht bestätigt';
   return `<details data-ab="${a.k}"${auf.has(a.k) ? ' open' : ''}><summary><b>${a.titel}</b> <small class="${ok || !dabei ? '' : 'warn'}">${stand}</small></summary>`
     + (auf.has(a.k) ? (a.hinweis ? `<p class="note">${a.hinweis}</p>` : '')
       + (a.pflicht ? '' : `<label class="chk"><input type="checkbox" id="g-dabei-${a.k}" data-dabei="${a.k}"${dabei ? ' checked' : ''}>Diese Werte verwenden. Ohne sie prüft die App hier nichts.</label>`)
       + (gleich.length ? `<div class="stufe pruefen"><span>${gleich.length} von ${felder.length} Angaben stehen noch wie in den erfundenen Platzhaltern${gleich.length < 7 ? `: ${gleich.map((f) => esc(f.titel)).join('; ')}` : ''}.</span></div>` : '')
       + felder.map(feldHtml).join('')
-      + (dabei ? s.pruefer ? `<label class="chk best"><input type="checkbox" id="g-best-${a.k}" data-best="${a.k}"${ok ? ' checked' : ''}${leer ? ' disabled' : ''}>Ich habe alle Werte in diesem Abschnitt anhand meiner Unterlagen geprüft.</label>` : '<p class="note">Bestätigen kann diesen Abschnitt nur ein Prüfer.</p>' : '') : '') + '</details>';
+      + (lokal ? '' : dabei ? s.pruefer ? `<label class="chk best"><input type="checkbox" id="g-best-${a.k}" data-best="${a.k}"${ok ? ' checked' : ''}${leer ? ' disabled' : ''}>Ich habe alle Werte in diesem Abschnitt anhand meiner Unterlagen geprüft.</label>` : '<p class="note">Bestätigen kann diesen Abschnitt nur ein Prüfer.</p>' : '') : '') + '</details>';
 }
 const zeit = (t: string) => new Date(t).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 
+function lokalInhalt() {
+  const eigene = geaendert || !!s.gilt, offen = erfundene(s.daten, vorlage0);
+  return `<div class="platz"><p><b>${eigene ? 'Es gelten Ihre Richtwerte.' : 'Es gelten erfundene Platzhalter.'}</b> ${eigene ? 'Sie sind nicht in jedem Fall VDE-konform. Für eine genaue Berechnung müssen sie geprüft und angepasst werden.' : 'Laden Sie eine Datei mit Richtwerten oder tragen Sie eigene Werte ein.'}${offen && eigene ? ` ${offen} Angaben stehen noch wie in den erfundenen Platzhaltern.` : ''}</p></div>`
+    + '<p>Die Werte bleiben in diesem Browser. Prüfprotokolle lassen sich damit nicht abschließen, das geht nur mit Anmeldung und Freigabe durch eine Elektrofachkraft.</p>'
+    + `<p><button class="go" data-g="laden">Datei laden</button> <button data-g="sichern">Als Datei sichern</button>${eigene ? ` <button data-g="platzhalter">${sicher === 'platzhalter' ? '<span class="warn">Wirklich zurück zu Platzhaltern?</span>' : 'Zurück zu Platzhaltern'}</button>` : ''}</p>`
+    + `<div class="feld lang"><label for="g-quelle">Herkunft der Werte</label><input id="g-quelle" data-pfad="quelle" maxlength="500" value="${esc(s.daten.quelle)}"></div><p class="note" id="g-stand" role="status">${standText()}</p>`
+    + ABSCHNITTE.map(abschnittHtml).join('');
+}
 function inhalt() {
+  if (lokal) return lokalInhalt();
   const luecken = regelLuecken(s.daten, s.geprueft), neu = s.version > 0 || geaendert, gleich = s.datei.platzhalter ? ABSCHNITTE.filter((a) => a.k !== 'anmeldung' && istDabei(s.daten, a)).reduce((n, a) => n + wieVorlage(s.daten, vorlage, a).length, 0) : 0, nr = (s.fassungen[0]?.nr ?? 0) + 1;
   return `<div class="platz"><p><b>${s.gilt ? `Es gilt Ihre Fassung ${s.gilt}.` : s.datei.platzhalter ? 'Es gelten erfundene Platzhalter.' : 'Es gilt die Regeldatei des Servers.'}</b> ${s.gilt || !s.datei.platzhalter ? 'Änderungen hier wirken erst nach der nächsten Freigabe.' : 'Prüfprotokolle lassen sich erst abschließen, wenn hier eigene Werte freigegeben sind.'}</p></div>`
     + '<p>Tragen Sie die Werte aus Ihren eigenen, gültigen Normen und Unterlagen ein. Sie bleiben auf Ihrem Server und sind nur für Ihre Firma sichtbar. In abgeschlossenen Prüfprotokollen stehen die verwendeten Werte mit.</p>'
@@ -82,6 +97,7 @@ function inhalt() {
     + (gleich && neu ? `<div class="stufe pruefen"><span>${gleich} ${gleich === 1 ? 'Angabe steht' : 'Angaben stehen'} noch wie in den erfundenen Platzhaltern. Einzelne können zufällig stimmen, bitte alle ansehen.</span></div>` : '')
     + (s.pruefer ? `<p><button class="go" data-g="freigeben"${luecken.length || !neu ? ' disabled' : ''}>${sicher === 'freigeben' ? `Wirklich freigeben? Gilt sofort für alle Projekte` : `Fassung ${nr} freigeben`}</button></p><p class="note">Ihr Name, Ihre Qualifikation und das Datum stehen danach in jedem Prüfprotokoll. Alle Projekte rechnen sofort mit den neuen Werten und weisen darauf hin.</p>` : '<p class="note">Freigeben kann nur, wen ein Admin unter „Nutzer verwalten“ als Prüfer eingetragen hat.</p>')
     + `<h2>Entwurf</h2><p><button data-g="sichern">Als Datei sichern</button> <button data-g="laden">Datei laden</button>${s.version ? ` <button data-g="verwerfen">${sicher === 'verwerfen' ? '<span class="warn">Wirklich verwerfen?</span>' : 'Entwurf verwerfen'}</button>` : ''}</p><p class="note">Eine geladene Datei ersetzt den Entwurf, alle Abschnitte sind danach neu zu bestätigen.${s.wer ? ` Zuletzt geändert von ${esc(s.wer)}, ${zeit(s.geaendert!)}.` : ''}</p>`
+    + (s.gilt || !s.datei.platzhalter ? '' : `<h2>Ohne Freigabe ausprobieren</h2><p>${richtwerteLesen() ? '<button data-g="richtwerteAus">Entwurf nicht mehr verwenden</button>' : '<button data-g="ausprobieren">Entwurf auf diesem Gerät verwenden</button>'}</p><p class="note">Die App rechnet dann nur hier mit diesen Werten und kennzeichnet sie als Richtwerte. Prüfprotokolle bleiben gesperrt, Kundenlinks rechnen weiter mit den Werten des Servers.</p>`)
     + (s.fassungen.length ? `<h2>Fassungen</h2>${s.fassungen.map((f) => `<div class="person"><span><b>Fassung ${f.nr}${f.nr === s.gilt ? ', gilt jetzt' : ''}${f.zurueckgezogen ? ': eigene Werte zurückgezogen' : ''}</b><small>${zeit(f.zeit)}, ${esc(f.wer)}</small></span>${f.zurueckgezogen ? '' : `<button data-g="uebernehmen" data-nr="${f.nr}">In den Entwurf holen</button>`}</div>`).join('')}` : '')
     + (s.gilt && (s.pruefer || z.konto?.rolle === 'admin') ? `<p><button data-g="zurueckziehen">${sicher === 'zurueckziehen' ? '<span class="warn">Wirklich zurückziehen?</span>' : 'Eigene Werte zurückziehen'}</button></p><p class="note">Danach gilt wieder die Regeldatei des Servers. Abgeschlossene Protokolle bleiben, wie sie sind.</p>` : '');
 }
@@ -131,6 +147,15 @@ function eingeben(el: HTMLInputElement) {
 }
 
 const holen = async () => {
+  geaendert = false;
+  meldung = sicher = '';
+  if (lokal) {
+    vorlage0 = await regeldatei();
+    vorlage = regelnBereinigen(vorlage0);
+    const eigene = richtwerteLesen();
+    s = { daten: regelnBereinigen(eigene ?? vorlage0), geprueft: [], version: 0, geaendert: null, wer: null, pruefer: false, gilt: eigene ? 1 : null, datei: vorlage0 as Stand['datei'], fassungen: [] };
+    return;
+  }
   s = await ruf<Stand>('GET', 'regeln/entwurf');
   vorlage = regelnBereinigen(s.datei);
   geaendert = false;
@@ -147,6 +172,9 @@ const AKTIONEN: Record<string, (el: HTMLElement) => unknown> = {
     toast(`Fassung ${nr} gilt ab sofort.`);
   },
   async zurueckziehen() { await ruf('POST', 'regeln/zurueckziehen', {}); await laeuft; await holen(); await regelnLaden(); toast('Die eigenen Werte gelten nicht mehr.'); },
+  async platzhalter() { richtwerteSetzen(null); await holen(); await regelnLaden(); toast('Es gelten wieder die erfundenen Platzhalter.'); },
+  async ausprobieren() { richtwerteSetzen(s.daten); await regelnLaden(); toast(z.regelFehler || 'Die App rechnet auf diesem Gerät mit dem Entwurf, als Richtwerte ohne Freigabe.', 7000); },
+  async richtwerteAus() { richtwerteSetzen(null); await regelnLaden(); toast('Der Entwurf gilt auf diesem Gerät nicht mehr.'); },
   async verwerfen() { await laeuft; await ruf('DELETE', 'regeln/entwurf'); await holen(); toast('Entwurf verworfen.'); },
   async uebernehmen(el) { ersetzen((await ruf<{ daten: unknown }>('GET', `regeln/fassungen/${el.dataset.nr}`)).daten); toast('Die Fassung steht jetzt im Entwurf. Bitte alle Abschnitte bestätigen.'); },
   sichern() {
@@ -169,18 +197,19 @@ const AKTIONEN: Record<string, (el: HTMLElement) => unknown> = {
         if (!x || typeof x !== 'object' || !('strombelastbarkeit' in x)) throw Error('Das ist keine Regeldatei.');
         ersetzen(x);
         zeichnen();
-        toast('Datei geladen. Bitte alle Abschnitte bestätigen.');
+        toast(lokal ? 'Datei geladen. Nicht in jedem Fall VDE-konform, bitte die Werte prüfen.' : 'Datei geladen. Bitte alle Abschnitte bestätigen.', 6000);
       } catch (e) { toast(e instanceof SyntaxError ? 'Die Datei ist kein gültiges JSON.' : (e as Error).message, 6000); }
     };
     f.click();
   },
 };
 
-export async function grenzwerteOeffnen(seite: Seite, zurueck: string) {
+export async function grenzwerteOeffnen(seite: Seite, zurueck: string, ohneServer = false) {
   // Ein noch laufendes Speichern zählt mit, sonst käme der alte Entwurf zurück
   await laeuft;
+  lokal = ohneServer;
   try { await holen(); } catch (e) { return toast(e instanceof ServerFehler && e.status === 0 ? 'Grenzwerte lassen sich nur mit Verbindung zum Server bearbeiten.' : (e as Error).message, 6000); }
-  seite('Grenzwerte', `Womit die App bei ${z.konto!.firma} rechnet und prüft`, '<div id="grenz"></div>', zurueck);
+  seite('Grenzwerte', lokal ? 'Womit die App auf diesem Gerät rechnet und prüft' : `Womit die App bei ${z.konto!.firma} rechnet und prüft`, '<div id="grenz"></div>', zurueck);
   const w = $('grenz');
   zeichnen();
   w.addEventListener('change', (e) => {
@@ -193,7 +222,7 @@ export async function grenzwerteOeffnen(seite: Seite, zurueck: string) {
     if (sum) { e.preventDefault(); const k = (sum.parentElement as HTMLElement).dataset.ab!; if (!auf.delete(k)) auf.add(k); return zeichnen(); }
     const el = t.closest<HTMLElement>('[data-g]'), was = el?.dataset.g;
     if (!el || !was) return;
-    if (['freigeben', 'verwerfen', 'zurueckziehen'].includes(was) && sicher !== was) { sicher = was; return zeichnen(); }
+    if (['freigeben', 'verwerfen', 'zurueckziehen', 'platzhalter'].includes(was) && sicher !== was) { sicher = was; return zeichnen(); }
     sicher = '';
     try { await AKTIONEN[was](el); } catch (x) { toast((x as Error).message, 7000); }
     zeichnen();

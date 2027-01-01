@@ -25,7 +25,7 @@ export const rechtliches = () => {
 };
 
 export type Seite = (titel: string, text: string, inhalt: string, knoepfe?: string) => void;
-const seite: Seite = (titel: string, text: string, inhalt: string, knoepfe = '') => {
+export const seite: Seite = (titel: string, text: string, inhalt: string, knoepfe = '') => {
   const h = $('home');
   h.hidden = false;
   h.scrollTop = 0;

@@ -147,7 +147,7 @@ export function protokolleZeichnen() {
     flaeche.innerHTML = blatt(`${PROTOKOLLE[i.art].name} Nr. ${i.nr}`, d.blatt, dokumentFuss(d), 'dokument');
     for (const b of flaeche.querySelectorAll<HTMLImageElement>('img[data-foto]')) b.src = d.fotos[b.dataset.foto!] ?? '';
   } else if (x && z.pruefung && z.regeln) {
-    flaeche.innerHTML = blatt(PROTOKOLLE[x.art].name, `<p class="achtung">Entwurf, nicht abgeschlossen. ${istPruefung(x.art) ? warntext(z.regeln.platzhalter) : ''}</p>` + dokumentHtml(z.S, x, z.pruefung, z.regeln), '<span>Entwurf ohne Prüfsumme</span>', 'entwurf');
+    flaeche.innerHTML = blatt(PROTOKOLLE[x.art].name, `<p class="achtung">Entwurf, nicht abgeschlossen. ${istPruefung(x.art) ? warntext(z.regeln.platzhalter, z.regeln.richtwerte) : ''}</p>` + dokumentHtml(z.S, x, z.pruefung, z.regeln), '<span>Entwurf ohne Prüfsumme</span>', 'entwurf');
     for (const b of flaeche.querySelectorAll<HTMLImageElement>('img[data-foto]')) void z.ablage.vorlageLaden(z.P.id, b.dataset.foto!).then((f) => { if (f && 'src' in f) b.src = f.src; }, () => {});
   } else flaeche.innerHTML = '<p>Öffnen Sie rechts ein Protokoll oder beginnen Sie ein neues.</p>';
   vorschauAnpassen();

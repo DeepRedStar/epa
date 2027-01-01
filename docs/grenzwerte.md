@@ -2,9 +2,18 @@
 
 Die mitgelieferten Grenzwerte sind erfunden. Für echte Anlagen trägt eine Elektrofachkraft die Werte aus eigenen, gültigen
 Unterlagen ein. Code: `src/rechnen/regelfelder.ts`, `src/ui/grenzwerte.ts`, Tests: `tests/regelfelder.test.ts`, `tests/server.test.ts`.
-Nur mit Server; ohne Anmeldung gilt immer die [Regeldatei](rechenkern.md#regeldatei).
 
-## Ablauf
+## Richtwerte ohne Freigabe
+
+Auch ohne Server lassen sich unter „Grenzwerte“ auf der Startseite eigene Werte eintragen oder als Datei laden. Mit Server geht das
+im Entwurf mit „Entwurf auf diesem Gerät verwenden“, solange die Firma keine Fassung freigegeben hat.
+
+- **Nicht in jedem Fall VDE-konform:** Die App schreibt das an jede Berechnung und auf jedes Blatt. Für eine genaue Berechnung müssen die Werte geprüft und angepasst werden.
+- Die App zählt, wie viele Angaben noch wie in den erfundenen Platzhaltern stehen. Einzelne können zufällig stimmen.
+- Prüfprotokolle lassen sich damit nicht abschließen. Kundenlinks rechnen mit den Werten des Servers.
+- Die Werte liegen nur auf diesem Gerät. „Zurück zu Platzhaltern“ löscht sie, mit Anmeldung „Entwurf nicht mehr verwenden“.
+
+## Ablauf mit Freigabe
 
 1. Prüfer sind alle Meister. Andere trägt ein Admin unter „Nutzer verwalten“ als Prüfer ein. Dort steht auch die Qualifikation, die in den Dokumenten erscheint.
 2. Auf der Startseite „Grenzwerte“ öffnen und die Herkunft der Werte angeben.

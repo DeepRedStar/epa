@@ -1,4 +1,6 @@
 /** Gemeinsamer Zustand der Oberfläche, Speicherung und Rückgängig. */
+import { LEER, type Katalog } from '../modell/katalog';
+import { mitArtikeln } from '../rechnen/selektivitaet';
 import type { Hoehenart } from '../modell/hoehen';
 import { kabelPlanen, type Kabelplan } from '../rechnen/kabel';
 import { netzWege } from '../rechnen/netz';
@@ -62,6 +64,9 @@ export const z = {
   sel: null as number | null,
   /** Erstes Gerät beim Leitungziehen */
   from: null as number | null,
+  katalog: LEER as Katalog,
+  /** Wie viele Angaben geladener Richtwerte noch aus den erfundenen Platzhaltern stammen */
+  nochErfunden: 0,
   /** Leitung, deren Ende beim nächsten Antippen an ein anderes Gerät kommt */
   umhaengen: null as { id: number; ende: 'a' | 'b' } | null,
   /** Schaltgruppe, die das Werkzeug „Schaltung“ gerade zusammenstellt */
@@ -122,7 +127,7 @@ export function berechnen() {
   z.pruefung = z.regeln && projektPruefen(z.E, z.wege, z.kreise, z.regeln);
   z.verteiler = z.pruefung && (z.pruefung.verteiler.find((v) => v.id === z.v) ?? z.pruefung.verteiler[0]);
   z.kabel = z.pruefung && z.regeln && kabelPlanen(z.E, z.wege, z.kreise, z.pruefung, z.regeln);
-  z.material = z.pruefung && z.regeln && materialErmitteln(z.E, z.wege, z.pruefung, z.regeln);
+  z.material = z.pruefung && z.regeln && mitArtikeln(materialErmitteln(z.E, z.wege, z.pruefung, z.regeln), z.S, z.katalog);
   const B = z.regeln && z.S.anschluss && z.S.devs.some(istDa) ? bestandProjekt(z.S) : null;
   z.heute = B && (projektPruefen(B, z.wege, stromkreiseBilden(B), z.regeln!).anschluss ?? null);
 }

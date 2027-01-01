@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { katalogWaehlen, lagerEingabe, produktFelder } from './lager';
 import { steckdosenFelder, wandartEingabe, wandartKlick, wandFelder, wegFelder } from './wandart';
 import { verlegeartVon } from '../rechnen/pruefung';
 import { baustellenEingabe, baustellenKlick } from './baustelle';
@@ -70,6 +71,7 @@ function regelHinweis() {
 }
 const platzhalter = () => z.regelFehler
   ? `<p class="platz"><b>Keine Berechnung:</b> ${esc(z.regelFehler)}</p>`
+  : z.regeln?.richtwerte ? `<p class="platz"><b>Richtwerte.</b> Sie sind nicht in jedem Fall VDE-konform. Für eine genaue Berechnung bitte prüfen und anpassen.${z.nochErfunden ? ` ${z.nochErfunden} Angaben sind noch erfundene Platzhalter.` : ''}</p>`
   : z.regeln?.platzhalter ? '<p class="platz"><b>Platzhalterwerte.</b> Die Grenzwerte sind erfunden, die Ergebnisse gelten nicht für echte Anlagen.</p>' : '';
 
 /* Auswahl */
@@ -234,7 +236,7 @@ const steigHinweis = () => (z.S.geschosse.length < 2 || !verteiler(z.E) ? ''
   : z.S.steig.length ? notiz(`${z.S.steig.length} ${z.S.steig.length === 1 ? 'Steigpunkt' : 'Steigpunkte'} gesetzt, Leitungen nehmen den kürzesten Weg.`)
     : notiz('In andere Geschosse führt die App über den gestrichelten Vorschlag am Verteiler. Mit dem Werkzeug „Steigpunkt“ legen Sie die Stelle selbst fest.'));
 
-const selektivListe = () => (z.pruefung && z.regeln ? '<h3>Selektivität</h3>' + meldungen(selektivitaet(z.S, z.pruefung, z.regeln)) + notiz(SELEKTIV_HINWEIS) : '');
+const selektivListe = () => (z.pruefung && z.regeln ? '<h3>Selektivität</h3>' + meldungen(selektivitaet(z.S, z.pruefung, z.regeln)) + notiz(SELEKTIV_HINWEIS) + produktFelder(meldungen) : '');
 
 /** Wo geklemmt wird, gilt für das ganze Projekt */
 const klemmFelder = () => auswahl('klemmen', 'Geklemmt wird in', [['', 'tiefen Gerätedosen hinter Schalter und Steckdose'], ['abzweig', 'Abzweigdosen unter der Decke']], z.S.klemmen)
@@ -429,6 +431,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.lager) return lagerEingabe(el as HTMLSelectElement);
   if (el.dataset.wandart) return wandartEingabe(el);
   if (el.dataset.bau) return baustellenEingabe(el);
   if (el.dataset.einheit) return einheitEingabe(el);
@@ -619,6 +622,7 @@ export function seitenleisteStarten() {
     else if (b.dataset.einheitact) einheitKlick(b.dataset.einheitact, +(b.dataset.id ?? 0));
     else if (b.dataset.angact) angebotKlick(b);
     else if (b.dataset.bauact) baustellenKlick(b);
+    else if (b.dataset.lager === 'laden') katalogWaehlen(zeichnen);
     else if (b.dataset.wandact) wandartKlick(b);
     else if (b.dataset.schutzact) schutzKlick(b.dataset.schutzact);
     else if (b.dataset.kabelact) kabelKlick(b);

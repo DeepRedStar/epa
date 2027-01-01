@@ -32,7 +32,7 @@ Die Auswahl steht im Schritt „Leitungen“, Code: `src/modell/anschliessen.ts`
 
 Der Abschnitt im Schritt „Verteiler“ zeigt die Kette: Hausanschlusskasten, Schutz vor dem Zähler, Vorsicherung, größte Sicherung.
 
-- Verglichen werden nur die Nennströme mit dem Faktor der Regeldatei. Zwei Leitungsschutzschalter hintereinander können bei einem Kurzschluss trotzdem beide auslösen. Das zeigt erst die Tabelle des Herstellers.
+- Verglichen werden nur die Nennströme mit dem Faktor der Regeldatei. Zwei Leitungsschutzschalter hintereinander können bei einem Kurzschluss trotzdem beide auslösen. Das zeigt erst die Tabelle des Herstellers, siehe [Produktlager](produktlager.md).
 - Vorsicherungen schlägt die App gleich mit diesem Abstand vor. Eigene Vorgaben bleiben.
 - Vor einen Unterverteiler mit eigenen FI gehört ein selektiver FI (Typ S), sonst „Prüfen“. Für Stromkreise mit FI-Pflicht ist Typ S nicht zulässig.
 - Im Prüfprotokoll gibt es für Typ S keine Sollwerte zu Auslösezeit und Auslösestrom.

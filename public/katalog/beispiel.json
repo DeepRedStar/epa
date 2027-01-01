@@ -1,0 +1,72 @@
+{
+ "beispiel": true,
+ "quelle": "Erfundene Beispieldaten. Kein Hersteller, keine echten Werte.",
+ "produkte": [
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 10,"kennlinie": "B","pole": 1,"kA": 5,"te": 1,"nr": "L1B10"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 13,"kennlinie": "B","pole": 1,"kA": 5,"te": 1,"nr": "L1B13"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 16,"kennlinie": "B","pole": 1,"kA": 5,"te": 1,"nr": "L1B16"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 20,"kennlinie": "B","pole": 1,"kA": 5,"te": 1,"nr": "L1B20"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 25,"kennlinie": "B","pole": 1,"kA": 5,"te": 1,"nr": "L1B25"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 32,"kennlinie": "B","pole": 1,"kA": 5,"te": 1,"nr": "L1B32"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 10,"kennlinie": "B","pole": 3,"kA": 5,"te": 3,"nr": "L3B10"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 13,"kennlinie": "B","pole": 3,"kA": 5,"te": 3,"nr": "L3B13"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 16,"kennlinie": "B","pole": 3,"kA": 5,"te": 3,"nr": "L3B16"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 20,"kennlinie": "B","pole": 3,"kA": 5,"te": 3,"nr": "L3B20"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 25,"kennlinie": "B","pole": 3,"kA": 5,"te": 3,"nr": "L3B25"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 32,"kennlinie": "B","pole": 3,"kA": 5,"te": 3,"nr": "L3B32"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 10,"kennlinie": "C","pole": 1,"kA": 5,"te": 1,"nr": "L1C10"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 13,"kennlinie": "C","pole": 1,"kA": 5,"te": 1,"nr": "L1C13"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 16,"kennlinie": "C","pole": 1,"kA": 5,"te": 1,"nr": "L1C16"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 20,"kennlinie": "C","pole": 1,"kA": 5,"te": 1,"nr": "L1C20"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 25,"kennlinie": "C","pole": 1,"kA": 5,"te": 1,"nr": "L1C25"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 32,"kennlinie": "C","pole": 1,"kA": 5,"te": 1,"nr": "L1C32"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 10,"kennlinie": "C","pole": 3,"kA": 5,"te": 3,"nr": "L3C10"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 13,"kennlinie": "C","pole": 3,"kA": 5,"te": 3,"nr": "L3C13"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 16,"kennlinie": "C","pole": 3,"kA": 5,"te": 3,"nr": "L3C16"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 20,"kennlinie": "C","pole": 3,"kA": 5,"te": 3,"nr": "L3C20"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 25,"kennlinie": "C","pole": 3,"kA": 5,"te": 3,"nr": "L3C25"
+  },
+  {"h": "Beispiel Elektro","r": "Automat L","art": "ls","In": 32,"kennlinie": "C","pole": 3,"kA": 5,"te": 3,"nr": "L3C32"
+  },
+  {"h": "Beispiel Elektro","r": "Schmelzsicherung S","art": "sicherung","In": 25,"nr": "S25"
+  },
+  {"h": "Beispiel Elektro","r": "Schmelzsicherung S","art": "sicherung","In": 35,"nr": "S35"
+  },
+  {"h": "Beispiel Elektro","r": "Schmelzsicherung S","art": "sicherung","In": 50,"nr": "S50"
+  },
+  {"h": "Beispiel Elektro","r": "Schmelzsicherung S","art": "sicherung","In": 63,"nr": "S63"
+  },
+  {"h": "Beispiel Elektro","r": "Schmelzsicherung S","art": "sicherung","In": 80,"nr": "S80"
+  },
+  {"h": "Beispiel Elektro","r": "Schmelzsicherung S","art": "sicherung","In": 100,"nr": "S100"
+  }
+ ],
+ "tabellen": [
+  {"vorn": {"h": "Beispiel Elektro","r": "Schmelzsicherung S","In": [ 25, 35, 50, 63, 80, 100]},"hinten": {"h": "Beispiel Elektro","r": "Automat L","kennlinie": "B"},"zeilen": [{ "In": 10, "kA": [  2.5,  3.5,  5.0,  "T",  "T",  "T" ]},{ "In": 13, "kA": [  0,  2.5,  4.0,  5.0,  "T",  "T" ]},{ "In": 16, "kA": [  0,  2.0,  3.0,  4.0,  5.0,  "T" ]},{ "In": 20, "kA": [  0,  0,  2.5,  3.0,  4.0,  5.0 ]},{ "In": 25, "kA": [  0,  0,  2.0,  2.5,  3.0,  4.0 ]},{ "In": 32, "kA": [  0,  0,  0,  0,  2.5,  3.0 ]}],"quelle": "Erfundene Werte, keine Herstellerangabe"
+  },
+  {"vorn": {"h": "Beispiel Elektro","r": "Schmelzsicherung S","In": [ 25, 35, 50, 63, 80, 100]},"hinten": {"h": "Beispiel Elektro","r": "Automat L","kennlinie": "C"},"zeilen": [{ "In": 10, "kA": [  1.0,  2.0,  2.5,  "T",  "T",  "T" ]},{ "In": 13, "kA": [  0,  1.5,  2.0,  2.5,  "T",  "T" ]},{ "In": 16, "kA": [  0,  1.0,  1.5,  2.0,  2.5,  "T" ]},{ "In": 20, "kA": [  0,  0,  1.0,  1.5,  2.0,  2.5 ]},{ "In": 25, "kA": [  0,  0,  1.0,  1.5,  1.5,  2.0 ]},{ "In": 32, "kA": [  0,  0,  0,  0,  1.0,  1.5 ]}],"quelle": "Erfundene Werte, keine Herstellerangabe"
+  }
+ ]
+}

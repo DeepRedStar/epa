@@ -201,7 +201,8 @@ export function materialblatt(m: Materialliste, preise: boolean): Blatt {
   };
 }
 
-export const warntext = (platzhalter: boolean) => platzhalter
+export const warntext = (platzhalter: boolean, richtwerte = false) => richtwerte
+  ? 'Mit Richtwerten berechnet, die nicht in jedem Fall VDE-konform sind. Nicht zur Ausführung geeignet.' : platzhalter
   ? 'Mit erfundenen Platzhalterwerten berechnet. Nicht zur Ausführung geeignet.' : 'Vor der Ausführung durch eine Elektrofachkraft zu prüfen.';
 
 /** `links` und `rechts` stehen in der Fußzeile und sind bereits HTML */
@@ -239,7 +240,7 @@ export function unterlagenZeichnen() {
   if (auswahlDruck.mappe) blaetter.unshift(deckblatt(blaetter));
   const offen = [...pruefung.kreise, ...pruefung.verteiler, ...pruefung.schaltungen, ...pruefung.ohneSchaltung, ...(pruefung.anschluss ? [pruefung.anschluss] : [])].some((x) => x.stufe !== 'ok') || material.hinweise.length > 0;
   const warnung = [
-    warntext(regeln.platzhalter),
+    warntext(regeln.platzhalter, regeln.richtwerte),
     offen ? 'Die Planung enthält offene Prüfhinweise.' : '',
   ].filter(Boolean).join(' ');
   const datum = new Date().toLocaleDateString('de-DE');

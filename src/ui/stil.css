@@ -187,3 +187,4 @@ dialog a.knopf{margin:0}
 .blatt .wand{break-inside:avoid;margin-bottom:3mm}.blatt .wand td,.blatt .wand th{padding:.7mm 1.5mm}
 .blatt .verzeichnis{font-size:12pt}
 .blatt .streifen{display:flex;margin:2mm 0 4mm;break-inside:avoid}.blatt .streifen>div{box-sizing:border-box;flex:none;height:16mm;border:.2mm solid var(--ink);padding:.6mm;overflow:hidden;text-align:center;font-size:6pt;line-height:1.15;overflow-wrap:anywhere}.blatt .streifen>div+div{border-left:0}.blatt .streifen b{display:block;font-size:9pt}
+#lager .breit{overflow-x:auto;max-width:100%}#lager th,#lager td{padding:6px 14px 6px 0;text-align:left;white-space:nowrap;border-bottom:1px solid var(--line)}#lager .r{text-align:right}#lager summary{min-height:44px;padding:10px 0;cursor:pointer}

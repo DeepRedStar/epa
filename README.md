@@ -75,7 +75,7 @@ npm run dev
 | 22 | [Messwerte einlesen](docs/protokolle.md#messwerte-einlesen), [Lageplan](docs/unterlagen.md#lageplan), [Schwimmbecken und Sauna](docs/raeume.md#schwimmbecken-und-sauna) | fertig, mit Platzhalterwerten |
 | 23 | [Nachträge mit Zustimmung des Kunden](docs/unterlagen.md#nachtrag-mit-zustimmung-des-kunden) | fertig, nur mit eigenem Server |
 | 24 | [Gleichstromseite der Photovoltaik, Ersatzbetrieb](docs/energie.md#gleichstromseite) | fertig, mit Platzhalterwerten |
-| 25 | [Seite für eigene Grenzwerte](docs/grenzwerte.md) | fertig, nur mit eigenem Server |
+| 25 | [Seite für eigene Grenzwerte](docs/grenzwerte.md) | fertig, Freigabe nur mit eigenem Server |
 | 26 | [Smart-Home-Systeme](docs/schaltungen.md#systeme), Prüferlaubnis für Meister | fertig |
 | 27 | [Datennetz mit Kupfer, Glasfaser und Patchfeldern](docs/datennetz.md#leitungen-dosen-und-patchfelder) | fertig, mit Platzhalterwerten |
 | 28 | [Messprotokoll für Datenleitungen](docs/protokolle.md#messprotokoll-datennetz) | fertig, Abschluss erst mit echten Regelwerten |
@@ -85,6 +85,7 @@ npm run dev
 | 32 | Leitungen nur waagerecht und senkrecht, Höhen der Steckdosen je Projekt | fertig |
 | 33 | [Baustelle: Wandansichten, Schlitze, Beschriftung, Bautagebuch](docs/baustelle.md) | fertig |
 | 34 | [Bauform der Wände, Steckdosen mit eigenem Stromkreis](docs/baustelle.md), [Leitungen von Hand führen](docs/kabel.md#leitungen-von-hand-führen) | fertig |
+| 35 | [Produktlager mit Selektivitätstabellen](docs/produktlager.md), [Richtwerte ohne Freigabe](docs/grenzwerte.md#richtwerte-ohne-freigabe) | fertig, Daten der Hersteller selbst laden |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

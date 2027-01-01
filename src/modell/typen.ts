@@ -37,6 +37,8 @@ export interface Wand {
   tragend?: true;
 }
 export type Bauform = 'mauer' | 'beton' | 'hohl' | 'holz' | 'vorwand' | 'auf';
+/** Baureihe eines Herstellers im Produktlager */
+export interface Reihe { h: string; r: string }
 /** Stelle, über die eine Leitung von Hand geführt ist: Wand, Abstand vom Wandanfang, obere oder untere Installationszone */
 export interface Wegpunkt { w: number; s: number; z: 'o' | 'u' }
 
@@ -546,6 +548,8 @@ export interface Projekt {
   arbeiten?: Record<string, Arbeitsschritt[]>;
   /** Ringlänge für die Bestellung in m, sonst 100 */
   gebinde?: number;
+  /** Gewählte Baureihen je Einbauort, die Daten dazu stehen im Produktlager */
+  produkte?: { hak?: Reihe; sls?: Reihe; vor?: Reihe; ls?: Reihe };
   netz?: Netzgeraet[];
   netzleitungen?: Netzleitung[];
   netzkabel?: Netzkabel;
