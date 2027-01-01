@@ -1,5 +1,6 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
-import { steckdosenHoehe } from '../modell/hoehen';
+import { rohbauBlatt, streifenBlatt, tagebuchBlaetter, verzeichnisBlatt, wandBlaetter } from './baustelle';
+import { hoeheVon } from '../modell/hoehen';
 import { portBlaetter } from './netz';
 import { systemName } from '../modell/smarthome';
 import { istVerteiler } from '../modell/projekt';
@@ -40,7 +41,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, lage: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, mappe: false };
+export const auswahlDruck = { plan: true, lage: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, waende: false, rohbau: false, verzeichnis: false, baustelle: false, mappe: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -55,7 +56,7 @@ type KreisInfo = { nr: number; A: number; In: number };
 export const installationsplaene = (stromkreise: KreisInfo[]) => z.S.geschosse.filter((f) => z.S.walls.some((w) => w.g === f.id)).map((f) => installationsplan(f, stromkreise));
 /** Eigener Plan je Geschoss, damit der Installationsplan lesbar bleibt */
 /** Höhe, die in der Legende steht; nur Abweichungen stehen am Gerät */
-const ueblich = (t: keyof typeof GERAETE) => (t === 'socket' ? steckdosenHoehe(z.S, 'normal') : GERAETE[t].hoehe);
+const ueblich = (t: keyof typeof GERAETE) => (t === 'socket' ? hoeheVon(z.S, 'normal') : t === 'switch' ? hoeheVon(z.S, 'schalter') : GERAETE[t].hoehe);
 export const netzplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'ergebnis'); return S.netz?.length || S.netzleitungen?.some((l) => z.netzwege.get(l.id)?.g.includes(f.id)); }).map((f) => installationsplan(f, [], 'ergebnis', true));
 const rueckbauplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'rueckbau'); return S.devs.length || S.walls.some((w) => w.bau === 'abbruch') || S.cables.some((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length); }).map((f) => installationsplan(f, [], 'rueckbau'));
 
@@ -104,7 +105,7 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
   const quellen = (['pv', 'speicher'] as const).filter((a) => S.devs.some((d) => d.t === 'big' && d.energie?.art === a)).map((a) => eintrag(QUELLEN[a]!, ENERGIE[a], 0)).join('');
   const antrieb = S.devs.some((d) => d.t === 'big' && d.antrieb) ? eintrag(ANTRIEB, 'Antrieb für Rollladen oder Sonnenschutz', 0) : '';
   const legende = quellen + antrieb + arten.map((t) => (t === 'switch'
-    ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], GERAETE.switch.hoehe)).join('')
+    ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], ueblich('switch'))).join('')
     : eintrag(SYMBOLE[t], GERAETE[t].name, ueblich(t)) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
     + (Object.keys(BAU) as (keyof typeof BAU)[]).filter((k) => S.walls.some((w) => w.bau === k)).map((k) => `<span><i style="background:${BAUFARBE[k]}"></i>${BAU[k]}</span>`).join('')
     + (mehrere && steigpunkte(z.S).length ? `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true"><circle r=".17"/>${STEIG}</svg>Steigpunkt in andere Geschosse</span>` : '');
@@ -213,10 +214,14 @@ export function unterlagenZeichnen() {
   if (!material || !pruefung || !verteiler || !regeln) { flaeche.innerHTML = `<p>${esc(z.regelFehler || 'Regeldatei wird geladen …')}</p>`; return; }
   const blaetter = [
     ...(auswahlDruck.plan ? installationsplaene(pruefung.kreise.map((k) => ({ nr: k.kreis.nr, A: k.A, In: k.In }))) : []),
+    ...(auswahlDruck.waende ? wandBlaetter() : []),
+    ...(auswahlDruck.rohbau ? [rohbauBlatt()] : []),
     ...(auswahlDruck.lage ? lageplaene() : []),
     ...(auswahlDruck.plan ? netzplaene() : []),
     ...(auswahlDruck.bestand && mitBestand(z.S) ? [...rueckbauplaene(), { titel: 'Bestand und Befunde', inhalt: bestandInhalt() }] : []),
     ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
+    ...(auswahlDruck.verzeichnis ? pruefung.verteiler.map(verzeichnisBlatt) : []),
+    ...(auswahlDruck.verzeichnis && !auswahlDruck.mappe && pruefung.verteiler.length ? [streifenBlatt(pruefung.verteiler, QUER_MOEGLICH)] : []),
     ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
     ...(auswahlDruck.anschluss && pruefung.einheiten ? [{ titel: 'Wohnungen und Zähler', inhalt: einheitenTabelle() + pruefung.einheiten.meldungen.filter((m) => m.stufe !== 'ok').map((m) => `<p>${esc(m.text)}</p>`).join('') }] : []),
     ...(auswahlDruck.anschluss && z.E.schutz ? [{ titel: 'Erdung und Schutzgeräte', inhalt: schutzInhalt() }] : []),
@@ -228,6 +233,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.material ? [materialblatt(material, auswahlDruck.preise)] : []),
     ...(auswahlDruck.angebot ? [angebotBlatt(material)] : []),
     ...(auswahlDruck.aufmass ? [aufmassBlatt(material)] : []),
+    ...(auswahlDruck.baustelle ? tagebuchBlaetter() : []),
     ...(auswahlDruck.etiketten ? etiketten() : []),
   ];
   if (auswahlDruck.mappe) blaetter.unshift(deckblatt(blaetter));

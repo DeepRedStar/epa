@@ -180,6 +180,8 @@ export interface WandGeraet extends Geraetewerte {
   d: 1 | -1;
   /** Höhe über dem Boden */
   h: number;
+  /** Nur Steckdosen: so viele nebeneinander in einem Rahmen, sonst eine; `s` ist die Mitte */
+  fach?: number;
   /** Nur Unterverteiler: Belegung von Hand und Größe, beim Hauptverteiler stehen sie am Projekt */
   belegung?: Belegung;
   reihen?: number;
@@ -527,8 +529,12 @@ export interface Projekt {
   barrierefrei?: true;
   kanaele?: Kanal[];
   durchgaenge?: Durchgang[];
-  /** Eigene Einbauhöhen der Steckdosen in m, siehe `hoehen.ts` */
-  steckdosen?: { normal?: number; arbeit?: number };
+  /** Eigene Einbauhöhen in m, siehe `hoehen.ts` */
+  hoehen?: { normal?: number; arbeit?: number; schalter?: number };
+  /** Bautagebuch, nach Datum sortiert beim Anzeigen */
+  tagebuch?: Tageseintrag[];
+  /** Erledigte Arbeitsschritte je Raum (ID der Beschriftung), siehe `baustelle.ts` */
+  arbeiten?: Record<string, Arbeitsschritt[]>;
   /** Ringlänge für die Bestellung in m, sonst 100 */
   gebinde?: number;
   netz?: Netzgeraet[];
@@ -577,6 +583,18 @@ export interface Projekt {
 }
 
 export interface Zusatzposition { text: string; menge: number; einheit: string; /** Einzelpreis netto in € */ preis?: number }
+/** Ein Tag einer Person oder Kolonne */
+export interface Tageseintrag {
+  datum: string;
+  wer: string;
+  /** Arbeitsstunden zusammen */
+  stunden: number;
+  text: string;
+  material?: string;
+  /** Nicht im Angebot enthalten, wird nach Aufwand abgerechnet */
+  regie?: true;
+}
+export type Arbeitsschritt = 'anzeichnen' | 'dosen' | 'leitungen' | 'fotos' | 'einbau' | 'geprueft';
 export interface Angebot {
   nr?: string;
   datum?: string;
@@ -585,6 +603,8 @@ export interface Angebot {
   satz?: number;
   /** Zuschlag auf den Materialpreis in % */
   aufschlag?: number;
+  /** Kleinmaterial und Befestigung, pauschal in % des Materialwerts */
+  klein?: number;
   /** Umsatzsteuer in % */
   ust?: number;
   /** Montagezeit in Minuten je Einheit, nach Materialposition */

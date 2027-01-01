@@ -1,4 +1,6 @@
 /** Materialliste aus dem geprüften Projekt. Reine Funktionen ohne Oberfläche. */
+import { einsaetze } from '../modell/projekt';
+import { einsaetzeIn, rahmen } from '../modell/rahmen';
 import { datenkabel } from '../modell/datennetz';
 import { kanal } from './schaltungen';
 import { bauart, SYSTEMARTEN, SYSTEME, zentralen } from '../modell/smarthome';
@@ -68,11 +70,11 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   }
   for (const m of mengen.values()) m.menge = Math.ceil(m.menge - 1e-6);
 
-  const anzahl = (t: string) => geraete.filter((d) => d.t === t).length;
+  const anzahl = (t: string) => geraete.reduce((s, d) => s + (d.t === t ? einsaetze(d) : 0), 0);
   const halb = S.gruppen.reduce((s, g) => s + (g.halb?.filter((id) => neu.has(id)).length ?? 0), 0);
   const gross = geraete.filter((d): d is WandGeraet => d.t === 'big'), schuko = gross.filter((d) => d.steck && (d.ph ?? 1) === 1).length, cee = gross.filter((d) => d.steck && (d.ph ?? 1) > 1).length;
   // Geräte mit besonderer Schutzart sind eigene Positionen
-  const jeIp = (l: Geraet[]) => { const m = new Map<string, number>(); for (const d of l) { const ip = ipVon(d); if (ip) m.set(ip, (m.get(ip) ?? 0) + 1); } return [...m].sort(); };
+  const jeIp = (l: Geraet[]) => { const m = new Map<string, number>(); for (const d of l) { const ip = ipVon(d); if (ip) m.set(ip, (m.get(ip) ?? 0) + einsaetze(d)); } return [...m].sort(); };
   const halbe = new Set(S.gruppen.flatMap((g) => g.halb ?? [])), dosen = jeIp(geraete.filter((d) => (d.t === 'socket' && !halbe.has(d.id)) || (d.t === 'big' && d.steck && (d.ph ?? 1) === 1)));
   dazu('steckdose', 'Geräte', 'Schutzkontakt-Steckdose', anzahl('socket') - halb + schuko - dosen.reduce((s, x) => s + x[1], 0));
   for (const [ip, n] of dosen) dazu(`steckdose-ip${ip}`, 'Geräte', `Schutzkontakt-Steckdose, IP${ip}`, n);
@@ -87,6 +89,8 @@ export function materialErmitteln(S: Projekt, wege: Map<number, Weg | null>, p: 
   const tief = geraete.filter((d) => (d.t === 'socket' || d.t === 'switch') && (S.cables.filter((c) => c.a === d.id || c.b === d.id).length > 1 || inDose.some((g) => g.stellen[0] === d.id))).length;
   dazu('geraetedose', 'Geräte', 'Gerätedose für Steckdosen und Schalter', anzahl('socket') + anzahl('switch') - tief + schuko);
   dazu('geraetedose-tief', 'Geräte', 'Gerätedose, tief, mit Platz für Klemmen', tief);
+  // Feuchtraumgeräte haben eigene Gehäuse
+  for (const x of rahmen(einsaetzeIn({ ...S, devs: geraete, netz: (S.netz ?? []).filter(istNeu) }).filter((e) => { const d = geraete.find((y) => y.id === e.id); return !d || !ipVon(d); })).sort((a, b) => a.n - b.n)) dazu(`rahmen-${x.n}`, 'Geräte', `Abdeckrahmen, ${x.n}-fach`, 1);
   dazu('abzweigdose', 'Geräte', 'Abzweigdose', anzahl('dose'));
   const pa = S.schutz ? Object.values(S.schutz.pa ?? {}).filter((x) => x === 'ja').length + S.labels.filter((l) => l.pa === 'ja').length : 0;
   dazu('pa-schiene', 'Verteiler', 'Haupterdungsschiene', pa ? 1 : 0);

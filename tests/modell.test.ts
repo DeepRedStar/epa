@@ -15,12 +15,12 @@ const rechnen = (S = beispielProjekt()) => {
 };
 
 describe('Leitungswege', () => {
-  it('liefert dieselben Längen wie der ursprüngliche Prototyp', () => {
+  it('läuft an den Wänden wie im Prototyp, zur Leuchte aber geradeaus über die Decke', () => {
     const { S, wege } = rechnen(), l = (id: number) => wege.get(id)!.l;
     expect(l(40)).toBeCloseTo(4.5, 2);
     expect(l(42)).toBeCloseTo(12.15, 2);
     expect(l(44)).toBeCloseTo(13.2, 2);
-    expect((S.cables.reduce((a, c) => a + l(c.id), 0) * 1.1).toFixed(1)).toBe('53.7');
+    expect((S.cables.reduce((a, c) => a + l(c.id), 0) * 1.1).toFixed(1)).toBe('42.0');
   });
   it('findet keinen Weg zwischen getrennten Räumen', () => {
     const S = leeresProjekt();

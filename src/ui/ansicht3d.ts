@@ -1,4 +1,5 @@
 /** 3D-Ansicht mit Three.js; fällt ohne WebGL still weg. */
+import { einsaetze } from '../modell/projekt';
 import { ebenenSicht } from './ebenen';
 import { FAMILIEN, familieVon, knoten, NETZ } from '../modell/netz';
 import { deckeSetzen } from './netz';
@@ -224,7 +225,7 @@ export function ansichtBauen() {
         g.add(k);
         continue;
       }
-      const [a, h, c] = AUSSEHEN[d.t], w = wand(S, d.w)!;
+      const [a1, h, c] = AUSSEHEN[d.t], a = a1 + (einsaetze(d) - 1) * 0.071, w = wand(S, d.w)!;
       const q = quader(w, d.s - a / 2, d.s + a / 2, d.h - h / 2, d.h + h / 2, 0.05, mat(an ? akzent : d.status === 'rueckbau' ? 0xb3202c : c), d.d * (dicke(w) / 2 + 0.02));
       if (q) q.userData.d = d.id;
       // Größere unsichtbare Fläche, damit kleine Geräte gut zu treffen sind

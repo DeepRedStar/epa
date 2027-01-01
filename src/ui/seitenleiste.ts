@@ -1,5 +1,6 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
-import { hoechste, passt, steckdosenHoehe, steckdosenHoeheSetzen, STECKDOSENLAGEN, TIEFSTE, type Steckdosenlage } from '../modell/hoehen';
+import { baustellenEingabe, baustellenKlick } from './baustelle';
+import { hoechste, passt, hoeheVon, hoeheSetzen, HOEHEN, TIEFSTE, type Hoehenart } from '../modell/hoehen';
 import { SELEKTIV_HINWEIS, selektivitaet } from '../rechnen/selektivitaet';
 import { kreisgrenzen } from '../rechnen/regeln';
 import { angebotEingabe, angebotFelder, angebotKlappe, angebotKlick } from './angebot';
@@ -17,7 +18,7 @@ import { abstand, dicke, flaeche, laenge, richtung, WANDDICKE } from '../modell/
 import { dosenHoehe } from '../modell/anschliessen';
 import { entfernen, mitBestand, neuVerlegen, offeneVerbinden } from '../modell/bestand';
 import { artFelder, befundeAn, befundListe, bestandEingabe, bestandKlick, bestandLeiste, statusFeld } from './bestand';
-import { finden, geraet, geraetName, GERAETE, hatFlaeche, naechsteWand, neueId, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
+import { einsaetze, finden, geraet, geraetName, GERAETE, hatFlaeche, naechsteWand, neueId, raumAnlegen, strecken, verteiler, wandAnlegen } from '../modell/projekt';
 import type { GeraetTyp } from '../modell/typen';
 import { waendeErkennen } from '../import/waende';
 import type { Linie } from '../import/dxf';
@@ -77,9 +78,9 @@ function geraetFelder(d: Geraet) {
   if (d.t === 'big') h += katalogAuswahl();
   h += textfeld(geraetName(d));
   if (d.t === 'dose') h += feld('s', 'Ab Wandanfang in m', d.s) + notiz('Sitzt 30 cm unter der Decke.');
-  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s)) + (d.t === 'socket' ? hoehenKnoepfe(d) : '');
+  else if (d.t !== 'lamp') h += zwei(feld('h', 'Höhe in m', d.h, 0.05, geschoss(z.S, geschossVon(z.S, d))!.H - 0.1), feld('s', 'Ab Wandanfang in m', d.s)) + (d.t === 'socket' || d.t === 'switch' ? hoehenKnoepfe(d) : '') + (d.t === 'socket' ? auswahl('fach', 'Im Rahmen', [1, 2, 3, 4, 5].map((n) => [n, n === 1 ? 'Eine Steckdose' : `${n} Steckdosen nebeneinander`]), einsaetze(d)) : '');
   if (d.t === 'socket' || d.t === 'lamp' || d.t === 'big') {
-    const annahme = z.regeln?.annahmeLeistung[d.t];
+    const annahme = z.regeln && z.regeln.annahmeLeistung[d.t] * einsaetze(d);
     h += '<h3>Anschluss</h3>' + zwei(
       feld('p', motor ? 'Leistung an der Welle in W' : 'Leistung in W', d.p, 1, 100000, 1, annahme ? `Annahme ${annahme}` : ''),
       auswahl('ph', 'Phasen', [[1, 'Einphasig'], ...(d.t === 'big' && !motor && !d.antrieb ? [[2, 'Zweiphasig'] as [number, string]] : []), [3, 'Dreiphasig']], d.ph ?? 1),
@@ -96,23 +97,24 @@ function geraetFelder(d: Geraet) {
   return h;
 }
 
-const LAGEN = Object.keys(STECKDOSENLAGEN) as Steckdosenlage[];
+const LAGEN = Object.keys(HOEHEN) as Hoehenart[], STECK = LAGEN.filter((l) => l !== 'schalter');
 /** Setzt eine Steckdose auf eine der beiden Höhen des Projekts */
-const hoehenKnoepfe = (d: WandGeraet) => LAGEN.filter((l) => Math.abs(steckdosenHoehe(z.S, l) - d.h) > 0.005)
-  .map((l) => `<button class="wide" data-act="hoehe_${l}">${STECKDOSENLAGEN[l].name}: ${meter(steckdosenHoehe(z.S, l))}</button>`).join('');
-function hoeheWaehlen(l: Steckdosenlage) {
+const hoehenKnoepfe = (d: WandGeraet) => LAGEN.filter((l) => (l === 'schalter') === (d.t === 'switch')).filter((l) => Math.abs(hoeheVon(z.S, l) - d.h) > 0.005)
+  .map((l) => `<button class="wide" data-act="hoehe_${l}">${HOEHEN[l].name}: ${meter(hoeheVon(z.S, l))}</button>`).join('');
+function hoeheWaehlen(l: Hoehenart) {
   const t = finden(z.S, z.sel);
-  if (t?.k !== 'devs' || t.o.t !== 'socket') return;
-  const d = t.o, h = steckdosenHoehe(z.S, l);
+  if (t?.k !== 'devs' || (t.o.t !== 'socket' && t.o.t !== 'switch')) return;
+  const d = t.o, h = hoeheVon(z.S, l);
   if (!passt(z.S, d, h)) return toast('In dieser Höhe ist hier ein Fenster, eine Tür oder die Decke.');
   aendern(() => { d.h = h; });
 }
 /** Höhen für das ganze Projekt */
 function hoehenFelder() {
   const max = Math.max(...z.S.geschosse.map((g) => hoechste(z.S, g.id)));
-  return '<h3>Höhe der Steckdosen</h3>' + zwei(...LAGEN.map((l) => feld('hoehe-' + l, (l === 'normal' ? 'Üblich' : 'Arbeitsfläche') + ' in m', steckdosenHoehe(z.S, l), TIEFSTE, max)))
-    + auswahl('steckdosenlage', 'Neue Steckdosen setzen', LAGEN.map((l) => [l, `${STECKDOSENLAGEN[l].name}, ${meter(steckdosenHoehe(z.S, l))}`]), z.steckdosenlage)
-    + notiz('Geplante Steckdosen auf der bisherigen Höhe gehen mit. Einzelne Steckdosen antippen und dort ändern.');
+  return '<h3>Höhe der Steckdosen</h3>' + zwei(...STECK.map((l) => feld('hoehe-' + l, (l === 'normal' ? 'Üblich' : 'Arbeitsfläche') + ' in m', hoeheVon(z.S, l), TIEFSTE, max)))
+    + auswahl('steckdosenlage', 'Neue Steckdosen setzen', STECK.map((l) => [l, `${HOEHEN[l].name}, ${meter(hoeheVon(z.S, l))}`]), z.steckdosenlage)
+    + feld('hoehe-schalter', 'Schalter, Höhe in m', hoeheVon(z.S, 'schalter'), TIEFSTE, max)
+    + notiz('Geplante Geräte auf der bisherigen Höhe gehen mit. Einzelne antippen und dort ändern.');
 }
 
 /** Höchste gleichzeitige Leistung eines Raums, leer gilt die Summe der Geräte */
@@ -337,7 +339,7 @@ const INHALT: Record<Schritt, () => string> = {
     const zeile = (k: string, t: string, v = '') => `<label>${t}<input id="f-${k}" data-f="${k}" maxlength="80" value="${esc(v)}"></label>`;
     return platzhalter() + zeile('kunde', 'Kunde', z.S.kunde) + zeile('adresse', 'Adresse', z.S.adresse)
       + `<button class="wide" data-act="mappe">Kundenmappe zusammenstellen</button>${notiz('Deckblatt, Pläne und Tabellen ohne Preise, dazu abgeschlossene Prüf-, Abnahme- und Übergabeprotokolle.')}`
-      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + (hatLageplan() ? haken('lage', 'Lageplan') + (auswahlDruck.lage ? `<label>Norden, Grad im Uhrzeigersinn von oben<input id="f-nord" data-nord type="number" inputmode="decimal" min="0" max="360" value="${z.S.nord ?? ''}" placeholder="nicht angegeben"></label>` : '') : '') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken') + haken('angebot', 'Angebot') + haken('aufmass', 'Aufmaß')
+      + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('verzeichnis', 'Stromkreisverzeichnis und Beschriftung') + haken('waende', 'Wandansichten mit Maßen') + haken('rohbau', 'Schlitze, Dosen und Durchbrüche') + haken('baustelle', 'Arbeitsstand, Bautagebuch und Regiebericht') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + (hatLageplan() ? haken('lage', 'Lageplan') + (auswahlDruck.lage ? `<label>Norden, Grad im Uhrzeigersinn von oben<input id="f-nord" data-nord type="number" inputmode="decimal" min="0" max="360" value="${z.S.nord ?? ''}" placeholder="nicht angegeben"></label>` : '') : '') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken') + haken('angebot', 'Angebot') + haken('aufmass', 'Aufmaß')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
@@ -426,6 +428,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     return;
   }
   if (el.dataset.prot) return protokollEingabe(el);
+  if (el.dataset.bau) return baustellenEingabe(el);
   if (el.dataset.einheit) return einheitEingabe(el);
   if (el.dataset.nord != null) return aendern(() => { const v = parseFloat(el.value); if (Number.isFinite(v)) z.S.nord = Math.max(0, Math.min(360, v)); else delete z.S.nord; });
   if (el.dataset.angebot) return angebotEingabe(el as HTMLInputElement);
@@ -457,15 +460,15 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
     aendern(() => { if (Number.isFinite(v)) raum.max = Math.max(1, Math.min(100000, v)); else delete raum.max; });
     return;
   }
-  if (el.id === 'f-steckdosenlage') { z.steckdosenlage = el.value as Steckdosenlage; return; }
+  if (el.id === 'f-steckdosenlage') { z.steckdosenlage = el.value as Hoehenart; return; }
   const k = el.dataset.f, t = finden(S, z.sel);
   if (!k) return;
   if (k.startsWith('hoehe-')) {
-    const l = k.slice(6) as Steckdosenlage, h = parseFloat(el.value), feldEl = el as HTMLInputElement;
+    const l = k.slice(6) as Hoehenart, h = parseFloat(el.value), feldEl = el as HTMLInputElement;
     if (!Number.isFinite(h)) return seitenleiste();
     let r = { mit: 0, geblieben: 0 };
-    aendern(() => { r = steckdosenHoeheSetzen(S, l, +Math.max(+feldEl.min, Math.min(+feldEl.max, h)).toFixed(2)); });
-    const anzahl = (n: number) => (n === 1 ? '1 Steckdose' : `${n} Steckdosen`);
+    aendern(() => { r = hoeheSetzen(S, l, +Math.max(+feldEl.min, Math.min(+feldEl.max, h)).toFixed(2)); });
+    const anzahl = (n: number) => `${n} ${l === 'schalter' ? 'Schalter' : n === 1 ? 'Steckdose' : 'Steckdosen'}`;
     if (r.mit || r.geblieben) toast([r.mit ? `${anzahl(r.mit)} angepasst.` : '', r.geblieben ? `${anzahl(r.geblieben)} nicht geändert: Dort ist in dieser Höhe ein Fenster, eine Tür oder die Decke.` : ''].filter(Boolean).join(' '), 6000);
     return;
   }
@@ -498,6 +501,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
       if (k === 'name') d.name = text;
       else if (k === 'p') { if (text) d.p = v; else delete d.p; }
       else if (k === 'cos') { if (text && (v < 1 || motorVon(d))) d.cos = v; else delete d.cos; }
+      else if (k === 'fach' && d.t === 'socket') { if (+text > 1) d.fach = +text; else delete d.fach; }
       else if (k === 'ph') d.ph = text === '3' ? 3 : text === '2' ? 2 : 1;
       else if (d.t !== 'lamp' && (k === 'h' || k === 's')) d[k] = v;
     }
@@ -571,6 +575,7 @@ const AKTIONEN: Record<string, () => void> = {
   auto: () => aendern(() => offeneVerbinden(z.S, kreisgrenzen(z.regeln))),
   hoehe_normal: () => hoeheWaehlen('normal'),
   hoehe_arbeit: () => hoeheWaehlen('arbeit'),
+  hoehe_schalter: () => hoeheWaehlen('schalter'),
   neuVerlegen() {
     aendern(() => { neuVerlegen(z.S, kreisgrenzen(z.regeln)); z.sel = null; });
     toast((z.S.cables.some((c) => c.status) ? 'Neue Leitungen neu verlegt, vorhandene sind geblieben.' : 'Leitungen neu verlegt. Eigene Vorgaben und Belegungen sind zurückgesetzt.') + ' Mit ↶ machen Sie das rückgängig.', 7000);
@@ -611,6 +616,7 @@ export function seitenleisteStarten() {
     if (b.id === 'del') auswahlLoeschen();
     else if (b.dataset.einheitact) einheitKlick(b.dataset.einheitact, +(b.dataset.id ?? 0));
     else if (b.dataset.angact) angebotKlick(b);
+    else if (b.dataset.bauact) baustellenKlick(b);
     else if (b.dataset.schutzact) schutzKlick(b.dataset.schutzact);
     else if (b.dataset.kabelact) kabelKlick(b);
     else if (b.dataset.netzact) netzKlick(b.dataset.netzact);

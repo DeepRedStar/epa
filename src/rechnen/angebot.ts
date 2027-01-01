@@ -20,8 +20,13 @@ function summieren(S: Projekt, zeilen: Angebotszeile[]): Rechnung {
 const zeile = (gruppe: string, name: string, menge: number, einheit: string, ep: number | null, key?: string): Angebotszeile => ({ ...(key ? { key } : {}), gruppe, name, menge, einheit, ep, gp: ep == null ? 0 : cent(menge * ep) });
 const zusatz = (S: Projekt) => (S.angebot?.zusatz ?? []).filter((x) => x.text).map((x) => zeile('Weitere Leistungen', x.text, x.menge, x.einheit, x.preis ?? null));
 
+/** Klemmen, Schellen, Gips und Ähnliches als Anteil am Materialwert mit Zuschlag, damit niemand Schrauben zählt */
+function kleinmaterial(S: Projekt, l: { key: string; menge: number }[]): Angebotszeile[] {
+  const a = S.angebot, wert = l.reduce((s, x) => s + x.menge * (S.preise?.[x.key] ?? 0), 0) * (1 + (a?.aufschlag ?? 0) / 100);
+  return a?.klein && wert ? [zeile('Weitere Leistungen', 'Kleinmaterial und Befestigung', 1, 'pauschal', cent((wert * a.klein) / 100))] : [];
+}
 export const angebotRechnen = (S: Projekt, m: Materialliste): Rechnung =>
-  summieren(S, [...m.positionen.map((p) => zeile(p.gruppe, p.name, p.menge, p.einheit, einzelpreis(S, p.key), p.key)), ...zusatz(S)]);
+  summieren(S, [...m.positionen.map((p) => zeile(p.gruppe, p.name, p.menge, p.einheit, einzelpreis(S, p.key), p.key)), ...kleinmaterial(S, m.positionen), ...zusatz(S)]);
 
 export interface Aufmasszeile extends Angebotszeile { /** null: im Plan nicht mehr enthalten */ plan: number | null; gemessen: boolean }
 /** Aufmaß neben den Mengen aus dem Plan. Was nicht gemessen ist, zählt mit der geplanten Menge und ist gekennzeichnet. */
@@ -30,7 +35,7 @@ export function aufmassRechnen(S: Projekt, m: Materialliste): Omit<Rechnung, 'ze
   const zeilen: Aufmasszeile[] = [
     ...m.positionen.map((p) => ({ ...zeile(p.gruppe, p.name, ist.get(p.key)?.menge ?? p.menge, p.einheit, einzelpreis(S, p.key), p.key), plan: p.menge, gemessen: ist.has(p.key) })),
     ...[...ist.values()].filter((x) => !da.has(x.key)).map((x) => ({ ...zeile('Nicht mehr im Plan', x.name, x.menge, x.einheit, einzelpreis(S, x.key), x.key), plan: null, gemessen: true })),
-    ...zusatz(S).map((x) => ({ ...x, plan: x.menge, gemessen: true })),
+    ...[...kleinmaterial(S, [...m.positionen.map((p) => ({ key: p.key, menge: ist.get(p.key)?.menge ?? p.menge })), ...[...ist.values()].filter((x) => !da.has(x.key))]), ...zusatz(S)].map((x) => ({ ...x, plan: x.menge, gemessen: true })),
   ];
   return { ...summieren(S, zeilen), zeilen, ungemessen: zeilen.filter((x) => !x.gemessen).length };
 }

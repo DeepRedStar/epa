@@ -1,4 +1,5 @@
 /** Verbindet das Projekt mit dem Rechenkern: Plan → Teilstücke → Ergebnis je Leitung. */
+import { einsaetze } from '../modell/projekt';
 import { einheitenPruefen, type Einheiten } from './einheiten';
 import { vorrangFaelle, vorrangHinweise } from './vorrang';
 import { aussenleiter } from './verteiler';
@@ -171,7 +172,7 @@ export function projektPruefen(S: Projekt, wege: Map<number, Weg | null>, kreise
     if (quelle && r.energie) hinweise.push({ stufe: e.duMax <= r.energie.spannungsanhebungProzent + 1e-9 ? 'ok' : 'unzulaessig', text: `Beim Einspeisen steigt die Spannung um ${zahlText(e.duMax, 2)} % von höchstens ${zahlText(r.energie.spannungsanhebungProzent)} %` });
     const strecken = teile.map((t, i) => { const l = strecke(i); return l == null ? null : l + (t.umweg?.l ?? 0); });
     const fiArt = hoechsteFiArt(geraete.map(fiArtVon));
-    const max = r.aufteilung, zahlVon = (t: string) => geraete.filter((d) => d.t === t).length;
+    const max = r.aufteilung, zahlVon = (t: string) => geraete.reduce((s, d) => s + (d.t === t ? einsaetze(d) : 0), 0);
     if (max) for (const [n, hoechstens, was] of [[zahlVon('socket'), max.maxSteckdosen, 'Steckdosen'], [zahlVon('lamp'), max.maxLeuchten, 'Leuchten']] as const) if (n > hoechstens) hinweise.push({ stufe: 'pruefen', text: `${n} ${was} an einem Stromkreis, vorgesehen sind höchstens ${hoechstens}.` });
     if (hinweise.length) for (const x of [e, ...e.teile]) { x.meldungen = [...x.meldungen, ...hinweise]; x.stufe = schlimmste(x.meldungen.map((m) => m.stufe)); }
     if (kreis.abschnitte.some((a) => geraet(S, a.nach)!.t === 'sub')) {

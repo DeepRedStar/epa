@@ -1,4 +1,5 @@
 /** Vergleicht die Zahl der Anschlüsse je Raum mit einer Ausstattungsstufe und prüft Höhen für barrierefreies Wohnen. */
+import { einsaetze } from '../modell/projekt';
 import { alsGeraet, netzName, nutzungVon, NUTZUNGEN } from '../modell/netz';
 import { auf, dicke, richtung } from '../modell/geometrie';
 import { geraetName, hatFlaeche, wand } from '../modell/projekt';
@@ -16,7 +17,7 @@ export function ausstattungPruefen(S: Projekt, r: Regeln): RaumAusstattung[] {
   if (!stufe || !soll) return [];
   const ort = new Map<number, Record<AusstattungsArt, number>>();
   const zaehlen = (id: number | undefined, art: AusstattungsArt) => { if (id == null) return; const o = ort.get(id) ?? { socket: 0, lamp: 0, daten: 0, tv: 0 }; o[art]++; ort.set(id, o); };
-  for (const d of S.devs) if (d.t === 'socket' || d.t === 'lamp') zaehlen(raumVon(S, d)?.id, d.t);
+  for (const d of S.devs) if (d.t === 'socket' || d.t === 'lamp') for (let i = 0; i < einsaetze(d); i++) zaehlen(raumVon(S, d)?.id, d.t);
   for (const n of S.netz ?? []) if (n.k === 'daten' || n.k === 'tv') zaehlen(raumVon(S, alsGeraet(n))?.id, n.k);
   return S.labels.filter(hatFlaeche).map((l) => {
     const nutzung = nutzungVon(l), s = nutzung && soll[nutzung], ist = ort.get(l.id);

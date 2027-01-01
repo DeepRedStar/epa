@@ -1,4 +1,5 @@
 /** Schritt „Protokolle“: Entwürfe ausfüllen, unterschreiben, abschließen und Abgeschlossenes ansehen. */
+import { baustellenFelder } from './baustelle';
 import { messwerteLesen, type Einlesen } from '../rechnen/messwerte';
 import type { Protokoll, ProtokollArt } from '../modell/typen';
 import { DATENMESSUNGEN, DREHFELD, ERGEBNISSE, FELDER, GERAETEURTEIL, istPruefung, mitKreisen, MESSUNGEN, VERDRAHTUNG, PROTOKOLLE, protokollAnlegen, UNTERSCHRIFTEN, type FeldInfo, type Messgroesse } from '../modell/protokoll';
@@ -126,7 +127,7 @@ export function protokollFelder(): string {
   }
   if (x) return entwurfFelder(x);
   const entwuerfe = z.S.protokolle ?? [];
-  return '<p>Entwürfe gehören zum Projekt und lassen sich auch ohne Netz ausfüllen.</p>'
+  return baustellenFelder() + '<h3>Protokolle</h3><p>Entwürfe gehören zum Projekt und lassen sich auch ohne Netz ausfüllen.</p>'
     + (entwuerfe.length ? '<h3>Entwürfe</h3>' + entwuerfe.map((e) => `<button class="row" data-protact="oeffnen" data-id="${e.id}"><span>${PROTOKOLLE[e.art].name}<small>${tagText(e.datum)}${e.korrektur ? `, berichtigt Nr. ${e.korrektur.nr}` : ''}</small></span><b>öffnen</b></button>`).join('') : '')
     + '<h3>Neu beginnen</h3>' + (Object.keys(PROTOKOLLE) as ProtokollArt[]).map((a) => `<button class="row" data-protact="neu" data-id="${a}"><span>${PROTOKOLLE[a].name}<small>${PROTOKOLLE[a].zweck}</small></span><b>anlegen</b></button>`).join('')
     + (server() ? '<h3>Abgeschlossen</h3>' + (liste.map((i) => `<button class="row" data-protact="dokument" data-id="${i.id}"${i.leer ? ' disabled' : ''}><span>Nr. ${i.nr}: ${PROTOKOLLE[i.art].name}<small>${tagText(i.datum)}, ${esc(i.ersteller)}${i.ersetzt_durch ? `, berichtigt durch Nr. ${i.ersetzt_durch}` : ''}${i.naechste ? `, nächste Prüfung ${tagText(i.naechste)}` : ''}${i.leer ? ', Inhalt nach Fristablauf gelöscht' : ''}</small></span><b>ansehen</b></button>`).join('') || '<p class="note">Noch nichts abgeschlossen.</p>')

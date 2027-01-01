@@ -85,7 +85,7 @@ describe('Klemmen', () => {
 describe('Rohre und Kanäle', () => {
   test('erkennt Leitungen an derselben Wand und Höhe und rechnet den Füllgrad', () => {
     const S = beispielProjekt(), frei = planen(S);
-    S.kanaele = [{ id: ++S.n, art: 'kanal', m: [60, 40], w: 4, a: 0, b: 6 }, { id: ++S.n, art: 'kanal', m: [60, 40], w: 6, a: 0, b: 3 }];
+    S.kanaele = [{ id: ++S.n, art: 'kanal', m: [60, 40], w: 1, a: 0, b: 8, unten: true }, { id: ++S.n, art: 'kanal', m: [60, 40], w: 6, a: 0, b: 3 }];
     const p = planen(S), [voll, leer] = p.kanaele;
     expect(voll.leitungen.length).toBeGreaterThan(1);
     const soll = voll.leitungen.reduce((s, id) => s + (Math.PI * frei.liste.find((x) => x.id === id)!.d! ** 2) / 4, 0) / 2400;

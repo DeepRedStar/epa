@@ -2,7 +2,7 @@
 import type { Geraet, Projekt, Punkt, Schaltgruppe, WandGeraet } from './typen';
 import { abstand, anStelle } from './geometrie';
 import { geschoss, geschossVon } from './geschosse';
-import { geraet, istVerteiler, naechsteWand, neueId, verbunden, verteiler, wand } from './projekt';
+import { einsaetze, geraet, istVerteiler, naechsteWand, neueId, verbunden, verteiler, wand } from './projekt';
 import { imVerteiler, ohneNetz } from './schaltung';
 import { raumVon } from './raeume';
 
@@ -79,7 +79,7 @@ function aufteilen(S: Projekt, teile: Teil[], g?: Kreisgrenzen): Teil[][] {
   if (!g) return [teile];
   const zaehlen = (l: Teil[]) => {
     const d = l.flatMap((x) => x.ids).map((id) => geraet(S, id)!);
-    return [d.filter((x) => x.t === 'socket').length / g.steckdosen, d.filter((x) => x.t === 'lamp').length / g.leuchten, d.reduce((s, x) => s + (x.t === 'socket' || x.t === 'lamp' ? x.p ?? g.annahme[x.t] : 0), 0) / g.leistung];
+    return [d.reduce((s, x) => s + (x.t === 'socket' ? einsaetze(x) : 0), 0) / g.steckdosen, d.filter((x) => x.t === 'lamp').length / g.leuchten, d.reduce((s, x) => s + (x.t === 'socket' || x.t === 'lamp' ? x.p ?? g.annahme[x.t] * einsaetze(x) : 0), 0) / g.leistung];
   };
   const n = Math.max(1, ...zaehlen(teile).map((x) => Math.ceil(x - 1e-9))), r: Teil[][] = [[]], ziel = Math.max(...zaehlen(teile)) / n;
   for (const x of teile) {

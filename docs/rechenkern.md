@@ -29,6 +29,8 @@ Verteiler bis zum Ende.
 - dreiphasig: `ΔU = √3 · I · l · cos φ / (κ · A)`, bezogen auf 400 V
 
 Die Länge ist der reine Weg im Plan ohne Materialzuschlag. Leitungen laufen nur waagerecht und senkrecht, an der Decke im rechten Winkel zur Wand.
+Deckenleuchten erreicht die App geradeaus von bis zu vier Wänden, Leuchten im selben Raum direkt untereinander. Durch eine
+Wand führt an der Decke kein Weg, die Leitung geht dann in der Zone an der Wand hindurch.
 
 **Automatik:** Sie nimmt die kleinste Sicherung, die Ib und den Mindestnennstrom abdeckt, und dann den
 kleinsten Querschnitt, der Belastbarkeit und Spannungsfall einhält. Beides lässt sich an der Leitung fest vorgeben.

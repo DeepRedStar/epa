@@ -40,7 +40,7 @@ export function freigabeErstellen(daten: Projekt, r: Regeln): { kunde: Kundensta
   ];
   const projekt: Projekt = {
     name: S.name, geschosse: S.geschosse.map(({ id, name, H, decke }) => ({ id, name, H, decke })), steig: S.steig, waste: S.waste, n: S.n, walls: S.walls.map(({ bau, ...w }) => w), opens: S.opens, labels: S.labels.map(({ max, nutzung, pa, ...l }) => l),
-    devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y, ...(d.h == null ? {} : { h: d.h }) } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h })),
+    devs: S.devs.map((d) => (d.t === 'lamp' ? { id: d.id, t: d.t, g: d.g, x: d.x, y: d.y, ...(d.h == null ? {} : { h: d.h }) } : { id: d.id, t: d.t, w: d.w, s: d.s, d: d.d, h: d.h, ...(d.fach ? { fach: d.fach } : {}) })),
     cables: S.cables.map((c) => ({ id: c.id, a: c.a, b: c.b })), gruppen: S.gruppen, ...(S.einbauten ? { einbauten: S.einbauten } : {}), ...(S.trassen ? { trassen: S.trassen } : {}),
     ...(S.netz ? { netz: S.netz.map(({ id, k, w, s, d, h, g, x, y }) => (w == null ? { id, k, g, x, y } : { id, k, w, s, d, h })) } : {}), ...(S.netzleitungen ? { netzleitungen: S.netzleitungen.map(({ id, a, b }) => ({ id, a, b })) } : {}),
     ...(S.kunde ? { kunde: S.kunde } : {}), ...(S.adresse ? { adresse: S.adresse } : {}),

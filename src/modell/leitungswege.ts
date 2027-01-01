@@ -2,11 +2,12 @@
  * Leitungswege: kürzester Weg durch die obere und untere Installationszone,
  * vereinfacht nach DIN 18015-3. Jedes Stück läuft waagerecht oder senkrecht und an Decken im rechten Winkel zur Wand.
  */
-import type { Geschoss, Leitung, Projekt, Punkt, Punkt3 } from './typen';
-import { anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
+import type { Geschoss, Leitung, Leuchte, Projekt, Punkt, Punkt3, Wand } from './typen';
+import { abstand, anStelle, auf, laenge, oeffnungHoehe, richtung, type Projektion } from './geometrie';
 import { geschossSicht, geschossVon, hoehenlagen, steigAnschluss, steigpunkte } from './geschosse';
 import { TIEFE, trassenEnden } from './trassen';
 import { geraet, naechsteWand, verteiler, wand } from './projekt';
+import { raumVon } from './raeume';
 
 /** Abstand der waagerechten Zonen von Decke und Boden */
 const ZONE = 0.3;
@@ -94,8 +95,8 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
   const leuchten = S.devs.flatMap((d) => {
     // Außenleuchten an einer Erdtrasse brauchen keinen Weg über die Hauswand
     if (d.t !== 'lamp' || imGarten.has(d.id)) return [];
-    const n = naechsteWand(S, f.id, [d.x, d.y]);
-    return n ? [{ d, n }] : [];
+    const n = naechsteWand(S, f.id, [d.x, d.y]), raum = raumVon(S, d), innen = d.h == null && !!raum && raum.art !== 'aussen';
+    return n ? [{ d, raum: innen ? raum.id : null, fuesse: innen ? fusspunkte(S, n, [d.x, d.y]) : [n] }] : [];
   });
 
   for (const w of S.walls) {
@@ -106,7 +107,7 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
     if (L > 0.4) { add(0.15, true); add(L - 0.15, true); }
     for (const o of oeffnungen) { add(o.s - o.l / 2 - 0.15, true); add(o.s + o.l / 2 + 0.15, true); }
     for (const d of S.devs) if (d.t !== 'lamp' && d.w === w.id) add(d.s);
-    for (const l of leuchten) if (l.n.w === w) add(l.n.s);
+    for (const l of leuchten) for (const n of l.fuesse) if (n.w === w) add(n.s);
     for (const n of anschluesse) if (n.w === w) add(n.s);
     for (const v of S.walls) {
       if (v === w) continue;
@@ -141,11 +142,11 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
       const h = d.h == null ? decke : boden + d.h;
       knoten(k, [d.x, d.y, h], f.id);
       const l = leuchten.find((x) => x.d === d);
-      if (l) {
-        const q = anStelle(l.n.w, l.n.s);
-        knoten('P' + d.id, [...q, h], f.id);
-        kante(k, 'P' + d.id, 0, richtung(l.n.w));
-        kante('P' + d.id, 'U' + f.id + ':' + key(q));
+      for (const n of l?.fuesse ?? []) {
+        const q = anStelle(n.w, n.s), P = `P${d.id}:${n.w.id}`;
+        knoten(P, [...q, h], f.id);
+        kante(k, P, 0, richtung(n.w));
+        kante(P, 'U' + f.id + ':' + key(q));
       }
     } else {
       const p = anStelle(wand(S, d.w)!, d.s);
@@ -153,6 +154,31 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
       const o = S.opens.find((x) => x.w === d.w && Math.abs(x.s - d.s) < x.l / 2), z = o && oeffnungHoehe(o, f.H);
       if (!z || d.h >= z[1]) kante(k, 'U' + f.id + ':' + key(p));
       if (!z || d.h <= z[0]) kante(k, 'L' + f.id + ':' + key(p));
+    }
+  }
+  deckenwege(S, leuchten, kante);
+}
+
+/** Ob zwischen zwei Stellen an der Decke keine Wand steht */
+const frei = (waende: Wand[], p: Punkt, q: Punkt, ausser?: Wand) => !waende.some((w) => {
+  if (w === ausser) return false;
+  const seite = (a: Punkt, b: Punkt, c: Punkt) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  return seite(p, q, w.a) * seite(p, q, w.b) <= 0 && seite(w.a, w.b, p) * seite(w.a, w.b, q) < 0;
+});
+/** Wandstellen, die eine Deckenleuchte geradeaus über die Decke erreicht; mindestens die nächste */
+function fusspunkte(S: Projekt, naechste: Projektion<Wand>, p: Punkt): Projektion<Wand>[] {
+  const l = S.walls.map((w) => auf(w, p)).filter((n) => n.w !== naechste.w && n.s > 0.01 && n.s < laenge(n.w) - 0.01).sort((a, b) => a.dist - b.dist).slice(0, 12);
+  return [naechste, ...l.filter((n) => frei(S.walls, p, n.q, n.w)).slice(0, 3)];
+}
+/** Deckenleuchten eines Raums verbindet die App direkt, im rechten Winkel zu den Wänden und nie durch eine Wand */
+function deckenwege(S: Projekt, leuchten: { d: Leuchte; raum: number | null; fuesse: Projektion<Wand>[] }[], kante: Bau['kante']) {
+  for (const [i, a] of leuchten.entries()) {
+    if (a.raum == null) continue;
+    const p: Punkt = [a.d.x, a.d.y], andere = leuchten.slice(i + 1).filter((b) => b.raum === a.raum).sort((b, c) => abstand(p, [b.d.x, b.d.y]) - abstand(p, [c.d.x, c.d.y])).slice(0, 8);
+    for (const b of andere) {
+      const q: Punkt = [b.d.x, b.d.y], u = richtung(a.fuesse[0].w), quer: Punkt = [-u[1], u[0]];
+      const ueber = [u, quer].find((r) => { const s = (q[0] - p[0]) * r[0] + (q[1] - p[1]) * r[1], e: Punkt = [p[0] + r[0] * s, p[1] + r[1] * s]; return frei(S.walls, p, e) && frei(S.walls, e, q); });
+      if (ueber) kante('D' + a.d.id, 'D' + b.d.id, 0, ueber);
     }
   }
 }

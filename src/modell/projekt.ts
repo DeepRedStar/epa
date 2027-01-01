@@ -14,7 +14,9 @@ export const GERAETE: Record<GeraetTyp, { name: string; hoehe: number }> = {
 };
 
 export const istGeraetTyp = (t: string): t is GeraetTyp => Object.hasOwn(GERAETE, t);
-export const geraetName = (d: Geraet) => d.name || GERAETE[d.t].name;
+export const geraetName = (d: Geraet) => d.name || (einsaetze(d) > 1 ? `Steckdose ${einsaetze(d)}-fach` : GERAETE[d.t].name);
+/** Steckdosen nebeneinander in einem Rahmen, bei allem anderen eins */
+export const einsaetze = (d: Geraet) => (d.t === 'socket' ? d.fach ?? 1 : 1);
 
 export const leeresProjekt = (name = 'Neues Projekt'): Projekt => ({
   name, geschosse: [{ id: 1, name: 'Erdgeschoss', H: 2.5, decke: 0.3 }], steig: [], waste: 10, n: 1, walls: [], opens: [], devs: [], cables: [], labels: [], gruppen: [],

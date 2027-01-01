@@ -2,6 +2,26 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.40.0 – 2027-01-01
+
+Baustelle: was ein Elektromeister zwischen Planung und Prüfung braucht
+
+### Neu
+
+- Mehrfachsteckdosen bis fünffach, mit Zahl im Plan. Jeder Einsatz zählt bei Material, Ausstattung und Stromkreis
+- Abdeckrahmen in der Materialliste, auch für Schalter und Datendosen direkt nebeneinander
+- Wandansichten mit Maßen ab der Raumecke, Höhen, Öffnungen und Leitungen
+- Liste der Schlitze, Dosen und Durchbrüche je Geschoss, per Knopf ins Angebot
+- Stromkreisverzeichnis für die Verteilertür, auch in der Kundenmappe, und Beschriftungsstreifen in echter Breite
+- Arbeitsstand je Raum mit Erinnerung an Fotos vor dem Verputzen
+- Bautagebuch mit Stunden und Regiebericht, nicht im Kundenlink
+- Zuschlag für Kleinmaterial in % im Angebot
+- Übliche Höhe der Schalter je Projekt.
+
+### Geändert
+
+- Leitungen zu Deckenleuchten laufen geradeaus über die Decke, Leuchten eines Raums hängen direkt aneinander. Bisher ging es an den Wänden entlang. Die Längen werden dort kürzer.
+
 ## 0.39.0 – 2026-12-29
 
 Leitungen laufen nur noch waagerecht und senkrecht, Höhen der Steckdosen einstellbar

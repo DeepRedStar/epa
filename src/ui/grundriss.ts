@@ -8,7 +8,7 @@ import type { Weg } from '../modell/leitungswege';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
 import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
 import { gruppenVon, kennung, schalterArt, type SchalterArt } from '../modell/schaltung';
-import { geraet, wand } from '../modell/projekt';
+import { einsaetze, geraet, wand } from '../modell/projekt';
 import { esc, zahl } from './hilfen';
 
 /** Symbolmitte eines Geräts, vor die Wand gerückt */
@@ -71,7 +71,12 @@ export function geraetSvg(S: Projekt, d: Geraet, farbe: string, markiert = false
   const [x, y] = symbolOrt(S, d);
   let a = 0;
   if (d.t !== 'lamp') { const u = richtung(wand(S, d.w)!); a = (Math.atan2(u[0] * d.d, -u[1] * d.d) * 180) / Math.PI - 90; }
-  return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${symbol(S, d)}</g>`;
+  return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${symbol(S, d)}</g>` + (einsaetze(d) > 1 ? fachText(S, d, farbe) : '');
+}
+/** Anzahl neben dem Zeichen, längs der Wand versetzt */
+function fachText(S: Projekt, d: Geraet, farbe: string) {
+  const [x, y] = symbolOrt(S, d, 0.2), u = d.t === 'lamp' ? [1, 0] : richtung(wand(S, d.w)!);
+  return `<text x="${x + Math.abs(u[0]) * 0.24}" y="${y + Math.abs(u[1]) * 0.24 + 0.06}" text-anchor="middle" font-size=".18" font-weight="700" fill="${farbe}" pointer-events="none">${einsaetze(d)}×</text>`;
 }
 
 /** Farbe und Strich nach Status. Wo nur Vorhandenes oder das Ergebnis zu sehen ist, bleiben die Farben der Stromkreise. */

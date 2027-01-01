@@ -44,7 +44,7 @@ describe('Status', () => {
     const S = wohnung();
     expect(rechnen(S).m.positionen).toEqual([]);
     dose(S).status = 'aendern';
-    expect(rechnen(S).m.positionen.map((x) => x.key).filter((k) => !k.startsWith('geraetedose'))).toEqual(['steckdose']);
+    expect(rechnen(S).m.positionen.map((x) => x.key).filter((k) => !k.startsWith('geraetedose'))).toEqual(['steckdose', 'rahmen-1']);
     const c = S.cables[0];
     delete c.status;
     expect(rechnen(S).m.positionen.some((x) => x.key.startsWith('leitung-'))).toBe(true);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { neuVerlegen } from '../src/modell/anschliessen';
 import { geschossAnlegen } from '../src/modell/geschosse';
-import { steckdosenHoehe, steckdosenHoeheSetzen } from '../src/modell/hoehen';
+import { hoeheVon, hoeheSetzen } from '../src/modell/hoehen';
 import { wegeBerechnen, type Weg } from '../src/modell/leitungswege';
 import { beispielProjekt, leeresProjekt } from '../src/modell/projekt';
 import { projektLesen } from '../src/modell/pruefen';
@@ -74,32 +74,32 @@ describe('Höhe der Steckdosen', () => {
   const hoehen = (S: Projekt) => S.devs.filter((d): d is WandGeraet => d.t === 'socket').map((d) => d.h);
   it('ändert geplante Steckdosen auf der bisherigen Höhe', () => {
     const S = beispielProjekt(), vorher = hoehen(S), n = vorher.filter((h) => h === 0.3).length;
-    expect(steckdosenHoeheSetzen(S, 'normal', 0.4)).toEqual({ mit: n, geblieben: 0 });
+    expect(hoeheSetzen(S, 'normal', 0.4)).toEqual({ mit: n, geblieben: 0 });
     expect(hoehen(S)).toEqual(vorher.map((h) => (h === 0.3 ? 0.4 : h)));
-    expect(steckdosenHoehe(S, 'normal')).toBe(0.4);
-    steckdosenHoeheSetzen(S, 'arbeit', 1.2);
+    expect(hoeheVon(S, 'normal')).toBe(0.4);
+    hoeheSetzen(S, 'arbeit', 1.2);
     expect(hoehen(S)).toEqual(vorher.map((h) => (h === 0.3 ? 0.4 : 1.2)));
-    expect(projektLesen(JSON.parse(JSON.stringify(S))).steckdosen).toEqual({ normal: 0.4, arbeit: 1.2 });
-    steckdosenHoeheSetzen(S, 'normal', 0.3);
-    steckdosenHoeheSetzen(S, 'arbeit', 1.15);
-    expect(S.steckdosen).toBeUndefined();
+    expect(projektLesen(JSON.parse(JSON.stringify(S))).hoehen).toEqual({ normal: 0.4, arbeit: 1.2 });
+    hoeheSetzen(S, 'normal', 0.3);
+    hoeheSetzen(S, 'arbeit', 1.15);
+    expect(S.hoehen).toBeUndefined();
     expect(hoehen(S)).toEqual(vorher);
   });
   it('lässt vorhandene und von Hand gesetzte stehen und setzt keine ins Fenster', () => {
     const S = raum([[0, 0], [6, 0]]);
     S.opens = [{ id: 40, t: 'window', w: 10, s: 4, l: 1 }];
     S.devs.push({ id: 51, t: 'socket', w: 10, s: 2, d: 1, h: 0.3 }, { id: 52, t: 'socket', w: 10, s: 4, d: 1, h: 0.3 }, { id: 53, t: 'socket', w: 10, s: 5, d: 1, h: 0.3, status: 'bestand' }, { id: 54, t: 'socket', w: 10, s: 5.5, d: 1, h: 0.6 });
-    expect(steckdosenHoeheSetzen(S, 'normal', 1)).toEqual({ mit: 1, geblieben: 1 });
+    expect(hoeheSetzen(S, 'normal', 1)).toEqual({ mit: 1, geblieben: 1 });
     expect(hoehen(S)).toEqual([1, 0.3, 0.3, 0.6]);
   });
   it('verschiebt nichts, wenn beide Höhen gleich waren', () => {
     const S = beispielProjekt();
-    steckdosenHoeheSetzen(S, 'normal', 1.15);
+    hoeheSetzen(S, 'normal', 1.15);
     const vorher = hoehen(S);
-    expect(steckdosenHoeheSetzen(S, 'normal', 0.3)).toEqual({ mit: 0, geblieben: 0 });
+    expect(hoeheSetzen(S, 'normal', 0.3)).toEqual({ mit: 0, geblieben: 0 });
     expect(hoehen(S)).toEqual(vorher);
   });
   it('lehnt unsinnige Höhen in einer Datei ab', () => {
-    expect(() => projektLesen({ ...beispielProjekt(), steckdosen: { normal: -1 } })).toThrow();
+    expect(() => projektLesen({ ...beispielProjekt(), hoehen: { normal: -1 } })).toThrow();
   });
 });

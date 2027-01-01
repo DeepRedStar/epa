@@ -63,7 +63,8 @@ Tabelle aller Großverbraucher mit Anschluss, Leistung, Strom, Stromkreis und Mo
 - Leitungen: Weg im Plan plus Zuschlag, je Leitungstyp auf ganze Meter gerundet. Die Adernzahl folgt aus der [Schaltung](schaltungen.md#adern-je-leitung).
 - Je Steckdose und Schalter eine Gerätedose, eine tiefe, wo mehrere Leitungen ankommen; Abzweigdosen wie im Plan; je Großgerät eine Anschlussdose oder Steckdose.
 - Verteilergehäuse, FI-Schutzschalter, Leitungsschutzschalter und Vorsicherungen aus der Belegung aller Verteiler.
-- Nicht enthalten: Klemmen, Rohre, Befestigung, Rahmen und die Großgeräte selbst.
+- Abdeckrahmen sind nach Größe enthalten, siehe [Baustelle](baustelle.md#mehrfachsteckdosen-und-rahmen).
+- Nicht enthalten: Befestigung und die Großgeräte selbst. Im Angebot gibt es dafür einen Zuschlag für Kleinmaterial in %.
 - Preise sind netto, gelten je Projekt und erscheinen nur mit „Preise mitdrucken“, damit Einkaufspreise nicht versehentlich zum Kunden gehen.
 
 ## Angebot und Aufmaß

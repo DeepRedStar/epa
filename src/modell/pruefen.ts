@@ -4,6 +4,7 @@
  * oder fällt weg. Die Oberfläche setzt Zahlen und IDs direkt in SVG ein und
  * verlässt sich darauf.
  */
+import type { Tageseintrag } from './typen';
 import type { Faser, Netzkabel, Schirm } from './typen';
 import { DOSENKAT, FASERN, LEITUNGSKAT, SCHIRME } from './datennetz';
 import { SYSTEMARTEN } from './smarthome';
@@ -98,6 +99,7 @@ const geraetLesen = (x: unknown): Geraet => {
     id: ganz(o.id, was), t: einer(o.t, ['socket', 'switch', 'big', 'board', 'sub', 'dose'] as const, was), w: ganz(o.w, was), s: zahl(o.s, was),
     d: einer(o.d, [1, -1] as const, was), h: zahl(o.h, was, 0, 100), ...elektrisch, ...statusLesen(o),
     ...(o.t === 'big' ? optional(o, 'vorrang', (v) => ganz(v, was)) : {}),
+    ...(o.t === 'socket' ? optional(o, 'fach', (v) => ganz(v, was, 2, 5)) : {}),
     ...(o.t === 'sub' ? { ...optional(o, 'belegung', belegungLesen), ...optional(o, 'reihen', reihenLesen), ...optional(o, 'fiAnzahl', fiAnzahlLesen), ...(o.erdung === true ? { erdung: true as const } : {}), ...optional(o, 'einheit', (v) => ganz(v, was)) } : {}),
   };
 };
@@ -264,11 +266,16 @@ const protokollLesen = (x: unknown): Protokoll => {
     ...optional(o, 'unterschriften', (v) => liste(v, was, unterschriftLesen, 5)),
   };
 };
+const ARBEITSSCHRITTE = ['anzeichnen', 'dosen', 'leitungen', 'fotos', 'einbau', 'geprueft'] as const;
+const tageseintragLesen = (x: unknown): Tageseintrag => {
+  const o = obj(x, 'Bautagebuch'), was = 'Bautagebuch';
+  return { datum: tag(o.datum, was), wer: text(o.wer, was), stunden: zahl(o.stunden, was, 0, 1000), text: text(o.text, was, 3000), ...optional(o, 'material', (v) => text(v, was, 1000)), ...(o.regie === true ? { regie: true as const } : {}) };
+};
 const angebotLesen = (x: unknown): Angebot => {
   const o = obj(x, 'Angebot'), was = 'Angebot';
   return {
     ...optional(o, 'nr', (v) => text(v, was, 40)), ...optional(o, 'datum', (v) => tag(v, was)), ...optional(o, 'gueltig', (v) => tag(v, was)),
-    ...optional(o, 'satz', (v) => zahl(v, was, 0, 10000)), ...optional(o, 'aufschlag', (v) => zahl(v, was, 0, 1000)), ...optional(o, 'ust', (v) => zahl(v, was, 0, 100)), ...optional(o, 'zeiten', preiseLesen),
+    ...optional(o, 'satz', (v) => zahl(v, was, 0, 10000)), ...optional(o, 'aufschlag', (v) => zahl(v, was, 0, 1000)), ...optional(o, 'klein', (v) => zahl(v, was, 0, 100)), ...optional(o, 'ust', (v) => zahl(v, was, 0, 100)), ...optional(o, 'zeiten', preiseLesen),
     ...optional(o, 'zusatz', (v) => liste(v, was, (y) => { const z = obj(y, was); return { text: text(z.text, was, 300), menge: zahl(z.menge, was, 0, 1e6), einheit: text(z.einheit, was, 20), ...optional(z, 'preis', (p) => zahl(p, was, -1e6, 1e6)) }; }, 200)),
     ...optional(o, 'text', (v) => text(v, was, 3000)),
   };
@@ -283,7 +290,8 @@ export function projektLesen(x: unknown): Projekt {
     cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
     ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...optional(o, 'netzkabel', netzkabelLesen), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
     ...optional(o, 'schutz', schutzLesen), ...optional(o, 'einheiten', (v) => liste(v, 'Wohnungen', einheitLesen, 100)), ...optional(o, 'ausstattung', (v) => einer(v, [1, 2, 3] as const, 'Ausstattung')), ...(o.barrierefrei === true ? { barrierefrei: true as const } : {}),
-    ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'steckdosen', (v) => { const x = obj(v, 'Steckdosenhöhen'), hoehe = (h: unknown) => zahl(h, 'Steckdosenhöhe', 0.05, 20); return { ...optional(x, 'normal', hoehe), ...optional(x, 'arbeit', hoehe) }; }), ...optional(o, 'gebinde', (v) => zahl(v, 'Ringlänge', 10, 5000)),
+    ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'hoehen', (v) => { const x = obj(v, 'Einbauhöhen'), hoehe = (h: unknown) => zahl(h, 'Einbauhöhe', 0.05, 20); return { ...optional(x, 'normal', hoehe), ...optional(x, 'arbeit', hoehe), ...optional(x, 'schalter', hoehe) }; }),
+    ...optional(o, 'tagebuch', (v) => liste(v, 'Bautagebuch', tageseintragLesen, 2000)), ...optional(o, 'arbeiten', (v) => Object.fromEntries(Object.entries(obj(v, 'Arbeitsstand')).slice(0, 1000).map(([k, l]) => [/^\d+$/.test(k) ? k : fehler('Arbeitsstand'), [...new Set(liste(l, 'Arbeitsstand', (s) => einer(s, ARBEITSSCHRITTE, 'Arbeitsstand'), 20))]]))), ...optional(o, 'gebinde', (v) => zahl(v, 'Ringlänge', 10, 5000)),
     ...optional(o, 'einbauten', (v) => liste(v, 'Einbauten', einbauLesen, 500)), ...optional(o, 'trassen', (v) => liste(v, 'Trassen', trasseLesen, 1000)),
     ...optional(o, 'art', (v) => einer<Projektart>(v, ['erweiterung', 'aenderung', 'teilneubau', 'sanierung', 'bestand'], 'Projektart')), ...(o.aufnahme === true ? { aufnahme: true as const } : {}),
     ...optional(o, 'rundgang', (v) => liste(v, 'Rundgang', (x) => text(x, 'Rundgang', 20), 1000)),
