@@ -89,6 +89,7 @@ npm run dev
 | 36 | [Übergabe an Handwerkersoftware als GAEB, Excel und CSV](docs/unterlagen.md#übergabe-an-handwerkersoftware) | fertig, Einlesen in Handwerkerprogramme noch nicht erprobt |
 | 37 | [Einpoliger Stromlaufplan der ganzen Anlage](docs/unterlagen.md#stromlaufplan-der-ganzen-anlage), [Prüfbogen für Grenzwerte](docs/grenzwerte.md#prüfbogen-auf-papier) | fertig, Darstellung noch nicht fachlich abgenommen |
 | 38 | [Automatische Sicherung, Überwachung, zweiter Faktor](docs/selbst-hosten.md#daten-sichern), [Telemetrie mit Zustimmung](docs/telemetrie.md) | fertig, Telemetrie noch ohne Empfänger |
+| 39 | [Sicherheitsprüfung mit Korrekturen](docs/sicherheit.md) | fertig, Prüfung durch Außenstehende steht aus |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
@@ -134,6 +135,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Windows-Programm](docs/windows.md)
 - [Selbst hosten mit Docker](docs/selbst-hosten.md)
 - [Telemetrie](docs/telemetrie.md)
+- [Sicherheitsprüfung](docs/sicherheit.md), [Lücken melden](SECURITY.md)
 
 ## Lizenz
 

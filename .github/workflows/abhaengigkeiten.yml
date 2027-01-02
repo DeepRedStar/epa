@@ -1,0 +1,29 @@
+# Sucht jede Woche nach bekannten Lücken in den benutzten Paketen. Schlägt der Lauf fehl, schickt GitHub eine E-Mail.
+name: Abhängigkeiten
+
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ordner: ['.', desktop]
+    steps:
+      # Nicht actions/checkout: Das Repo nutzt SHA-256, damit kommt der Baustein nicht zurecht
+      - name: Quellcode holen
+        run: |
+          git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" .
+          git checkout --detach "$GITHUB_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --audit-level=moderate
+        working-directory: ${{ matrix.ordner }}

@@ -62,7 +62,8 @@ DATENSCHUTZ_URL=https://example.org/datenschutz
 | `APP_URL` | Adresse, unter der Nutzer die App öffnen; steht in den E-Mails |
 | `SMTP_URL` | Zugang zum Mailserver, `smtp://` mit Port 587 oder `smtps://` mit Port 465. Sonderzeichen im Passwort als Prozentzeichen-Code, zum Beispiel `%40` für `@` |
 | `MAIL_ABSENDER` | Absenderadresse; der Mailserver muss sie erlauben |
-| `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen |
+| `PORT` | Anschluss der App, sonst `8080`. Mit Reverse-Proxy auf demselben Rechner `127.0.0.1:8080`, dann kommt niemand am Proxy vorbei |
+| `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen. Fehlt der Wert trotz Proxy, steht ein Hinweis im Protokoll |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL` | Links auf Anmeldeseite, Startseite und Kundenansicht |
 | `TELEMETRIE_URL` | Empfänger der [Telemetrie](telemetrie.md). Gesendet wird nur nach Zustimmung. `aus` schaltet auch die Frage ab |
 | `ZEITSTEMPEL_URL` | Adresse eines Zeitstempeldienstes nach RFC 3161. Er bekommt nur die Prüfsumme. Leer: aus |
@@ -156,6 +157,9 @@ docker compose run --rm elektroplaner node dist-server/index.js zweiter-faktor-a
 - **HTTPS:** Außerhalb des eigenen Netzes gehört ein Reverse-Proxy mit HTTPS davor, sonst laufen Passwörter unverschlüsselt. Er muss `Host` unverändert und `X-Forwarded-Proto` weitergeben. Setzen Sie dann auch `HINTER_PROXY=ja`.
 - **Arbeiten ohne Netz:** Starten ohne Verbindung geht nur mit HTTPS, das verlangen die Browser. Ohne HTTPS überbrückt die App Unterbrechungen nur, solange die Seite offen bleibt. Projekte liegen dafür unverschlüsselt im Browser des Geräts, bis man sich abmeldet; Geräte sollten deshalb gesperrt sein.
 - **Datenbank-Passwort:** Die Datenbank ist nur für die App erreichbar. Ein eigenes Passwort setzen Sie vor dem ersten Start als `DB_PASSWORT` in einer Datei `.env` (nur Buchstaben und Ziffern). Später müsste es auch in der Datenbank geändert werden.
+- **Zu viele Versuche:** Nach zehn falschen Passwörtern für ein Konto ist die Anmeldung von diesem Anschluss aus 15 Minuten gesperrt, nach 100 Versuchen von überall. Ein Neustart der App hebt das auf.
+- **Große Projekte:** Freigaben und Protokolle rechnet der Server höchstens 15 Sekunden lang, damit andere weiterarbeiten können.
+- **Rechte des Containers:** Die App läuft ohne Sonderrechte mit schreibgeschütztem Dateisystem und schreibt nur nach `/sicherung`.
 - **Einrichtungscode:** lässt sich mit `EINRICHTUNGSCODE` in `.env` vorgeben.
 - **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor. Sonst einzeln „Als Datei sichern“ und auf dem Server „Projektdatei öffnen“.
 - **Mehrere Firmen aus früheren Versionen:** Bis 0.44.0 konnte ein Server mehrere Firmen verwalten. Vorhandene bleiben getrennt und nutzbar, neue lassen sich nicht anlegen, gesperrte nicht mehr entsperren. Empfohlen ist je Betrieb ein eigener Server; jede Firma kann dafür ihre Daten herunterladen und die Projekte dort öffnen.

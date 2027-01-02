@@ -19,7 +19,9 @@ export function dxfLesen(text: string): Zeichnung {
   if (i < 0) throw Error('Kein Abschnitt ENTITIES');
 
   const bogen = (l: string, x: number, y: number, r: number, a: number, b: number) => {
-    if (b <= a) b += 360;
+    // Höchstens eine ganze Runde: Ein unsinniger Endwinkel ergäbe sonst Milliarden Teilstücke
+    b = a + (((b - a) % 360 + 360) % 360 || 360);
+    if (![x, y, r, a, b].every(Number.isFinite)) return;
     const n = Math.max(4, Math.ceil((b - a) / 15));
     let p: Punkt | undefined;
     for (let k = 0; k <= n; k++) {

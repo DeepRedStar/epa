@@ -112,3 +112,6 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-02 | Telemetrie nur nach Zustimmung eines Admins, ohne Fehlertexte und ohne Nutzung einzelner Funktionen; Empfänger außerhalb des Repos | Entscheidung des Auftraggebers; Fehlertexte können Eingaben enthalten |
 | 2027-01-02 | Eigenes Sicherungsformat mit AES-256-GCM statt `pg_dump` im Image, zweiter Ort über WebDAV | kein weiteres Programm nötig, jede Datei wird beim Schreiben geprüft; WebDAV können Nextcloud, Netzwerkspeicher und viele Anbieter |
 | 2027-01-02 | Zweiter Faktor freiwillig, mit Einmalcodes aus einer App | ohne SMS-Dienst und ohne weitere Anbieter |
+| 2027-01-02 | Der Server rechnet Freigaben und Protokolle in einem eigenen Thread mit Zeitgrenze | ein einzelnes großes Projekt darf nicht alle anderen aufhalten |
+| 2027-01-02 | Anmeldeversuche zählen je Konto und Anschluss, dazu eine Gesamtgrenze je Konto | sonst könnte jeder fremde Konten aussperren; die Gesamtgrenze bremst verteiltes Raten |
+| 2027-01-02 | Der Server beantwortet nur Aufrufe der eigenen Seite | andere Seiten sollen nichts auslösen können; eine Schnittstelle für fremde Programme ist nicht vorgesehen |

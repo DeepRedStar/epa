@@ -2,6 +2,36 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.46.0 – 2027-01-02
+
+Sicherheitsprüfung. Alle früheren Versionen sind betroffen, bitte aktualisieren. Einzelheiten und Restrisiken: [docs/sicherheit.md](docs/sicherheit.md)
+
+### Sicherheit
+
+- Die Bremse gegen Passwortraten zählt auch gleichzeitige Versuche, ebenso beim zweiten Faktor, und fasst IPv6-Adressen eines Anschlusses zusammen
+- Fremde können ein Konto nicht mehr mit zehn falschen Passwörtern aussperren
+- Wer kein Admin mehr ist, verliert selbst erzeugte Einladungen und Passwort-Links; ein Passwortwechsel macht offene Passwort-Links ungültig
+- Freigaben und Protokolle rechnen in einem eigenen Thread mit Zeitgrenze. Ein großes Projekt hält den Server nicht mehr für alle an
+- Geschossnamen aus fremden Projektdateien können keine Inhalte mehr in die Seite einschleusen
+- Die Demo hat dieselben Schutzregeln wie der Server; der Server lehnt Aufrufe ab, die fremde Seiten auslösen
+- Windows-Programm, Container und GitHub-Abläufe laufen mit weniger Rechten
+
+### Behoben
+
+- Halbe Emojis und Nullzeichen in Texten verhinderten das Speichern
+- Unmögliche Tage wie der 30. Februar führten zu einem Serverfehler, auch beim Abschließen eines Protokolls
+- Manche beschädigten DXF- und Projektdateien ließen die App hängen oder abstürzen.
+
+### Neu
+
+- Hinweise für Admins, wenn HTTPS fehlt oder `HINTER_PROXY` vergessen wurde
+- `SECURITY.md` mit dem Weg, Lücken vertraulich zu melden, und eine wöchentliche Prüfung der Abhängigkeiten
+
+### Geändert
+
+- In `compose.yaml` läuft die App mit schreibgeschütztem Dateisystem. Bitte die neue Datei übernehmen
+- Projekte, die der Server nicht in 15 Sekunden berechnen kann, lassen sich nicht freigeben oder abschließen. Das betrifft erst Pläne mit mehreren Tausend Wänden.
+
 ## 0.45.0 – 2027-01-02
 
 Ein Server je Betrieb, automatische Sicherung, zweiter Faktor, Telemetrie mit Zustimmung

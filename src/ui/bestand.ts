@@ -3,6 +3,7 @@ import { netzText } from '../rechnen/netz';
 import type { Baustatus, Befund, Projektart } from '../modell/typen';
 import { allesAlsBestand, ARTEN, BAU, BEFUNDE, befundeSortiert, BLICKE, mitBestand, offenePunkte, rueckbauListe, STATUS, TYPISCH, type Blick } from '../modell/bestand';
 import { finden, neueId } from '../modell/projekt';
+import { istTag } from '../modell/pruefen';
 import { rundgang } from '../modell/rundgang';
 import { esc, kurz, zahl } from './hilfen';
 import { geraetOrtName } from './schaltleiste';
@@ -96,7 +97,7 @@ export function bestandEingabe(el: HTMLInputElement | HTMLSelectElement) {
   }
   const b = S.befunde?.find((x) => x.id === +el.dataset.befund!);
   if (!b) return;
-  if (k === 'frist' && wert && !/^\d{4}-\d\d-\d\d$/.test(wert)) return zeichnen();
+  if (k === 'frist' && wert && !istTag(wert)) return zeichnen();
   aendern(() => {
     if (k === 'text') b.text = wert;
     else if (k === 'stufe') b.stufe = wert as Befund['stufe'];

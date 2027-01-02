@@ -84,7 +84,10 @@ else {
   });
   void app.whenReady().then(async () => {
     // Die App braucht weder Kamera noch Standort; Fotos kommen über die Dateiauswahl
-    session.defaultSession.setPermissionRequestHandler((_, recht, antwort) => antwort(['clipboard-sanitized-write', 'persistent-storage', 'fullscreen'].includes(recht)));
+    const darf = (recht) => ['clipboard-sanitized-write', 'persistent-storage', 'fullscreen'].includes(recht);
+    session.defaultSession.setPermissionRequestHandler((_, recht, antwort) => antwort(darf(recht)));
+    session.defaultSession.setPermissionCheckHandler((_, recht) => darf(recht));
+    session.defaultSession.setDevicePermissionHandler(() => false);
     // Ohne die leere Liste lädt Chromium beim Start trotzdem ein Wörterbuch von Google
     session.defaultSession.setSpellCheckerLanguages([]);
     session.defaultSession.setSpellCheckerEnabled(false);

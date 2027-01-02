@@ -7,6 +7,7 @@ import { schemaAktualisieren, verbinden } from './datenbank';
 import { neuerSchluessel } from './geheimnis';
 import { postErstellen } from './post';
 import { ablageLesen, sicherungPruefen, sicherungStarten, sicherungZurueck } from './sicherung';
+import { rechnerStarten } from './rechner';
 import { serverStarten } from './start';
 import { empfaengerLesen, telemetrieStarten } from './telemetrie';
 import { zweitfaktorAus } from './zweitfaktor';
@@ -81,6 +82,7 @@ if (db && (await db.q('SELECT count(*)::int AS n FROM firma'))[0].n > 1) console
 const server = await serverStarten({
   db, oberflaeche, port: +PORT, einrichtungscode: code, hinterProxy: HINTER_PROXY === 'ja',
   speicherMb: Number(SPEICHER_JE_FIRMA_MB) > 0 ? Number(SPEICHER_JE_FIRMA_MB) : undefined, zeitstempel: webadresse(ZEITSTEMPEL_URL),
+  rechnen: rechnerStarten(new URL('./rechenthread.js', import.meta.url)),
   post, sicherung, telemetrie, rechtliches: { impressum: webadresse(IMPRESSUM_URL), datenschutz: webadresse(DATENSCHUTZ_URL) },
 });
 console.log(`Elektroplaner ${__VERSION__} auf Port ${server.port}, ${db ? 'mit Anmeldung' : 'ohne Datenbank: Projekte bleiben im Browser'}`);

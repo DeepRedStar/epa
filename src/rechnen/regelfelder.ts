@@ -4,6 +4,7 @@
  */
 import { FASERN } from '../modell/datennetz';
 import { NUTZUNGEN } from '../modell/netz';
+import { istTag } from '../modell/pruefen';
 import { RAUMARTEN } from '../modell/raumarten';
 import { regelnPruefen } from './regeln';
 import { kanonisch } from './protokoll';
@@ -105,7 +106,7 @@ function lesen(f: Regelfeld, v: unknown): unknown {
     case 'paare': return l.map((x) => (Array.isArray(x) ? [alsZahl(x[0]), alsZahl(x[1])] : [null, null])).filter((x) => x[0] != null || x[1] != null).sort((a, b) => aufsteigend(a[0], b[0]));
     case 'ip': { const t = alsText(v, 2).toUpperCase(); return /^[0-6X][0-9X]$/.test(t) ? t : null; }
     case 'text': return alsText(v, 300) || null;
-    case 'tag': return typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null;
+    case 'tag': return istTag(v) ? v : null;
     case 'auswahl': return Object.keys(f.wahl!).filter((k) => l.includes(k));
     case 'reihe': { const x = [0, 1, 2].map((i) => alsZahl(l[i])); return x.every((y) => y == null) ? null : x; }
     case 'texte': return [0, 1, 2].map((i) => alsText(l[i], 60));

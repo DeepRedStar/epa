@@ -1,7 +1,7 @@
 {
   "name": "elektroplaner-desktop",
   "productName": "Elektroplaner",
-  "version": "0.45.0",
+  "version": "0.46.0",
   "description": "Elektroinstallation planen",
   "author": "DeepRedStar",
   "license": "AGPL-3.0-only",
@@ -21,6 +21,11 @@
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
   },
+  "overrides": {
+    "tar": "^8.2.4",
+    "minimatch@>=7": "^11.0.8",
+    "semver@>=7": "^7.8.6"
+  },
   "build": {
     "appId": "io.github.deepredstar.epa",
     "productName": "Elektroplaner",
@@ -30,8 +35,15 @@
       { "from": "../dist", "to": "dist" },
       { "from": "../LICENSE", "to": "dist/LICENSE.txt" }
     ],
-    "asarUnpack": ["node_modules/@electric-sql/pglite/**"],
+    "asarUnpack": ["server/**", "node_modules/@electric-sql/pglite/**"],
     "electronLanguages": ["de", "en-US"],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
     "win": { "target": "nsis", "icon": "build/icon.png" },
     "nsis": {
       "oneClick": false,

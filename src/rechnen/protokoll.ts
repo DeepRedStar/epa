@@ -2,7 +2,7 @@
 import type { Projekt, Protokoll, ProtokollArt } from '../modell/typen';
 import { ergebnisProjekt, mitBestand } from '../modell/bestand';
 import { geraet, geraetName, istVerteiler } from '../modell/projekt';
-import { projektLesen } from '../modell/pruefen';
+import { istTag, projektLesen } from '../modell/pruefen';
 import { FELDER, istPruefung, mitKreisen, MESSUNGEN, UNTERSCHRIFTEN, type Messgroesse } from '../modell/protokoll';
 import { raumVon } from '../modell/raeume';
 import { stromkreiseBilden, wegeBerechnen } from '../modell/leitungswege';
@@ -168,6 +168,7 @@ export function protokollPruefen(S: Projekt, x: Protokoll, p: Pruefung, r: Regel
   const punkte = pruefpunkte(S, p, x.art), alle = mitKreisen(x.art) ? kreiszeilen(S, p, r) : [], kreise = alle.filter((k) => x.kreise?.includes(k.wurzel)), fehlt: string[] = [], meldungen = new Map<number, Meldung[]>(), datenmeldungen = new Map<string, Meldung[]>();
   const alleStrecken = x.art === 'daten' ? strecken(S, r) : [], gemessen = alleStrecken.filter((k) => x.strecken?.includes(k.k));
   for (const f of FELDER[x.art]) if (f.pflicht && (f.werte ? !f.werte.some((w) => w[0] === x.angaben[f.k]) : !x.angaben[f.k]?.trim())) fehlt.push(f.name);
+  for (const f of FELDER[x.art]) if (f.art === 'datum' && x.angaben[f.k] && !istTag(x.angaben[f.k])) fehlt.push(`${f.name}: ein gültiges Datum`);
   for (const q of punkte) {
     const e = x.punkte[q.k];
     if (!e) fehlt.push(`${q.bereich}: ${q.text}`);

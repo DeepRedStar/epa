@@ -2,6 +2,7 @@
  * Regeldatei: alle Grenzwerte stehen in public/regeln/regeln.json und lassen
  * sich austauschen, ohne den Code zu ändern. Hier stehen nur Aufbau und Prüfung.
  */
+import { istTag } from '../modell/pruefen';
 import type { Kreisgrenzen } from '../modell/anschliessen';
 import type { Faser } from '../modell/typen';
 import type { GeraetTyp, Kennlinie, Raumart, Kanal, Raumnutzung, Verlegeart } from '../modell/typen';
@@ -214,7 +215,7 @@ export function regelnPruefen(x: unknown): Regeln {
   if (typeof r.platzhalter !== 'boolean') fehler('platzhalter muss true oder false sein');
   if (r.richtwerte !== undefined && (r.richtwerte !== true || !r.platzhalter)) fehler('richtwerte geht nur zusammen mit platzhalter: true');
   if (typeof r.quelle !== 'string' || !r.quelle) fehler('quelle fehlt');
-  const tag = (v: unknown, name: string) => { if (typeof v !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(v) || Number.isNaN(Date.parse(v))) fehler(`${name} muss ein Datum JJJJ-MM-TT sein`); };
+  const tag = (v: unknown, name: string) => { if (!istTag(v)) fehler(`${name} muss ein Datum JJJJ-MM-TT sein`); };
   if (r.stand !== undefined) tag(r.stand, 'stand');
   if (r.freigabe !== undefined) {
     const f = objekt(r.freigabe, 'freigabe');

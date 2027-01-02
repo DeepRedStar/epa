@@ -228,7 +228,7 @@ function geschossFelder() {
   return `<h3>${mehrere ? 'Geschosse' : 'Geschoss'}</h3>${mehrere ? liste : ''}<div style="margin-top:12px"><label>Name des Geschosses<input id="f-gname" data-f="gname" maxlength="40" value="${esc(a.name)}"></label>`
     + zwei(feld('H', 'Raumhöhe in m', a.H, 2, 6), feld('decke', 'Decke darüber in m', a.decke, 0, 1)) + '</div>'
     + `<details><summary>Geschoss hinzufügen</summary>${auswahl('', 'Lage', [['oben', `Über ${a.name}`], ['unten', `Unter ${a.name}`]], 'oben').replace('id="f-"', 'id="n-lage"')}`
-    + auswahl('', `Aus ${a.name} übernehmen`, [['aussen', 'Nur Außenwände'], ['alles', 'Alle Wände und Räume'], ['leer', 'Nichts, leer beginnen']], sicht().walls.length ? 'aussen' : 'leer').replace('id="f-"', 'id="n-was"')
+    + auswahl('', `Aus ${esc(a.name)} übernehmen`, [['aussen', 'Nur Außenwände'], ['alles', 'Alle Wände und Räume'], ['leer', 'Nichts, leer beginnen']], sicht().walls.length ? 'aussen' : 'leer').replace('id="f-"', 'id="n-was"')
     + '<button class="go wide" data-act="geschoss">Geschoss anlegen</button></details>'
     + (mehrere ? `<button class="wide" data-act="geschossWeg">${esc(a.name)} löschen</button>` : '');
 }

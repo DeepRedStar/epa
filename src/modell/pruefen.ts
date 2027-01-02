@@ -20,6 +20,8 @@ import { DATENMESSUNGEN, ERGEBNISSE, MESSUNGEN } from './protokoll';
 type Obj = Record<string, unknown>;
 const fehler = (was: string): never => { throw new DatenFehler(`Ungültige Projektdaten: ${was}`); };
 export class DatenFehler extends Error {}
+/** JJJJ-MM-TT und ein Tag, den es gibt. An allen anderen scheitert später die Datenbank. */
+export const istTag = (v: unknown): v is string => typeof v === 'string' && /^(?!0000)\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
 
 const obj = (v: unknown, was: string): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : fehler(was));
 const zahl = (v: unknown, was: string, min = -1e5, max = 1e5) => (typeof v === 'number' && v >= min && v <= max ? v : fehler(was));
@@ -77,7 +79,7 @@ const antriebLesen = (x: unknown): Antrieb => {
 const anmeldungenLesen = (x: unknown): Record<string, Anmeldung> => Object.fromEntries(Object.entries(obj(x, 'Anmeldungen')).slice(0, 50).map(([k, v]) => {
   const o = obj(v, 'Anmeldung'), was = 'Anmeldung';
   return [/^[A-Za-z]{1,20}$/.test(k) ? k : fehler(was), {
-    stand: einer<AnmeldeStand>(o.stand, Object.keys(ANMELDESTAND) as AnmeldeStand[], was), ...optional(o, 'datum', (y) => (typeof y === 'string' && /^\d{4}-\d\d-\d\d$/.test(y) ? y : fehler(was))),
+    stand: einer<AnmeldeStand>(o.stand, Object.keys(ANMELDESTAND) as AnmeldeStand[], was), ...optional(o, 'datum', (y) => (istTag(y) ? y : fehler(was))),
     ...optional(o, 'text', (y) => text(y, was, 500)), ...optional(o, 'fotos', (y) => liste(y, was, vorlagenId, 20)),
   }];
 }));
@@ -231,13 +233,13 @@ const befundLesen = (x: unknown): Befund => {
   const o = obj(x, 'Befund'), was = 'Befund';
   return {
     id: ganz(o.id, was), stufe: einer(o.stufe, ['gefahr', 'mangel', 'empfehlung', 'ok'] as const, was), text: text(o.text, was, 500), ...optional(o, 'an', (v) => ganz(v, was)),
-    ...optional(o, 'frist', (v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) ? v : fehler(was))), ...optional(o, 'entscheidung', (v) => text(v, was, 1000)), ...optional(o, 'wer', (v) => text(v, was)),
+    ...optional(o, 'frist', (v) => (istTag(v) ? v : fehler(was))), ...optional(o, 'entscheidung', (v) => text(v, was, 1000)), ...optional(o, 'wer', (v) => text(v, was)),
     ...optional(o, 'fotos', (v) => liste(v, was, vorlagenId, 20)),
     ...(o.erledigt === true ? { erledigt: true as const } : {}),
   };
 };
-const DATUM = /^\d{4}-\d\d-\d\d$/, SCHLUESSEL = /^[\w-]{1,40}$/;
-const tag = (v: unknown, was: string) => (typeof v === 'string' && DATUM.test(v) ? v : fehler(was));
+const SCHLUESSEL = /^[\w-]{1,40}$/;
+const tag = (v: unknown, was: string) => (istTag(v) ? v : fehler(was));
 const paare = <T>(x: unknown, was: string, f: (v: unknown) => T, max = 1000): Record<string, T> => {
   const l = Object.entries(obj(x, was));
   return l.length > max || l.some(([k]) => !SCHLUESSEL.test(k)) ? fehler(was) : Object.fromEntries(l.map(([k, v]) => [k, f(v)]));
@@ -257,7 +259,7 @@ const protokollLesen = (x: unknown): Protokoll => {
     ...optional(o, 'strecken', (v) => liste(v, was, (i) => { const k = text(i, was, 40); return SCHLUESSEL.test(k) ? k : fehler(was); }, 5000)),
     ...optional(o, 'messung', (v) => paare(v, was, (y) => {
       const m = obj(y, was), werte = paare(m.werte, was, (n) => zahl(n, was, -1000, 1e6), 20);
-      if (Object.entries(werte).some(([k, n]) => !(k in MESSUNGEN || k in DATENMESSUNGEN) || (n < 0 && k !== 'reserve'))) fehler(was);
+      if (Object.entries(werte).some(([k, n]) => !(Object.hasOwn(MESSUNGEN, k) || Object.hasOwn(DATENMESSUNGEN, k)) || (n < 0 && k !== 'reserve'))) fehler(was);
       return { werte, ...optional(m, 'drehfeld', (d) => einer(d, ['rechts', 'links'] as const, was)), ...optional(m, 'grund', (t) => text(t, was, 500)),
         ...optional(m, 'verdrahtung', (d) => einer(d, ['ok', 'fehler'] as const, was)), ...optional(m, 'geraet', (d) => einer(d, ['ok', 'mangel', 'ohne'] as const, was)) };
     }, 6000)),

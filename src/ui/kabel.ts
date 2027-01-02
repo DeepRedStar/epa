@@ -8,6 +8,7 @@ import { KANALARTEN, KANALMASS, kanalLaenge, nummernFestschreiben, nummernFreige
 import { STATUS } from '../modell/bestand';
 import { laenge } from '../modell/geometrie';
 import { finden, neueId, wand } from '../modell/projekt';
+import { istTag } from '../modell/pruefen';
 import type { Durchgang, Kanal } from '../modell/typen';
 import { csv, kanalName, type Durchfuehrung } from '../rechnen/kabel';
 import type { Meldung } from '../rechnen/stromkreis';
@@ -83,7 +84,7 @@ function durchgang(el: HTMLElement): Durchgang {
 export function kabelEingabe(el: HTMLInputElement | HTMLSelectElement) {
   const k = el.dataset.kabel!, w = el.value.trim(), an = (el as HTMLInputElement).checked, t = finden(z.S, z.sel), v = parseFloat(w), zahlOk = Number.isFinite(v);
   if (k === 'gebinde') return aendern(() => { if (w) z.S.gebinde = +w; else delete z.S.gebinde; });
-  if (k === 'dfertig' && w && !/^\d{4}-\d\d-\d\d$/.test(w)) return zeichnen();
+  if (k === 'dfertig' && w && !istTag(w)) return zeichnen();
   if (k[0] === 'd' && el.dataset.an) return aendern(() => {
     const d = durchgang(el);
     if (k === 'dart') d.art = w as Durchgang['art'];

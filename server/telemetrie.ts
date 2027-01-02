@@ -29,7 +29,7 @@ export interface Fehler { art: string; stelle: string; anzahl: number }
 /** Behält von einem Fehler nur, was aus dem Programm selbst stammt: Art und bis zu drei Stellen wie `index-Ab12.js:10:200` */
 export function fehlerBereinigen(art: unknown, stapel: unknown): Omit<Fehler, 'anzahl'> | undefined {
   const name = typeof art === 'string' && /^[A-Z][A-Za-z]{2,39}$/.test(art) ? art : 'Error';
-  const stellen = typeof stapel === 'string' ? [...stapel.slice(0, 20_000).matchAll(/^\s*at .*?[/\\](?:assets|dist-server|server)[/\\]([\w-]{1,60}\.m?js):(\d{1,7}):(\d{1,7})\)?$|^[^\n]{0,200}@\S*\/assets\/([\w-]{1,60}\.m?js):(\d{1,7}):(\d{1,7})$/gm)].slice(0, 3).map((m) => (m[1] ? m.slice(1, 4) : m.slice(4, 7)).join(':')) : [];
+  const stellen = typeof stapel === 'string' ? [...stapel.slice(0, 20_000).matchAll(/^[ \t]*at .*?[/\\](?:assets|dist-server|server)[/\\]([\w-]{1,60}\.m?js):(\d{1,7}):(\d{1,7})\)?$|^[^\n]{0,200}@\S*\/assets\/([\w-]{1,60}\.m?js):(\d{1,7}):(\d{1,7})$/gm)].slice(0, 3).map((m) => (m[1] ? m.slice(1, 4) : m.slice(4, 7)).join(':')) : [];
   return stellen.length ? { art: name, stelle: stellen.join(' < ') } : undefined;
 }
 

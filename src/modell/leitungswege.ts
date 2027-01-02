@@ -90,6 +90,9 @@ function graphBauen(S: Projekt): Graph {
 
 const key = (p: Punkt) => p[0].toFixed(2) + ',' + p[1].toFixed(2);
 
+/** In beschädigten Dateien kann ein Gerät neben seiner Wand liegen; gerechnet wird dann mit deren Ende. */
+const aufWand = (w: Wand, s: number) => Math.max(0, Math.min(laenge(w), s));
+
 interface Bau { knoten: (k: string, p: Punkt3, g: number) => void; kante: (a: string, b: string, extra?: number, u?: Punkt) => void }
 
 /** Wege innerhalb eines Geschosses. `S` enthält nur dieses Geschoss, `anschluesse` sind die Wandstellen der Steigpunkte. */
@@ -109,7 +112,7 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
     const add = (s: number, senkrecht = false) => { if (s >= 0 && s <= L) stellen.push([s, senkrecht]); };
     if (L > 0.4) { add(0.15, true); add(L - 0.15, true); }
     for (const o of oeffnungen) { add(o.s - o.l / 2 - 0.15, true); add(o.s + o.l / 2 + 0.15, true); }
-    for (const d of S.devs) if (d.t !== 'lamp' && d.w === w.id) add(d.s);
+    for (const d of S.devs) if (d.t !== 'lamp' && d.w === w.id) add(aufWand(w, d.s));
     for (const l of leuchten) for (const n of l.fuesse) if (n.w === w) add(n.s);
     for (const n of anschluesse) if (n.w === w) add(n.s);
     for (const v of S.walls) {
@@ -152,7 +155,7 @@ function geschossBauen(S: Projekt, f: Geschoss, boden: number, anschluesse: Proj
         kante(P, 'U' + f.id + ':' + key(q));
       }
     } else {
-      const p = anStelle(wand(S, d.w)!, d.s);
+      const w = wand(S, d.w)!, p = anStelle(w, aufWand(w, d.s));
       knoten(k, [...p, boden + d.h], f.id);
       const o = S.opens.find((x) => x.w === d.w && Math.abs(x.s - d.s) < x.l / 2), z = o && oeffnungHoehe(o, f.H);
       if (!z || d.h >= z[1]) kante(k, 'U' + f.id + ':' + key(p));

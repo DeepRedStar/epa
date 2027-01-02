@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { SCHEMA_STAND, schemaAktualisieren } from './datenbank';
 import { neuerSchluessel, pruefsumme } from './geheimnis';
 import { verbindenLokal, type LokaleDatenbank } from './lokal';
+import { rechnerStarten } from './rechner';
 import { serverStarten } from './start';
 import { empfaengerLesen, telemetrieStarten } from './telemetrie';
 import { zweitfaktorAus } from './zweitfaktor';
@@ -52,7 +53,9 @@ export async function desktopStarten({ ordner, oberflaeche, port }: { ordner: st
     await sicherSchreiben(w.stand, JSON.stringify({ version: __VERSION__ }));
     const code = neuerSchluessel(), leer = !(await db.q('SELECT 1 FROM nutzer LIMIT 1')).length;
     const empfaenger = empfaengerLesen(process.env.TELEMETRIE_URL), telemetrie = empfaenger ? telemetrieStarten(db, { empfaenger, version: __VERSION__, art: 'windows' }) : undefined;
-    const server = await serverStarten({ db, telemetrie, oberflaeche, port, host: '127.0.0.1', einrichtungscode: code, lokal: true }), adresse = `http://127.0.0.1:${server.port}/`;
+    // Ein Thread kann nicht aus dem Programmarchiv starten, deshalb liegt der Ordner zusätzlich daneben
+    const rechnen = rechnerStarten(new URL(new URL('./rechenthread.js', import.meta.url).href.replace('/app.asar/', '/app.asar.unpacked/')));
+    const server = await serverStarten({ db, telemetrie, rechnen, oberflaeche, port, host: '127.0.0.1', einrichtungscode: code, lokal: true }), adresse = `http://127.0.0.1:${server.port}/`;
     return {
       url: adresse + (leer ? '#code=' + code : ''),
       sichern: async (ziel) => sicherSchreiben(ziel, await db.sichern()),

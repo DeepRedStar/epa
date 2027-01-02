@@ -3,8 +3,17 @@ services:
     image: ghcr.io/deepredstar/epa:latest
     # Ohne fertiges Image wird aus dem Quellcode gebaut
     build: .
+    # Hinter einem Reverse-Proxy auf demselben Rechner: PORT=127.0.0.1:8080, dann ist die App nur über ihn erreichbar
     ports:
       - "${PORT:-8080}:8080"
+    # Die App braucht keine Sonderrechte und schreibt nur nach /sicherung
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       DATABASE_URL: postgres://elektroplaner:${DB_PASSWORT:-elektroplaner}@datenbank:5432/elektroplaner
       # Leer: Der Server denkt sich einen Code aus und schreibt ihn ins Protokoll
@@ -41,6 +50,8 @@ services:
       POSTGRES_USER: elektroplaner
       POSTGRES_PASSWORD: ${DB_PASSWORT:-elektroplaner}
       POSTGRES_DB: elektroplaner
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - daten:/var/lib/postgresql/data
     healthcheck:

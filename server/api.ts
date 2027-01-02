@@ -5,8 +5,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { istPruefung, PROTOKOLLE } from '../src/modell/protokoll';
-import { DatenFehler, geraeteVorlageLesen, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
-import { freigabeErstellen } from '../src/rechnen/freigabe';
+import { DatenFehler, geraeteVorlageLesen, istTag, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
 import { regelSperre, regelnPruefen, type Regeln } from '../src/rechnen/regeln';
 import type { Abfrage, Datenbank, Zeile } from './datenbank';
 import { BELEGT, firmaDateien } from './firma';
@@ -15,13 +14,14 @@ import { ZIP_GRENZE, zipStrom } from '../src/rechnen/zip';
 import type { Senden } from './post';
 import type { SicherungsStand } from './sicherung';
 import type { Telemetrie } from './telemetrie';
-import { allesRechnen, kanonisch, protokollPruefen } from '../src/rechnen/protokoll';
-import { dokumentHtml } from '../src/rechnen/dokument';
+import { kanonisch } from '../src/rechnen/protokoll';
+import { direktRechnen, type Rechner } from './aufgaben';
+import { ZuAufwendig } from './rechner';
 import type { Projekt } from '../src/modell/typen';
 import { randomUUID } from 'node:crypto';
 import { anhaengen, archivBauen, kettePruefen } from './dokumente';
 import { zeitstempelHolen } from './zeitstempel';
-import { Bremse, gleich, neuerSchluessel, passwortHash, passwortStimmt, pruefsumme } from './geheimnis';
+import { anschluss, Ausgelastet, Bremse, gleich, neuerSchluessel, passwortHash, passwortStimmt, pruefsumme } from './geheimnis';
 
 const KEKS = 'elektroplaner_sitzung', SITZUNG_TAGE = 30, EINLADUNG_TAGE = 7;
 const ROLLEN = ['admin', 'meister', 'mitarbeiter'], SCHRITTE = ['import', 'rooms', 'openings', 'devices', 'cables', 'verteiler', 'check', 'unterlagen', 'protokolle'];
@@ -29,9 +29,14 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Fehler, dessen Text der Nutzer sehen darf */
 class ApiFehler extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 423 | 429, text: string) { super(text); }
+  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 423 | 429 | 503, text: string) { super(text); }
 }
 const nein = (status: ApiFehler['status'], text: string): never => { throw new ApiFehler(status, text); };
+/** Die Fehler der Datenbank enthalten in weiteren Feldern eingegebene Daten, die nicht ins Protokoll gehören. */
+const fehlerMelden = (e: Error) => console.error(e.stack ?? String(e));
+/** PostgreSQL kann zwei Arten von Zeichen nicht speichern: das Nullzeichen und halbe Emojis, wie sie beim Abschneiden entstehen. */
+const speicherbar = (json: string) => (/\\u(?:0000|[dD][89a-fA-F])/.test(json)
+  ? json.replace(/\\(?:u[dD][89abAB][\da-fA-F]{2}\\u[dD][c-fC-F][\da-fA-F]{2}|u[\da-fA-F]{4}|[^u])/g, (t) => (t.length !== 6 ? t : t === '\\u0000' ? '' : /^\\ud[89a-f]/i.test(t) ? '\ufffd' : t)) : json);
 
 type Umgebung = { Variables: { ich: Zeile } };
 type K = Context<Umgebung>;
@@ -53,6 +58,8 @@ export interface ApiOptionen {
   sicherung?: { stand(): Promise<SicherungsStand>; jetzt(): Promise<unknown> };
   /** Adresse eines Zeitstempeldienstes nach RFC 3161; bekommt nur Prüfsummen */
   zeitstempel?: string;
+  /** Rechnet Freigaben und Protokolle; ohne Angabe direkt, das hält bei großen Projekten alle anderen auf */
+  rechnen?: Rechner;
   /** Windows-Programm: ein Computer, kein Server für andere */
   lokal?: boolean;
   /** Impressum und Datenschutz des Betreibers */
@@ -60,13 +67,24 @@ export interface ApiOptionen {
 }
 
 export function apiErstellen(db: Datenbank, o: ApiOptionen) {
-  const app = new Hono<Umgebung>(), jeKonto = new Bremse(10), jeAdresse = new Bremse(100);
+  const app = new Hono<Umgebung>();
+  // Je Konto zählt auch der Anschluss mit, sonst könnte jeder ein fremdes Konto aussperren. Die Gesamtzahl je Konto begrenzt Versuche von vielen Anschlüssen.
+  const jeKonto = new Bremse(10), jeKontoGesamt = new Bremse(100), jeAdresse = new Bremse(100);
+  /** Zählt einen Versuch bei allen Bremsen. Das Ergebnis nimmt ihn zurück, wenn er berechtigt war. */
+  const versuch = (...l: [Bremse, string][]) => {
+    if (l.some(([b, k]) => b.gesperrt(k))) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    for (const [b, k] of l) b.zaehlen(k);
+    return () => { for (const [b, k] of l) b.zurueck(k); };
+  };
+  const von = (c: Context) => anschluss(o.adresse(c));
   const STUNDE = 3_600_000, postJeKonto = new Bremse(3, STUNDE), postJeAdresse = new Bremse(10, STUNDE), postGesamt = new Bremse(200, STUNDE);
 
   app.onError((e, c) => {
     if (e instanceof ApiFehler) return c.json({ fehler: e.message }, e.status);
     if (e instanceof DatenFehler) return c.json({ fehler: e.message }, 400);
-    console.error(e);
+    if (e instanceof Ausgelastet) return c.json({ fehler: e.message }, 503);
+    if (e instanceof ZuAufwendig) return c.json({ fehler: e.message }, 413);
+    fehlerMelden(e);
     o.telemetrie?.fehler(e.name, e.stack);
     return c.json({ fehler: 'Auf dem Server ist ein Fehler aufgetreten.' }, 500);
   });
@@ -74,6 +92,11 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   app.use(async (c, weiter) => {
     c.header('Cache-Control', 'no-store');
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    c.header('Cross-Origin-Resource-Policy', 'same-origin');
+    // Auch Lesen und Herunterladen darf keine andere Seite auslösen. Ältere Browser schicken die Angabe nicht.
+    if (!['same-origin', 'none', undefined].includes(c.req.header('sec-fetch-site'))) nein(403, 'Anfrage von einer fremden Seite abgelehnt.');
     // Anfragen fremder Seiten abweisen: Browser schicken bei Änderungen immer Origin mit
     const herkunft = c.req.header('origin');
     if (!['GET', 'HEAD'].includes(c.req.method) && herkunft) {
@@ -91,7 +114,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   const koerper = async (c: Context): Promise<Zeile> => {
     if (!c.req.header('content-type')?.startsWith('application/json')) nein(400, 'JSON erwartet.');
-    const x = await c.req.json().catch(() => null);
+    const x = await c.req.text().then((t) => JSON.parse(speicherbar(t))).catch(() => null);
     return x && typeof x === 'object' && !Array.isArray(x) ? x : nein(400, 'Ungültige Anfrage.');
   };
   const text = (v: unknown, name: string, max = 100) => {
@@ -145,9 +168,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   });
 
   app.post('/einrichten', async (c) => {
-    const b = await koerper(c), ip = o.adresse(c);
-    if (jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
-    if (!gleich(String(b.code ?? '').trim(), o.einrichtungscode)) { jeAdresse.fehlversuch(ip); nein(403, 'Der Einrichtungscode stimmt nicht.'); }
+    const b = await koerper(c), zurueck = versuch([jeAdresse, von(c)]);
+    if (!gleich(String(b.code ?? '').trim(), o.einrichtungscode)) nein(403, 'Der Einrichtungscode stimmt nicht.');
+    zurueck();
+    if (!(await leer(db))) nein(409, 'Der Server ist bereits eingerichtet.');
     const firma = text(b.firma, 'Firma'), name = text(b.name, 'Name'), mail = email(b.email), hash = await passwortHash(passwort(b.passwort));
     await db.tx(async (a) => {
       await a.q('SELECT pg_advisory_xact_lock(471101)');
@@ -160,19 +184,16 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   const CODE_FALSCH = 'Der Code stimmt nicht oder wurde schon benutzt. Bitte den nächsten aus der App eingeben.';
   app.post('/anmelden', async (c) => {
-    const b = await koerper(c), ip = o.adresse(c), mail = String(b.email ?? '').trim().toLowerCase().slice(0, 200);
-    if (jeKonto.gesperrt(mail) || jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    const b = await koerper(c), ip = von(c), mail = String(b.email ?? '').trim().toLowerCase().slice(0, 200), hier = `${mail} ${ip}`;
+    const zurueck = versuch([jeKonto, hier], [jeKontoGesamt, mail], [jeAdresse, ip]);
     const n = (await db.q('SELECT n.id, n.passwort, n.zf_geheim, n.aktiv AND NOT f.gesperrt AS aktiv FROM nutzer n JOIN firma f ON f.id = n.firma_id WHERE n.email = $1', [mail]))[0];
-    if (!(await passwortStimmt(String(b.passwort ?? '').slice(0, 200), n?.passwort)) || !n?.aktiv) {
-      jeKonto.fehlversuch(mail);
-      jeAdresse.fehlversuch(ip);
-      return nein(401, 'E-Mail-Adresse oder Passwort stimmt nicht.');
-    }
+    if (!(await passwortStimmt(String(b.passwort ?? '').slice(0, 200), n?.passwort)) || !n?.aktiv) return nein(401, 'E-Mail-Adresse oder Passwort stimmt nicht.');
     if (n.zf_geheim) {
-      if (!codeLesen(b.code)) return c.json({ zweitfaktor: true });
-      if (!(await codeStimmt(db, n.id, n.zf_geheim, b.code))) { jeKonto.fehlversuch(mail); jeAdresse.fehlversuch(ip); return nein(401, CODE_FALSCH); }
+      if (!codeLesen(b.code)) { zurueck(); return c.json({ zweitfaktor: true }); }
+      if (!(await codeStimmt(db, n.id, n.zf_geheim, b.code))) return nein(401, CODE_FALSCH);
     }
-    jeKonto.frei(mail);
+    zurueck();
+    jeKonto.frei(hier);
     await sitzungStarten(c, db, n.id);
     return c.json({ ok: true });
   });
@@ -195,8 +216,11 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json({ art: e.art, firma: e.firma, rolle: e.rolle, email: e.konto, zweitfaktor: !!e.zf_geheim });
   });
   app.post('/einladung/annehmen', async (c) => {
-    const b = await koerper(c), hash = await passwortHash(passwort(b.passwort)), ip = o.adresse(c);
-    if (jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    const b = await koerper(c), ip = von(c), zurueck = versuch([jeAdresse, ip]);
+    // Erst den Link prüfen: Die Passwortberechnung ist teuer
+    await einladung(db, b.token);
+    zurueck();
+    const hash = await passwortHash(passwort(b.passwort));
     await db.tx(async (a) => {
       const e = await einladung(a, b.token, true);
       let id: string;
@@ -204,8 +228,9 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
         id = e.nutzer_id;
         // Der Link aus einer E-Mail allein darf den zweiten Faktor nicht umgehen
         if (e.zf_geheim) {
-          if (jeKonto.gesperrt('zf:' + id)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
-          if (!(await codeStimmt(a, id, e.zf_geheim, b.code))) { jeKonto.fehlversuch('zf:' + id); jeAdresse.fehlversuch(ip); nein(403, CODE_FALSCH); }
+          const erlaubt = versuch([jeKonto, 'zf:' + id], [jeAdresse, ip]);
+          if (!(await codeStimmt(a, id, e.zf_geheim, b.code))) nein(403, CODE_FALSCH);
+          erlaubt();
         }
         await a.q('UPDATE nutzer SET passwort = $2 WHERE id = $1', [id, hash]);
         await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [id]);
@@ -223,11 +248,11 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   /** Die Antwort ist immer gleich und kommt sofort, damit niemand herausfindet, zu welchen Adressen es ein Konto gibt. */
   const perPost = async (c: Context, f: (post: NonNullable<ApiOptionen['post']>, mail: string) => Promise<void>) => {
-    const post = o.post ?? nein(404, 'Dieser Server verschickt keine E-Mails.'), mail = email((await koerper(c)).email), ip = o.adresse(c);
+    const post = o.post ?? nein(404, 'Dieser Server verschickt keine E-Mails.'), mail = email((await koerper(c)).email), ip = von(c);
     if (postJeKonto.gesperrt(mail) || postJeAdresse.gesperrt(ip) || postGesamt.gesperrt('')) nein(429, 'Zu viele Anfragen. Bitte versuchen Sie es in einer Stunde noch einmal.');
-    postJeKonto.fehlversuch(mail);
-    postJeAdresse.fehlversuch(ip);
-    postGesamt.fehlversuch('');
+    postJeKonto.zaehlen(mail);
+    postJeAdresse.zaehlen(ip);
+    postGesamt.zaehlen('');
     void f(post, mail).catch((e: Error) => console.error('E-Mail nicht verschickt:', e.message));
     return c.json({ ok: true });
   };
@@ -292,10 +317,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   /** Prüfseite: Wer ein Dokument in der Hand hat, kann dessen Prüfsumme vergleichen */
   app.post('/beleg', async (c) => {
-    const summe = String((await koerper(c)).summe ?? ''), ip = o.adresse(c);
-    if (jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+    const summe = String((await koerper(c)).summe ?? ''), zurueck = versuch([jeAdresse, von(c)]);
     const d = /^[0-9a-f]{64}$/.test(summe) && (await db.q('SELECT d.nr, d.art, d.erstellt, d.inhalt, d.summe, f.name AS firma, (SELECT e.nr FROM dokument e WHERE e.ersetzt = d.id) AS ersetzt_durch FROM dokument d JOIN firma f ON f.id = d.firma_id WHERE d.summe = $1', [summe]))[0];
-    if (!d) { jeAdresse.fehlversuch(ip); return nein(404, 'Zu dieser Prüfsumme gibt es auf diesem Server kein Dokument.'); }
+    if (!d) return nein(404, 'Zu dieser Prüfsumme gibt es auf diesem Server kein Dokument.');
+    zurueck();
     return c.json({ nr: d.nr, art: d.art, erstellt: d.erstellt, firma: d.firma, ersetzt_durch: d.ersetzt_durch, stand: d.inhalt == null ? 'geloescht' : pruefsumme(d.inhalt) === summe ? 'echt' : 'veraendert' });
   });
 
@@ -371,13 +396,22 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     }));
   });
 
+  /** Je Person läuft eine Berechnung zur selben Zeit, sonst könnte eine allein alle anderen warten lassen. */
+  const amRechnen = new Set<string>();
+  const rechnen = async <T>(c: K, f: (r: Rechner) => Promise<T>) => {
+    const { id } = c.var.ich;
+    if (amRechnen.has(id)) nein(429, 'Ihre vorige Berechnung läuft noch. Bitte einen Moment warten.');
+    amRechnen.add(id);
+    try { return await f(o.rechnen ?? direktRechnen); } finally { amRechnen.delete(id); }
+  };
+
   const nurAdmin = (c: K) => { if (c.var.ich.rolle !== 'admin') nein(403, 'Das dürfen nur Admins.'); return c.var.ich; };
 
   /** Fragt vor heiklen Änderungen noch einmal nach dem Passwort, falls jemand ein offenes Gerät benutzt */
   const nochmal = async (ich: Zeile, v: unknown, meldung = 'Das Passwort stimmt nicht.') => {
-    const schluessel = 'pw:' + ich.id;
-    if (jeKonto.gesperrt(schluessel)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
-    if (!(await passwortStimmt(String(v ?? '').slice(0, 200), (await db.q('SELECT passwort FROM nutzer WHERE id = $1', [ich.id]))[0].passwort))) { jeKonto.fehlversuch(schluessel); nein(403, meldung); }
+    const zurueck = versuch([jeKonto, 'pw:' + ich.id]);
+    if (!(await passwortStimmt(String(v ?? '').slice(0, 200), (await db.q('SELECT passwort FROM nutzer WHERE id = $1', [ich.id]))[0].passwort))) nein(403, meldung);
+    zurueck();
   };
   app.post('/ich/passwort', async (c) => {
     const b = await koerper(c), ich = c.var.ich;
@@ -386,6 +420,8 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     await db.tx(async (a) => {
       await a.q('UPDATE nutzer SET passwort = $2 WHERE id = $1', [ich.id, hash]);
       await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [ich.id]);
+      // Ein Link, den jemand anders noch hat, würde das neue Passwort gleich wieder ersetzen
+      await a.q("DELETE FROM einladung WHERE nutzer_id = $1 AND art = 'passwort'", [ich.id]);
       await sitzungStarten(c, a, ich.id);
     });
     return c.json({ ok: true });
@@ -416,8 +452,9 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.post('/ich/zweitfaktor/aus', async (c) => {
     const ich = c.var.ich, b = await koerper(c);
     await nochmal(ich, b.passwort);
-    const g = (await db.q('SELECT zf_geheim FROM nutzer WHERE id = $1', [ich.id]))[0].zf_geheim;
-    if (g && !(await codeStimmt(db, ich.id, g, b.code))) { jeKonto.fehlversuch('pw:' + ich.id); nein(403, CODE_FALSCH); }
+    const g = (await db.q('SELECT zf_geheim FROM nutzer WHERE id = $1', [ich.id]))[0].zf_geheim, zurueck = versuch([jeKonto, 'pw:' + ich.id]);
+    if (g && !(await codeStimmt(db, ich.id, g, b.code))) nein(403, CODE_FALSCH);
+    zurueck();
     await db.tx((a) => zweitfaktorAus(a, ich.id));
     return c.json({ ok: true });
   });
@@ -455,7 +492,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
         const d = (await db.q('SELECT id, summe FROM dokument WHERE firma_id = $1 ORDER BY nr DESC LIMIT 1', [ich.firma_id]))[0];
         if (d) await db.tx((a) => anhaengen(a, ich.firma_id, ich.name, 'archiv', d.id, d.summe));
         yield* zipStrom(firmaDateien(db, ich.firma_id, o.version));
-      } catch (e) { console.error(e); throw e; } finally { packen.delete(ich.firma_id); }
+      } catch (e) { fehlerMelden(e as Error); throw e; } finally { packen.delete(ich.firma_id); }
     })();
     const strom = new ReadableStream<Uint8Array>({
       async pull(s) { const t = await teile.next(); if (t.done) s.close(); else s.enqueue(t.value); },
@@ -504,6 +541,8 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       if (neu.pruefer && !neu.quali) nein(400, 'Bitte die Qualifikation der prüfenden Person eintragen.');
       await a.q('UPDATE nutzer SET rolle = $2, aktiv = $3, pruefer = $4, qualifikation = $5 WHERE id = $1', [id, neu.rolle, neu.aktiv, neu.pruefer, neu.quali]);
       if (!(await a.q("SELECT 1 FROM nutzer WHERE firma_id = $1 AND rolle = 'admin' AND aktiv LIMIT 1", [ich.firma_id])).length) nein(409, 'Die Firma braucht mindestens einen aktiven Admin.');
+      // Wer kein Admin mehr ist, soll auch über vorbereitete Links nichts mehr vergeben
+      if (n.rolle === 'admin' && neu.rolle !== 'admin') await a.q('DELETE FROM einladung WHERE erstellt_von = $1', [id]);
       if (!neu.aktiv) {
         await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [id]);
         await a.q('DELETE FROM einladung WHERE nutzer_id = $1 OR erstellt_von = $1', [id]);
@@ -637,7 +676,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   app.get('/messgeraete', async (c) => c.json((await db.q('SELECT id, daten FROM messgeraet WHERE firma_id = $1 ORDER BY lower(daten->>\'name\')', [c.var.ich.firma_id])).map((v) => ({ ...v.daten, id: v.id }))));
   /** Gleiche Seriennummer ersetzt, zum Beispiel nach einer Kalibrierung */
   app.post('/messgeraete', async (c) => {
-    const b = await koerper(c), nr = text(b.nr, 'Seriennummer', 80), bis = typeof b.bis === 'string' && /^\d{4}-\d\d-\d\d$/.test(b.bis) ? b.bis : nein(400, 'Bitte das Datum der nächsten Kalibrierung eintragen.');
+    const b = await koerper(c), nr = text(b.nr, 'Seriennummer', 80), bis = istTag(b.bis) ? b.bis : nein(400, 'Bitte das Datum der nächsten Kalibrierung eintragen.');
     await db.q('INSERT INTO messgeraet (firma_id, nr, daten) VALUES ($1,$2,$3) ON CONFLICT (firma_id, nr) DO UPDATE SET daten = excluded.daten', [c.var.ich.firma_id, nr, JSON.stringify({ name: text(b.name, 'Hersteller und Typ', 120), nr, bis })]);
     return c.json({ ok: true });
   });
@@ -696,7 +735,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
    */
   app.post('/projekte/:id/dokumente', async (c) => {
     const b = await koerper(c), id = kennung(c), ich = c.var.ich, f = fenster(b.fenster);
-    const r = await db.tx(async (a) => {
+    const vorbereiten = async (a: Abfrage) => {
       const regeln = await regelnVon(a, ich.firma_id);
       if (typeof b.regelSumme === 'string' && b.regelSumme !== pruefsumme(JSON.stringify(kanonisch(regeln)))) nein(409, 'Die Grenzwerte haben sich geändert. Bitte die Seite neu laden, das Ergebnis ansehen und noch einmal abschließen.');
       const { p, s } = await festhalten(a, c, id);
@@ -709,8 +748,15 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
         const sperre = regelSperre(regeln);
         if (sperre) nein(409, sperre);
       } else if (x.art !== 'arbeit' && ich.rolle === 'mitarbeiter' && !ich.pruefer) nein(403, 'Abschließen dürfen Meister, Admins und Prüfer.');
-      const pruefung = allesRechnen(S, regeln), zeit = new Date().toISOString(), heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), stand = protokollPruefen(S, x, pruefung, regeln, heute);
-      if (stand.fehlt.length) nein(409, `Es fehlt noch: ${stand.fehlt.slice(0, 5).join('; ')}`);
+      return { regeln, S, x };
+    };
+    // Gerechnet wird zwischen zwei Transaktionen, damit dabei weder das Projekt noch eine Verbindung zur Datenbank blockiert ist. Die zweite prüft noch einmal, dass sich nichts geändert hat.
+    const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()), vorab = await db.tx(vorbereiten);
+    const { fehlt, blatt } = await rechnen(c, (r) => r('dokument', { projekt: vorab.S, protokoll: vorab.x.id, regeln: vorab.regeln, heute }));
+    if (fehlt.length) nein(409, `Es fehlt noch: ${fehlt.slice(0, 5).join('; ')}`);
+    const r = await db.tx(async (a) => {
+      const { regeln, S, x } = await vorbereiten(a), zeit = new Date().toISOString();
+      if (JSON.stringify(regeln) !== JSON.stringify(vorab.regeln)) nein(409, 'Die Grenzwerte haben sich gerade geändert. Bitte noch einmal abschließen.');
       await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
       if (x.korrektur) {
         const alt = (await a.q('SELECT nr, art FROM dokument WHERE id = $1 AND projekt_id = $2', [x.korrektur.id, id]))[0] ?? nein(404, 'Das zu berichtigende Dokument gibt es nicht.');
@@ -724,7 +770,7 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       }
       const nr = (await a.q('SELECT coalesce(max(nr), 0) + 1 AS nr FROM dokument WHERE firma_id = $1', [ich.firma_id]))[0].nr, firma = (await a.q('SELECT name, fristen FROM firma WHERE id = $1', [ich.firma_id]))[0], jahre = firma.fristen[x.art];
       const { protokolle: _, ...ohne } = S, projekt = ohne as Projekt;
-      const inhalt = JSON.stringify({ art: x.art, nr, firma: firma.name, wer: ich.name, zeit, programm: o.version, protokoll: x, blatt: dokumentHtml(S, x, pruefung, regeln, stand), projekt, regeln, fotos: fotos.map(({ id: i, summe }) => ({ id: i, summe })) }), summe = pruefsumme(inhalt), neu = randomUUID();
+      const inhalt = JSON.stringify({ art: x.art, nr, firma: firma.name, wer: ich.name, zeit, programm: o.version, protokoll: x, blatt, projekt, regeln, fotos: fotos.map(({ id: i, summe }) => ({ id: i, summe })) }), summe = pruefsumme(inhalt), neu = randomUUID();
       await a.q(`INSERT INTO dokument (id, firma_id, projekt_id, nr, art, datum, erstellt, ersteller, ersetzt, naechste, aufbewahren_bis, inhalt, summe)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, ($6::date + $11 * interval '1 year')::date, $12, $13)`, [neu, ich.firma_id, id, nr, x.art, x.datum, zeit, ich.name, x.korrektur?.id ?? null, x.angaben.naechste || null, jahre ?? null, inhalt, summe]);
       for (const y of fotos) await a.q('INSERT INTO dokument_foto VALUES ($1,$2,$3)', [neu, y.id, y.daten]);
@@ -789,13 +835,17 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   /** Mit offenen Prüfhinweisen erst nach Bestätigung genau dieser Hinweise */
   app.post('/projekte/:id/versionen', async (c) => {
     const b = await koerper(c), id = kennung(c), notiz = typeof b.notiz === 'string' ? b.notiz.trim().slice(0, 300) : '', anfrage = typeof b.anfrage === 'string' ? b.anfrage.trim().slice(0, 1000) : null;
-    return c.json(await db.tx(async (a) => {
+    const holen = async (a: Abfrage) => {
       const p = await darfFreigeben(a, c, id);
       if (p.version !== b.version) nein(409, 'Das Projekt wurde inzwischen geändert. Bitte ansehen und noch einmal freigeben.');
-      const { daten, schritt: s } = (await a.q('SELECT daten, schritt FROM projekt WHERE id = $1', [id]))[0];
-      if (!daten.walls.length) nein(400, 'Das Projekt ist noch leer.');
-      const { kunde, hinweise } = freigabeErstellen(daten, await regelnVon(a, c.var.ich.firma_id));
-      if (hinweise.length && JSON.stringify(b.bestaetigt) !== JSON.stringify(hinweise)) return { hinweise };
+      const r = (await a.q('SELECT daten, schritt FROM projekt WHERE id = $1', [id]))[0];
+      return r.daten.walls.length ? r : nein(400, 'Das Projekt ist noch leer.');
+    };
+    const vorab = await db.tx(holen), regeln = await regelnVon(db, c.var.ich.firma_id);
+    const { kunde, hinweise } = await rechnen(c, (r) => r('freigabe', { projekt: vorab.daten, regeln }));
+    if (hinweise.length && JSON.stringify(b.bestaetigt) !== JSON.stringify(hinweise)) return c.json({ hinweise });
+    return c.json(await db.tx(async (a) => {
+      const { daten, schritt: s } = await holen(a);
       return (await a.q(`INSERT INTO version (projekt_id, nr, ersteller, notiz, hinweise, schritt, daten, kunde, anfrage)
         SELECT $1, coalesce(max(nr), 0) + 1, $2, $3, $4, $5, $6, $7, $8 FROM version WHERE projekt_id = $1 RETURNING nr`,
         [id, c.var.ich.name, notiz, JSON.stringify(hinweise), s, JSON.stringify(daten), JSON.stringify(kunde), anfrage]))[0];
