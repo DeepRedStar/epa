@@ -2,6 +2,15 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.44.0 – 2027-01-02
+
+Stromlaufplan der ganzen Anlage und Prüfbogen
+
+### Neu
+
+- Einpoliger Stromlaufplan vom Hausanschluss bis zu den Abgängen aller Verteiler, mit Querverweisen und Schriftfeld; in der Kundenmappe enthalten
+- Prüfbogen für Grenzwerte zum Drucken: erfundene Werte zuerst, mit Platz für Quelle, Haken und Unterschrift.
+
 ## 0.43.0 – 2027-01-02
 
 Übergabe an Handwerkersoftware

@@ -140,6 +140,8 @@ dialog .platz ul,dialog details ul{margin:6px 0;padding-left:20px}dialog details
 .blatt table{width:100%;border-collapse:collapse;margin:2mm 0;font-variant-numeric:tabular-nums}.blatt th,.blatt td{text-align:left;padding:1.2mm 1.5mm;border-bottom:.2mm solid var(--line);vertical-align:top}.blatt .r{text-align:right;white-space:nowrap}.blatt .zwischen th{background:#eef1f1}.blatt tr{break-inside:avoid}
 .blatt footer{display:flex;justify-content:space-between;margin-top:auto;padding-top:3mm;font-size:8pt;color:var(--mute)}
 .blatt h3{font-size:12pt;margin:4mm 0 0}.blatt figcaption{font-size:8pt}
+.blatt .uebersicht{display:block;max-width:100%;flex:none;margin:1mm 0 0;fill:var(--ink)}.blatt .schriftfeld{margin:1mm 0;table-layout:fixed}.blatt .schriftfeld td{border:.3mm solid var(--ink);padding:.6mm 1.5mm;overflow-wrap:anywhere}.blatt .schriftfeld small{color:var(--mute)}
+#bogen{display:none}.bogen .kaestchen{text-align:center;font-size:13pt;line-height:1}.bogen tr,.bogen .schluss{break-inside:avoid}.bogen h2,.bogen h3{break-after:avoid}.bogen td{overflow-wrap:anywhere}.bogen td,.bogen th{border:.2mm solid var(--line)}.bogen .werteliste{table-layout:fixed}.bogen .werteliste th:nth-child(1){width:34%}.bogen .werteliste th:nth-child(2){width:22%}.bogen .werteliste th:nth-child(5){width:9%}.bogen .belastung th:nth-last-child(2){width:28%}.bogen .schluss td{height:8mm}.bogen .schluss tr:last-child td{height:18mm}
 .etiketten{display:grid;grid-template-columns:repeat(3,62mm)}.etiketten div{height:22mm;box-sizing:border-box;border:.2mm dashed var(--line);padding:1.5mm;display:flex;flex-direction:column;overflow:hidden;font-size:7.5pt;line-height:1.2;break-inside:avoid}.etiketten b{font-size:13pt}
 @page{size:A4;margin:12mm}
 @page quer{size:A4 landscape;margin:12mm}
@@ -147,6 +149,7 @@ dialog .platz ul,dialog details ul{margin:6px 0;padding-left:20px}dialog details
 html,body{height:auto;overflow:visible;background:#fff}
 #app,#views,#views>#ul{display:block;height:auto;overflow:visible;padding:0;background:#fff}
 #app>:not(main),#home,#toast{display:none!important}
+body:has(>#bogen)>:not(#bogen){display:none!important}#bogen{display:block}
 .blatt,.blatt.quer{zoom:1;width:auto;min-height:0;margin:0;padding:0;box-shadow:none;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .blatt.quer{page:quer}.blatt:last-child{break-after:auto}
 }

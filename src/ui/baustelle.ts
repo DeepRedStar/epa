@@ -126,7 +126,7 @@ export function rohbauBlatt(): Blatt {
 
 const geraeteVon = (k: VKreis): Geraet[] => (z.kreise.liste[k.nr]?.abschnitte ?? []).map((a) => geraet(z.S, a.nach)!).filter((d) => d && d.t !== 'dose' && d.t !== 'switch');
 /** So steht es an der Verteilertür: erst was, dann wo */
-function kreisText(k: VKreis): { was: string; wo: string } {
+export function kreisText(k: VKreis): { was: string; wo: string } {
   const l = geraeteVon(k), orte = [...new Set(l.flatMap((d) => { const r = raumVon(z.S, d); return r ? [raumName(r)] : []; }))];
   const was = [l.some((d) => d.t === 'socket') ? 'Steckdosen' : '', l.some((d) => d.t === 'lamp') ? 'Licht' : '', ...l.filter((d) => d.t === 'big' || d.t === 'sub').map(geraetName)].filter(Boolean);
   return { was: [...new Set(was)].join(', ') || 'Reserve', wo: orte.join(', ') };

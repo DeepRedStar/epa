@@ -40,6 +40,20 @@ Ein Blatt je Verteiler, bei Unterverteilern mit den Werten der Zuleitung.
 
 Ansicht der Reihen und Tabelle je FI mit Sicherung, Außenleiter, Leitung, Betriebsstrom und Spannungsfall.
 
+## Stromlaufplan der ganzen Anlage
+
+Code: `src/rechnen/uebersicht.ts` (Blätter und Querverweise), `src/ui/uebersicht.ts` (Zeichnung), Tests: `tests/uebersicht.test.ts`.
+
+Haken „Stromlaufplan der ganzen Anlage“, in der Kundenmappe ist er dabei. Der Plan ist **einpolig** und entsteht aus der Planung:
+
+- **Blatt 1** zeigt Hausanschluss, Hauptleitung, Erder und Zähler, bei mehreren Wohnungen je Zähler einen Abzweig.
+- **Danach** folgen Hauptverteiler und Unterverteiler mit Überspannungsschutz, FI, Sicherungen, Brandschutzschaltern, Vorrangschaltung und Schaltgeräten.
+- **Je Stromkreis:** Nummer, Sicherung, Außenleiter, Leitung, Länge bis zum entferntesten Gerät und Ziel.
+- **Querverweise** nennen Blatt und Pfad, also die Spalte. Ein FI mit seinen Stromkreisen bleibt zusammen, solange er auf ein Blatt passt.
+- Was nicht erfasst ist, steht als „offen“ im Plan.
+
+Er ersetzt keinen allpoligen Schaltplan und keinen Klemmenplan. Geändert wird er nur über die Planung.
+
 ## Bestand
 
 Rückbauplan je Geschoss und ein Blatt mit Befunden, offenen Punkten und Rückbauliste. Erscheint nur bei Projekten mit

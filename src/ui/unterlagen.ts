@@ -1,4 +1,5 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
+import { uebersichtBlaetter } from './uebersicht';
 import { rohbauBlatt, streifenBlatt, tagebuchBlaetter, verzeichnisBlatt, wandBlaetter } from './baustelle';
 import { hoeheVon } from '../modell/hoehen';
 import { portBlaetter } from './netz';
@@ -41,7 +42,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, lage: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, waende: false, rohbau: false, verzeichnis: false, baustelle: false, mappe: false };
+export const auswahlDruck = { plan: true, lage: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, uebersicht: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, waende: false, rohbau: false, verzeichnis: false, baustelle: false, mappe: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -221,6 +222,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.plan ? netzplaene() : []),
     ...(auswahlDruck.bestand && mitBestand(z.S) ? [...rueckbauplaene(), { titel: 'Bestand und Befunde', inhalt: bestandInhalt() }] : []),
     ...(auswahlDruck.verteiler ? pruefung.verteiler.map(verteilerplan) : []),
+    ...(auswahlDruck.uebersicht ? uebersichtBlaetter(QUER_MOEGLICH) : []),
     ...(auswahlDruck.verzeichnis ? pruefung.verteiler.map(verzeichnisBlatt) : []),
     ...(auswahlDruck.verzeichnis && !auswahlDruck.mappe && pruefung.verteiler.length ? [streifenBlatt(pruefung.verteiler, QUER_MOEGLICH)] : []),
     ...(auswahlDruck.anschluss && z.S.anschluss && pruefung.anschluss ? [{ titel: 'Hausanschluss', inhalt: anschlussTabellen(z.S.anschluss) }] : []),
@@ -257,6 +259,8 @@ export function vorschauAnpassen() {
 }
 
 export function drucken(titelZusatz = 'Unterlagen') {
+  // Ein Prüfbogen kann übrig sein, wenn der Browser das Ende des Druckens nicht meldet
+  document.getElementById('bogen')?.remove();
   const titel = document.title;
   // Der Seitentitel wird zum vorgeschlagenen Dateinamen
   document.title = `${z.S.name} – ${titelZusatz}`;

@@ -87,6 +87,7 @@ npm run dev
 | 34 | [Bauform der Wände, Steckdosen mit eigenem Stromkreis](docs/baustelle.md), [Leitungen von Hand führen](docs/kabel.md#leitungen-von-hand-führen) | fertig |
 | 35 | [Produktlager mit Selektivitätstabellen](docs/produktlager.md), [Richtwerte ohne Freigabe](docs/grenzwerte.md#richtwerte-ohne-freigabe) | fertig, Daten der Hersteller selbst laden |
 | 36 | [Übergabe an Handwerkersoftware als GAEB, Excel und CSV](docs/unterlagen.md#übergabe-an-handwerkersoftware) | fertig, Einlesen in Handwerkerprogramme noch nicht erprobt |
+| 37 | [Einpoliger Stromlaufplan der ganzen Anlage](docs/unterlagen.md#stromlaufplan-der-ganzen-anlage), [Prüfbogen für Grenzwerte](docs/grenzwerte.md#prüfbogen-auf-papier) | fertig, Darstellung noch nicht fachlich abgenommen |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

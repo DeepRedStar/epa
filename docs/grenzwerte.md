@@ -28,6 +28,14 @@ im Entwurf mit „Entwurf auf diesem Gerät verwenden“, solange die Firma kein
 | Admin | ja | nur mit Prüferlaubnis | ja |
 | Mitarbeiter | nein | nein | nein |
 
+## Prüfbogen auf Papier
+
+„Prüfbogen drucken“ auf der Seite „Grenzwerte“ gibt alle Werte zum Abhaken aus, Code: `src/rechnen/pruefbogen.ts`, `src/ui/pruefbogen.ts`.
+
+- Zuerst kommen die Werte, die noch erfunden sind, danach eigene und mit Quelle belegte.
+- Je Wert ist Platz für den richtigen Wert, die Quelle und einen Haken, am Ende für Name, Qualifikation und Unterschrift.
+- Der Bogen gibt nichts frei. Werte danach eintragen und in der App bestätigen.
+
 ## Gut zu wissen
 
 - **Weglassen:** Abschnitte außer den ersten vier lassen sich abschalten. Die App prüft dort dann nichts.

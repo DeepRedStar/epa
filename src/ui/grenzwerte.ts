@@ -1,4 +1,5 @@
 /** Seite „Grenzwerte“: eigene Werte eintragen, abschnittsweise bestätigen und freigeben. Ohne Server gelten sie als Richtwerte auf diesem Gerät. */
+import { bogenDrucken } from './pruefbogen';
 import { ABSCHNITTE, BELASTUNG, bestaetigtBleibt, feldFehlt, felderVon, istDabei, regelLuecken, regelnBereinigen, wertSetzen, wertVon, wieVorlage, type Abschnitt, type Regeldaten, type Regelfeld } from '../rechnen/regelfelder';
 import { ruf, ServerFehler } from './ablage';
 import { $, esc, kurz, toast } from './hilfen';
@@ -82,7 +83,7 @@ function lokalInhalt() {
   const eigene = geaendert || !!s.gilt, offen = erfundene(s.daten, vorlage0);
   return `<div class="platz"><p><b>${eigene ? 'Es gelten Ihre Richtwerte.' : 'Es gelten erfundene Platzhalter.'}</b> ${eigene ? 'Sie sind nicht in jedem Fall VDE-konform. Für eine genaue Berechnung müssen sie geprüft und angepasst werden.' : 'Laden Sie eine Datei mit Richtwerten oder tragen Sie eigene Werte ein.'}${offen && eigene ? ` ${offen} Angaben stehen noch wie in den erfundenen Platzhaltern.` : ''}</p></div>`
     + '<p>Die Werte bleiben in diesem Browser. Prüfprotokolle lassen sich damit nicht abschließen, das geht nur mit Anmeldung und Freigabe durch eine Elektrofachkraft.</p>'
-    + `<p><button class="go" data-g="laden">Datei laden</button> <button data-g="sichern">Als Datei sichern</button>${eigene ? ` <button data-g="platzhalter">${sicher === 'platzhalter' ? '<span class="warn">Wirklich zurück zu Platzhaltern?</span>' : 'Zurück zu Platzhaltern'}</button>` : ''}</p>`
+    + `<p><button class="go" data-g="laden">Datei laden</button> <button data-g="sichern">Als Datei sichern</button> <button data-g="bogen">Prüfbogen drucken</button>${eigene ? ` <button data-g="platzhalter">${sicher === 'platzhalter' ? '<span class="warn">Wirklich zurück zu Platzhaltern?</span>' : 'Zurück zu Platzhaltern'}</button>` : ''}</p>`
     + `<div class="feld lang"><label for="g-quelle">Herkunft der Werte</label><input id="g-quelle" data-pfad="quelle" maxlength="500" value="${esc(s.daten.quelle)}"></div><p class="note" id="g-stand" role="status">${standText()}</p>`
     + ABSCHNITTE.map(abschnittHtml).join('');
 }
@@ -96,7 +97,7 @@ function inhalt() {
     + `<h2>Freigeben</h2>${luecken.length ? `<p>Vorher ist noch offen:</p><ul>${luecken.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : `<p>${neu ? 'Alles ausgefüllt und bestätigt.' : 'Seit der letzten Freigabe ist nichts geändert.'}</p>`}`
     + (gleich && neu ? `<div class="stufe pruefen"><span>${gleich} ${gleich === 1 ? 'Angabe steht' : 'Angaben stehen'} noch wie in den erfundenen Platzhaltern. Einzelne können zufällig stimmen, bitte alle ansehen.</span></div>` : '')
     + (s.pruefer ? `<p><button class="go" data-g="freigeben"${luecken.length || !neu ? ' disabled' : ''}>${sicher === 'freigeben' ? `Wirklich freigeben? Gilt sofort für alle Projekte` : `Fassung ${nr} freigeben`}</button></p><p class="note">Ihr Name, Ihre Qualifikation und das Datum stehen danach in jedem Prüfprotokoll. Alle Projekte rechnen sofort mit den neuen Werten und weisen darauf hin.</p>` : '<p class="note">Freigeben kann nur, wen ein Admin unter „Nutzer verwalten“ als Prüfer eingetragen hat.</p>')
-    + `<h2>Entwurf</h2><p><button data-g="sichern">Als Datei sichern</button> <button data-g="laden">Datei laden</button>${s.version ? ` <button data-g="verwerfen">${sicher === 'verwerfen' ? '<span class="warn">Wirklich verwerfen?</span>' : 'Entwurf verwerfen'}</button>` : ''}</p><p class="note">Eine geladene Datei ersetzt den Entwurf, alle Abschnitte sind danach neu zu bestätigen.${s.wer ? ` Zuletzt geändert von ${esc(s.wer)}, ${zeit(s.geaendert!)}.` : ''}</p>`
+    + `<h2>Entwurf</h2><p><button data-g="sichern">Als Datei sichern</button> <button data-g="bogen">Prüfbogen drucken</button> <button data-g="laden">Datei laden</button>${s.version ? ` <button data-g="verwerfen">${sicher === 'verwerfen' ? '<span class="warn">Wirklich verwerfen?</span>' : 'Entwurf verwerfen'}</button>` : ''}</p><p class="note">Eine geladene Datei ersetzt den Entwurf, alle Abschnitte sind danach neu zu bestätigen.${s.wer ? ` Zuletzt geändert von ${esc(s.wer)}, ${zeit(s.geaendert!)}.` : ''}</p>`
     + (s.gilt || !s.datei.platzhalter ? '' : `<h2>Ohne Freigabe ausprobieren</h2><p>${richtwerteLesen() ? '<button data-g="richtwerteAus">Entwurf nicht mehr verwenden</button>' : '<button data-g="ausprobieren">Entwurf auf diesem Gerät verwenden</button>'}</p><p class="note">Die App rechnet dann nur hier mit diesen Werten und kennzeichnet sie als Richtwerte. Prüfprotokolle bleiben gesperrt, Kundenlinks rechnen weiter mit den Werten des Servers.</p>`)
     + (s.fassungen.length ? `<h2>Fassungen</h2>${s.fassungen.map((f) => `<div class="person"><span><b>Fassung ${f.nr}${f.nr === s.gilt ? ', gilt jetzt' : ''}${f.zurueckgezogen ? ': eigene Werte zurückgezogen' : ''}</b><small>${zeit(f.zeit)}, ${esc(f.wer)}</small></span>${f.zurueckgezogen ? '' : `<button data-g="uebernehmen" data-nr="${f.nr}">In den Entwurf holen</button>`}</div>`).join('')}` : '')
     + (s.gilt && (s.pruefer || z.konto?.rolle === 'admin') ? `<p><button data-g="zurueckziehen">${sicher === 'zurueckziehen' ? '<span class="warn">Wirklich zurückziehen?</span>' : 'Eigene Werte zurückziehen'}</button></p><p class="note">Danach gilt wieder die Regeldatei des Servers. Abgeschlossene Protokolle bleiben, wie sie sind.</p>` : '');
@@ -177,6 +178,7 @@ const AKTIONEN: Record<string, (el: HTMLElement) => unknown> = {
   async richtwerteAus() { richtwerteSetzen(null); await regelnLaden(); toast('Der Entwurf gilt auf diesem Gerät nicht mehr.'); },
   async verwerfen() { await laeuft; await ruf('DELETE', 'regeln/entwurf'); await holen(); toast('Entwurf verworfen.'); },
   async uebernehmen(el) { ersetzen((await ruf<{ daten: unknown }>('GET', `regeln/fassungen/${el.dataset.nr}`)).daten); toast('Die Fassung steht jetzt im Entwurf. Bitte alle Abschnitte bestätigen.'); },
+  bogen() { bogenDrucken(s.daten, s.datei.platzhalter ? vorlage : null, lokal ? 'Werte auf diesem Gerät' : s.version || geaendert ? 'Entwurf' : s.gilt ? `Fassung ${s.gilt}` : 'Regeldatei des Servers'); },
   sichern() {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...s.daten, platzhalter: true }, null, 2)], { type: 'application/json' }));

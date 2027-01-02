@@ -107,3 +107,4 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-01 | Herstellerdaten über Dateien (JSON, BMEcat, CSV) statt über Schnittstellen | keine frei nutzbare Schnittstelle mit Selektivitätswerten bekannt |
 | 2027-01-02 | Selbst hosten bleibt kostenlos und quelloffen, bezahlt wird später nur das fertige Hosting | die Einnahmen sollen die Server tragen; die AGPL erlaubt beides |
 | 2027-01-02 | Übergabe an Handwerkersoftware als GAEB X83 ohne Preise, dazu Excel und CSV | GAEB ist verbreitet; kalkuliert wird im Programm des Betriebs |
+| 2027-01-02 | Stromlaufplan der Anlage nur einpolig und immer aus der Planung erzeugt | Plan und Berechnung können so nicht auseinanderlaufen; allpolige Pläne sind Sache von Fachprogrammen |
