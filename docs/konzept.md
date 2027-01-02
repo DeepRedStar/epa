@@ -105,3 +105,5 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-01 | Richtwerte und Selektivitätstabellen kommen als private Datei, nicht ins Repo | Entscheidung des Auftraggebers; Normen und Druckschriften sind urheberrechtlich geschützt |
 | 2027-01-01 | Geladene Richtwerte gelten weiter als Platzhalter und sperren Prüfprotokolle | ohne Freigabe einer Elektrofachkraft ist nicht gesichert, dass sie der Norm entsprechen |
 | 2027-01-01 | Herstellerdaten über Dateien (JSON, BMEcat, CSV) statt über Schnittstellen | keine frei nutzbare Schnittstelle mit Selektivitätswerten bekannt |
+| 2027-01-02 | Selbst hosten bleibt kostenlos und quelloffen, bezahlt wird später nur das fertige Hosting | die Einnahmen sollen die Server tragen; die AGPL erlaubt beides |
+| 2027-01-02 | Übergabe an Handwerkersoftware als GAEB X83 ohne Preise, dazu Excel und CSV | GAEB ist verbreitet; kalkuliert wird im Programm des Betriebs |

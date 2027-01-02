@@ -81,6 +81,25 @@ Einzelpreis = Materialpreis × (1 + Zuschlag) + Montagezeit × Stundensatz, auf 
 
 Die App ersetzt kein Buchhaltungsprogramm: Rechnungen, fortlaufende Nummern und Steuerfragen gehören nicht dazu.
 
+## Übergabe an Handwerkersoftware
+
+Code: `src/rechnen/uebergabe.ts`, `src/ui/uebergabe.ts`, Tests: `tests/uebergabe.test.ts`.
+
+| Datei | Inhalt | Wofür |
+| --- | --- | --- |
+| GAEB DA XML 3.3, Phase 83 (`.x83`) | Leistungsverzeichnis mit Mengen, ohne Preise | im eigenen Programm kalkulieren |
+| Excel (`.xlsx`) und CSV | Positionen mit Hersteller, Artikelnummer, Materialpreis und Einzelpreis | Programme ohne GAEB, eigene Listen |
+
+- Mengen kommen aus dem Plan oder, sobald erfasst, aus dem Aufmaß. Nicht Gemessenes zählt mit der geplanten Menge.
+- Weitere Leistungen sind dabei. Der Zuschlag für Kleinmaterial fehlt, ihn rechnet das eigene Programm.
+- Hersteller und Artikelnummer stehen nur dort, wo das [Produktlager](produktlager.md) sie kennt.
+- Kunde und Anschrift gehen nicht mit, der Projektname schon.
+- Die Ordnungszahlen zählen je Gruppe in Zehnerschritten. Nach einer Planänderung können sie sich verschieben, bitte dann neu einlesen.
+- GAEB erlaubt vier Zeichen für die Einheit. Längere eigene Einheiten stehen vollständig im Langtext.
+
+Mehrere Testdateien haben die Prüfung gegen das offizielle Schema, Stand 2021-05, bestanden. Die App ist nicht GAEB-zertifiziert, und
+in einem Handwerkerprogramm ist das Einlesen noch nicht erprobt. Das Schema liegt nicht im Repo.
+
 ## Offene Fragen an die fachliche Abnahme
 
 1. Welches Kleinmaterial soll die Liste enthalten, und nach welcher Faustregel?

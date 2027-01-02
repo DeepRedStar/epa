@@ -1,4 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
+import { uebergabeFelder, uebergabeEingabe } from './uebergabe';
 import { katalogWaehlen, lagerEingabe, produktFelder } from './lager';
 import { steckdosenFelder, wandartEingabe, wandartKlick, wandFelder, wegFelder } from './wandart';
 import { verlegeartVon } from '../rechnen/pruefung';
@@ -346,9 +347,8 @@ const INHALT: Record<Schritt, () => string> = {
       + haken('mappe', 'Deckblatt und abgeschlossene Protokolle') + haken('plan', 'Installationsplan') + haken('verteiler', 'Verteilerplan') + haken('verzeichnis', 'Stromkreisverzeichnis und Beschriftung') + haken('waende', 'Wandansichten mit Maßen') + haken('rohbau', 'Schlitze, Dosen und Durchbrüche') + haken('baustelle', 'Arbeitsstand, Bautagebuch und Regiebericht') + haken('kabel', 'Kabelliste, Klemmen und Kanäle') + haken('etiketten', 'Etiketten für Leitungen') + (mitBestand(z.S) ? haken('bestand', 'Bestand, Befunde und Rückbau') : '') + haken('anschluss', 'Hausanschluss, Erdung und Schutzgeräte') + haken('stromlauf', 'Stromlaufpläne der Schaltungen') + haken('schaltungen', 'Schaltungen') + (hatEnergie() ? haken('energie', 'Energie und Anmeldungen') : '') + haken('gross', 'Großverbraucher') + (hatLageplan() ? haken('lage', 'Lageplan') + (auswahlDruck.lage ? `<label>Norden, Grad im Uhrzeigersinn von oben<input id="f-nord" data-nord type="number" inputmode="decimal" min="0" max="360" value="${z.S.nord ?? ''}" placeholder="nicht angegeben"></label>` : '') : '') + haken('material', 'Materialliste') + haken('preise', 'Preise mitdrucken') + haken('angebot', 'Angebot') + haken('aufmass', 'Aufmaß')
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
-      + '<button class="wide" data-kabelact="matcsv">Materialliste als CSV speichern</button>'
       + (z.S.gruppen.some((g) => g.steuerung || g.dose) ? '<button class="wide" data-kabelact="smartcsv">Smart-Home-Geräteliste als CSV speichern</button>' : '')
-      + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m);
+      + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m) + uebergabeFelder(m);
   },
 };
 
@@ -436,6 +436,7 @@ function eingabe(el: HTMLInputElement | HTMLSelectElement) {
   if (el.dataset.bau) return baustellenEingabe(el);
   if (el.dataset.einheit) return einheitEingabe(el);
   if (el.dataset.nord != null) return aendern(() => { const v = parseFloat(el.value); if (Number.isFinite(v)) z.S.nord = Math.max(0, Math.min(360, v)); else delete z.S.nord; });
+  if (el.dataset.uebergabe != null) return uebergabeEingabe(el as HTMLSelectElement);
   if (el.dataset.angebot) return angebotEingabe(el as HTMLInputElement);
   if (el.dataset.schutz) return schutzEingabe(el);
   if (el.id === 'f-afdd') { aendern(() => { const c = S.cables.find((x) => x.id === z.pruefung?.kreise[z.kreise.vonLeitung.get(z.sel!) ?? -1]?.kreis.wurzel); if (!c) return; const v = { ...c.kreis }; if ((el as HTMLInputElement).checked) v.afdd = true; else delete v.afdd; c.kreis = v; }); return; }

@@ -30,6 +30,9 @@ export interface Position {
   einheit: 'm' | 'Stück';
   /** Einzelpreis netto in € */
   preis?: number;
+  /** Gerät aus dem Produktlager */
+  hersteller?: string;
+  nr?: string;
 }
 export interface Materialliste {
   positionen: Position[];

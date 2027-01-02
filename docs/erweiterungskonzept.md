@@ -368,7 +368,7 @@ lizenzierten Normen ein und gleicht Beispielrechnungen ab.
 | Smart-Home und Netz | Switches, Szenen, Programmierung, Stromversorgung über die Datenleitung |
 | Bauablauf | Baustrom, Bauabschnitte |
 | Kaufmännisches | Firmenkataloge, Bestellung beim Großhandel, Rechnung |
-| Verlegung | Leitungen im Fußboden oder Hohlraum, Aufputz je Raum, tragende Wände |
+| Verlegung | Leitungen im Fußboden oder Hohlraum, Aufputz je Raum |
 | Prüfen | Erinnerung an Kalibrierung und nächste Prüfung per E-Mail |
 | Regeln | echte Werte und ihre fachliche Abnahme; die [Seite zum Eintragen](grenzwerte.md) gibt es |
 

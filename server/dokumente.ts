@@ -7,7 +7,7 @@ import { PROTOKOLLE } from '../src/modell/protokoll';
 import type { ProtokollArt } from '../src/modell/typen';
 import type { Abfrage, Zeile } from './datenbank';
 import { pruefsumme } from './geheimnis';
-import { zipBauen } from './zip';
+import { zipBauen } from '../src/rechnen/zip';
 
 export type KettenArt = 'abgeschlossen' | 'berichtigt' | 'ausgegeben' | 'archiv' | 'geloescht';
 const START = '0'.repeat(64);
@@ -86,5 +86,5 @@ export async function archivBauen(a: Abfrage, firma: string, projekt: string): P
   // Namen aus anderen Projekten gehören nicht in das Archiv
   const zeilen = (await a.q('SELECT nr, zeit, wer, art, dokument_id, inhalt, vorher, summe FROM kette WHERE firma_id = $1 ORDER BY nr', [firma])).map((e: Zeile) => (eigene.has(e.dokument_id) ? [e.nr, e.zeit, e.wer, e.art, e.dokument_id, e.inhalt, e.vorher, e.summe] : [e.nr, '', '', '', '', '', e.vorher, e.summe]).map(csv).join(','));
   dateien.push({ name: 'kette.csv', inhalt: Buffer.from(['nr,zeit,wer,art,dokument,inhalt,vorher,summe', ...zeilen].join('\r\n') + '\r\n') });
-  return zipBauen(dateien);
+  return Buffer.from(zipBauen(dateien).buffer);
 }

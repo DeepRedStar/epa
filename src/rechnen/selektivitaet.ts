@@ -39,7 +39,7 @@ export function mitArtikeln(m: Materialliste, S: Projekt, K: Katalog): Materiall
   if (!ls || K.beispiel) return m;
   return { ...m, positionen: m.positionen.map((x) => {
     const q = /^ls-(\d)x(\d+)(?:-([BCD]))?$/.exec(x.key), p = q && artikel(K, ls, +q[2], (q[3] ?? 'B') as Kennlinie, +q[1]);
-    return p ? { ...x, name: `${x.name}, ${p.h} ${p.nr}` } : x;
+    return p ? { ...x, name: `${x.name}, ${p.h} ${p.nr}`, hersteller: p.h, nr: p.nr } : x;
   }) };
 }
 

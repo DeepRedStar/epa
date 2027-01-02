@@ -4,7 +4,7 @@ import type { Materialliste } from './material';
 
 /** Regelsatz nach § 12 Abs. 1 UStG, änderbar */
 export const UST = 19;
-export interface Angebotszeile { key?: string; gruppe: string; name: string; menge: number; einheit: string; /** Einzelpreis netto mit Material und Montage; null, solange etwas fehlt */ ep: number | null; gp: number }
+export interface Angebotszeile { key?: string; gruppe: string; name: string; menge: number; einheit: string; /** Einzelpreis netto mit Material und Montage; null, solange etwas fehlt */ ep: number | null; gp: number; /** pauschales Kleinmaterial */ klein?: true }
 export interface Rechnung { zeilen: Angebotszeile[]; offen: number; netto: number; ust: number; steuer: number; brutto: number; stunden: number }
 
 const cent = (v: number) => Math.round(v * 100 + Math.sign(v) * 1e-6) / 100;
@@ -23,7 +23,7 @@ const zusatz = (S: Projekt) => (S.angebot?.zusatz ?? []).filter((x) => x.text).m
 /** Klemmen, Schellen, Gips und Ähnliches als Anteil am Materialwert mit Zuschlag, damit niemand Schrauben zählt */
 function kleinmaterial(S: Projekt, l: { key: string; menge: number }[]): Angebotszeile[] {
   const a = S.angebot, wert = l.reduce((s, x) => s + x.menge * (S.preise?.[x.key] ?? 0), 0) * (1 + (a?.aufschlag ?? 0) / 100);
-  return a?.klein && wert ? [zeile('Weitere Leistungen', 'Kleinmaterial und Befestigung', 1, 'pauschal', cent((wert * a.klein) / 100))] : [];
+  return a?.klein && wert ? [{ ...zeile('Weitere Leistungen', 'Kleinmaterial und Befestigung', 1, 'pauschal', cent((wert * a.klein) / 100)), klein: true }] : [];
 }
 export const angebotRechnen = (S: Projekt, m: Materialliste): Rechnung =>
   summieren(S, [...m.positionen.map((p) => zeile(p.gruppe, p.name, p.menge, p.einheit, einzelpreis(S, p.key), p.key)), ...kleinmaterial(S, m.positionen), ...zusatz(S)]);

@@ -2,6 +2,21 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.43.0 – 2027-01-02
+
+Übergabe an Handwerkersoftware
+
+### Neu
+
+- Leistungsverzeichnis als GAEB-Datei (DA XML 3.3, X83) mit Positionen und Mengen, ohne Preise
+- Excel-Datei mit Hersteller, Artikelnummer, Materialpreis und Einzelpreis
+- Mengen wahlweise aus dem Plan oder aus dem Aufmaß.
+
+### Geändert
+
+- Die CSV-Datei der Materialliste hat dieselben Spalten wie die Excel-Datei und enthält auch weitere Leistungen
+- Server und Browser nutzen denselben Baustein für ZIP-Dateien.
+
 ## 0.42.0 – 2027-01-01
 
 Richtwerte laden, Produktlager mit Selektivitätstabellen der Hersteller
