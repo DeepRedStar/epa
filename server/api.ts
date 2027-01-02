@@ -8,8 +8,12 @@ import { istPruefung, PROTOKOLLE } from '../src/modell/protokoll';
 import { DatenFehler, geraeteVorlageLesen, projektLesen, vorlagenDateiLesen, vorlagenId } from '../src/modell/pruefen';
 import { freigabeErstellen } from '../src/rechnen/freigabe';
 import { regelSperre, regelnPruefen, type Regeln } from '../src/rechnen/regeln';
-import type { Abfrage, Datenbank, Zeile } from './datenbank';
+import { HEUTE, type Abfrage, type Datenbank, type Zeile } from './datenbank';
+import { BELEGT, firmaDateien, LOESCHFRIST_TAGE, NUR_LESEN } from './firma';
+import { codeStimmt, einrichtungsAdresse, ersatzcodesAnlegen, neuesGeheimnis, passenderZaehler, codeLesen, zweitfaktorAus } from './zweitfaktor';
+import { ZIP_GRENZE, zipStrom } from '../src/rechnen/zip';
 import type { Senden } from './post';
+import type { SicherungsStand } from './sicherung';
 import { allesRechnen, kanonisch, protokollPruefen } from '../src/rechnen/protokoll';
 import { dokumentHtml } from '../src/rechnen/dokument';
 import type { Projekt } from '../src/modell/typen';
@@ -24,7 +28,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Fehler, dessen Text der Nutzer sehen darf */
 class ApiFehler extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 423 | 429, text: string) { super(text); }
+  constructor(readonly status: 400 | 401 | 402 | 403 | 404 | 409 | 413 | 423 | 429, text: string) { super(text); }
 }
 const nein = (status: ApiFehler['status'], text: string): never => { throw new ApiFehler(status, text); };
 
@@ -42,8 +46,14 @@ export interface ApiOptionen {
   post?: { senden: Senden; url: string; registrierung: boolean };
   /** Höchstmenge an Plänen und Fotos je Firma in Megabyte; ohne Angabe unbegrenzt */
   speicherMb?: number;
+  /** So viele Tage ist eine neue Firma frei, danach kann sie nur noch lesen. Ohne Angabe unbegrenzt. */
+  probeTage?: number;
+  /** Automatische Sicherung, falls eingerichtet */
+  sicherung?: { stand(): Promise<SicherungsStand>; jetzt(): Promise<unknown> };
   /** Adresse eines Zeitstempeldienstes nach RFC 3161; bekommt nur Prüfsummen */
   zeitstempel?: string;
+  /** Windows-Programm: ein Computer, kein Server für andere */
+  lokal?: boolean;
   /** Impressum und Datenschutz des Betreibers */
   rechtliches?: { impressum?: string; datenschutz?: string };
 }
@@ -106,10 +116,12 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   const angemeldet = async (c: Context) => {
     const t = getCookie(c, KEKS);
     if (!t) return undefined;
-    return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, ${PRUEFER}, n.firma_id, f.name AS firma FROM sitzung s
+    return (await db.q(`SELECT n.id, n.name, n.email, n.rolle, n.betreiber, ${PRUEFER}, n.firma_id, f.name AS firma,
+      n.zf_geheim IS NOT NULL AS zweitfaktor, f.frist_bis::text AS bis, f.probe, f.loeschen_am::text AS loeschen_am, ${NUR_LESEN} AS nur_lesen FROM sitzung s
       JOIN nutzer n ON n.id = s.nutzer_id JOIN firma f ON f.id = n.firma_id WHERE s.token_hash = $1 AND s.laeuft_ab > now() AND n.aktiv AND NOT f.gesperrt`, [pruefsumme(t)]))[0];
   };
-  const nachAussen = (n: Zeile | undefined) => n && { id: n.id, name: n.name, email: n.email, rolle: n.rolle, betreiber: n.betreiber, firma: n.firma, pruefer: n.pruefer, qualifikation: n.qualifikation };
+  const nachAussen = (n: Zeile | undefined) => n && { id: n.id, name: n.name, email: n.email, rolle: n.rolle, betreiber: n.betreiber, firma: n.firma, pruefer: n.pruefer, qualifikation: n.qualifikation, zweitfaktor: n.zweitfaktor,
+    ...(n.bis || n.loeschen_am ? { frist: { bis: n.bis, probe: n.probe, loeschenAm: n.loeschen_am, nurLesen: n.nur_lesen } } : {}) };
   const neuerNutzer = async (a: Abfrage, n: { firma: string; email: string; name: string; rolle: string; hash: string; betreiber?: boolean }) => {
     const r = await a.q('INSERT INTO nutzer (firma_id, email, name, rolle, passwort, betreiber) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (email) DO NOTHING RETURNING id',
       [n.firma, n.email, n.name, n.rolle, n.hash, !!n.betreiber]);
@@ -117,9 +129,19 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   };
   const leer = async (a: Abfrage) => !(await a.q('SELECT 1 FROM nutzer LIMIT 1')).length;
 
+  const neueFirma = async (a: Abfrage, name: string) =>
+    (await a.q(`INSERT INTO firma (name, frist_bis, probe) VALUES ($1, ${HEUTE} + $2::int, $2::int IS NOT NULL) RETURNING id`, [name, o.probeTage ?? null]))[0].id as string;
+
   /* Ohne Anmeldung */
 
-  app.get('/status', async (c) => c.json({ server: true, version: o.version, einrichten: await leer(db), registrierung: !!o.post?.registrierung, post: !!o.post, rechtliches: o.rechtliches ?? {}, nutzer: nachAussen(await angemeldet(c)) ?? null }));
+  /** Für Überwachungsdienste: 200 heißt alles in Ordnung, 503 heißt nachsehen. Verrät nichts über Nutzer oder Daten. */
+  app.get('/gesund', async (c) => {
+    const datenbank = await Promise.race([db.q('SELECT 1').then(() => true, () => false), new Promise<false>((ok) => setTimeout(ok, 5000, false).unref())]);
+    const sicherung = !o.sicherung ? 'aus' : datenbank ? (await o.sicherung.stand()).lage : 'unbekannt', ok = datenbank && sicherung !== 'fehlt';
+    return c.json({ ok, datenbank, sicherung }, ok ? 200 : 503);
+  });
+
+  app.get('/status', async (c) => c.json({ server: true, version: o.version, einrichten: await leer(db), registrierung: !!o.post?.registrierung, post: !!o.post, lokal: !!o.lokal, rechtliches: o.rechtliches ?? {}, nutzer: nachAussen(await angemeldet(c)) ?? null }));
 
   app.post('/einrichten', async (c) => {
     const b = await koerper(c), ip = o.adresse(c);
@@ -135,14 +157,19 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json({ ok: true });
   });
 
+  const CODE_FALSCH = 'Der Code stimmt nicht oder wurde schon benutzt. Bitte den nächsten aus der App eingeben.';
   app.post('/anmelden', async (c) => {
     const b = await koerper(c), ip = o.adresse(c), mail = String(b.email ?? '').trim().toLowerCase().slice(0, 200);
     if (jeKonto.gesperrt(mail) || jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
-    const n = (await db.q('SELECT n.id, n.passwort, n.aktiv AND NOT f.gesperrt AS aktiv FROM nutzer n JOIN firma f ON f.id = n.firma_id WHERE n.email = $1', [mail]))[0];
+    const n = (await db.q('SELECT n.id, n.passwort, n.zf_geheim, n.aktiv AND NOT f.gesperrt AS aktiv FROM nutzer n JOIN firma f ON f.id = n.firma_id WHERE n.email = $1', [mail]))[0];
     if (!(await passwortStimmt(String(b.passwort ?? '').slice(0, 200), n?.passwort)) || !n?.aktiv) {
       jeKonto.fehlversuch(mail);
       jeAdresse.fehlversuch(ip);
       return nein(401, 'E-Mail-Adresse oder Passwort stimmt nicht.');
+    }
+    if (n.zf_geheim) {
+      if (!codeLesen(b.code)) return c.json({ zweitfaktor: true });
+      if (!(await codeStimmt(db, n.id, n.zf_geheim, b.code))) { jeKonto.fehlversuch(mail); jeAdresse.fehlversuch(ip); return nein(401, CODE_FALSCH); }
     }
     jeKonto.frei(mail);
     await sitzungStarten(c, db, n.id);
@@ -158,27 +185,33 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   /** Gültige Einladung; mit `sperren` bleibt sie bis zum Ende der Transaktion reserviert */
   const einladung = async (a: Abfrage, token: unknown, sperren = false) =>
-    (await a.q(`SELECT e.*, f.name AS firma, coalesce(n.email, e.email) AS konto FROM einladung e LEFT JOIN firma f ON f.id = e.firma_id LEFT JOIN nutzer n ON n.id = e.nutzer_id
+    (await a.q(`SELECT e.*, f.name AS firma, coalesce(n.email, e.email) AS konto, n.zf_geheim FROM einladung e LEFT JOIN firma f ON f.id = e.firma_id LEFT JOIN nutzer n ON n.id = e.nutzer_id
       WHERE e.token_hash = $1 AND e.laeuft_ab > now()${sperren ? ' FOR UPDATE OF e' : ''}`, [pruefsumme(String(token ?? ''))]))[0]
     ?? nein(404, 'Dieser Link ist abgelaufen oder wurde schon benutzt.');
 
   app.post('/einladung/pruefen', async (c) => {
     const e = await einladung(db, (await koerper(c)).token);
-    return c.json({ art: e.art, firma: e.firma, rolle: e.rolle, email: e.konto });
+    return c.json({ art: e.art, firma: e.firma, rolle: e.rolle, email: e.konto, zweitfaktor: !!e.zf_geheim });
   });
   app.post('/einladung/annehmen', async (c) => {
-    const b = await koerper(c), hash = await passwortHash(passwort(b.passwort));
+    const b = await koerper(c), hash = await passwortHash(passwort(b.passwort)), ip = o.adresse(c);
+    if (jeAdresse.gesperrt(ip)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
     await db.tx(async (a) => {
       const e = await einladung(a, b.token, true);
       let id: string;
       if (e.art === 'passwort') {
         id = e.nutzer_id;
+        // Der Link aus einer E-Mail allein darf den zweiten Faktor nicht umgehen
+        if (e.zf_geheim) {
+          if (jeKonto.gesperrt('zf:' + id)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
+          if (!(await codeStimmt(a, id, e.zf_geheim, b.code))) { jeKonto.fehlversuch('zf:' + id); jeAdresse.fehlversuch(ip); nein(403, CODE_FALSCH); }
+        }
         await a.q('UPDATE nutzer SET passwort = $2 WHERE id = $1', [id, hash]);
         await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [id]);
         await a.q("DELETE FROM einladung WHERE nutzer_id = $1 AND art = 'passwort'", [id]);
       } else {
         const name = text(b.name, 'Name'), mail = e.email ?? email(b.email);
-        const firma = e.art === 'firma' ? (await a.q('INSERT INTO firma (name) VALUES ($1) RETURNING id', [text(b.firma, 'Firma')]))[0].id : e.firma_id;
+        const firma = e.art === 'firma' ? await neueFirma(a, text(b.firma, 'Firma')) : e.firma_id;
         id = await neuerNutzer(a, { firma, email: mail, name, rolle: e.art === 'firma' ? 'admin' : e.rolle, hash });
         await a.q('DELETE FROM einladung WHERE id = $1', [e.id]);
       }
@@ -279,8 +312,15 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   /* Ab hier nur mit Anmeldung */
 
+  /** Was auch ohne laufenden Zeitraum geht: eigenes Konto, Zugänge sperren, Dokumente ausgeben, Kundenlink abschalten, Firma löschen */
+  const TROTZDEM = /^(POST \/ich\/.+|PATCH \/nutzer\/[^/]+|POST \/nutzer\/[^/]+\/passwortlink|DELETE \/einladungen\/[^/]+|POST \/projekte\/[^/]+\/sperre|DELETE \/projekte\/[^/]+\/link|POST \/dokumente\/[^/]+\/ausgabe|(POST|DELETE) \/firma\/loeschen)$/;
+
   app.use(async (c, weiter) => {
-    c.set('ich', (await angemeldet(c)) ?? nein(401, 'Bitte neu anmelden.'));
+    const ich = (await angemeldet(c)) ?? nein(401, 'Bitte neu anmelden.');
+    c.set('ich', ich);
+    if (ich.nur_lesen && !['GET', 'HEAD'].includes(c.req.method) && !TROTZDEM.test(`${c.req.method} ${c.req.path.replace(/^\/api/, '')}`)) {
+      nein(402, ich.loeschen_am ? 'Die Firma wird gelöscht. Ansehen und Mitnehmen geht noch, Ändern nicht mehr.' : 'Der Nutzungszeitraum Ihrer Firma ist abgelaufen. Ansehen und Mitnehmen geht weiter, Ändern erst nach der Verlängerung.');
+    }
     await weiter();
   });
 
@@ -351,11 +391,15 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   const nurAdmin = (c: K) => { if (c.var.ich.rolle !== 'admin') nein(403, 'Das dürfen nur Admins.'); return c.var.ich; };
 
-  app.post('/ich/passwort', async (c) => {
-    const b = await koerper(c), ich = c.var.ich, schluessel = 'pw:' + ich.id;
+  /** Fragt vor heiklen Änderungen noch einmal nach dem Passwort, falls jemand ein offenes Gerät benutzt */
+  const nochmal = async (ich: Zeile, v: unknown, meldung = 'Das Passwort stimmt nicht.') => {
+    const schluessel = 'pw:' + ich.id;
     if (jeKonto.gesperrt(schluessel)) nein(429, 'Zu viele Versuche. Bitte in 15 Minuten noch einmal.');
-    const alt = (await db.q('SELECT passwort FROM nutzer WHERE id = $1', [ich.id]))[0].passwort;
-    if (!(await passwortStimmt(String(b.alt ?? '').slice(0, 200), alt))) { jeKonto.fehlversuch(schluessel); nein(403, 'Das bisherige Passwort stimmt nicht.'); }
+    if (!(await passwortStimmt(String(v ?? '').slice(0, 200), (await db.q('SELECT passwort FROM nutzer WHERE id = $1', [ich.id]))[0].passwort))) { jeKonto.fehlversuch(schluessel); nein(403, meldung); }
+  };
+  app.post('/ich/passwort', async (c) => {
+    const b = await koerper(c), ich = c.var.ich;
+    await nochmal(ich, b.alt, 'Das bisherige Passwort stimmt nicht.');
     const hash = await passwortHash(passwort(b.neu));
     await db.tx(async (a) => {
       await a.q('UPDATE nutzer SET passwort = $2 WHERE id = $1', [ich.id, hash]);
@@ -365,13 +409,45 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     return c.json({ ok: true });
   });
 
+  /* Zweiter Faktor: erst Geheimnis holen, dann mit einem Code bestätigen */
+
+  app.post('/ich/zweitfaktor', async (c) => {
+    const ich = c.var.ich;
+    await nochmal(ich, (await koerper(c)).passwort);
+    if (ich.zweitfaktor) nein(409, 'Der zweite Faktor ist schon eingeschaltet.');
+    const geheimnis = neuesGeheimnis();
+    await db.q('UPDATE nutzer SET zf_neu = $2 WHERE id = $1', [ich.id, geheimnis]);
+    return c.json({ geheimnis, adresse: einrichtungsAdresse(geheimnis, ich.email) });
+  });
+  app.post('/ich/zweitfaktor/ein', async (c) => {
+    const ich = c.var.ich, code = codeLesen((await koerper(c)).code);
+    return c.json(await db.tx(async (a) => {
+      const neu = (await a.q('SELECT zf_neu FROM nutzer WHERE id = $1 AND zf_geheim IS NULL FOR UPDATE', [ich.id]))[0]?.zf_neu ?? nein(409, 'Bitte die Einrichtung noch einmal beginnen.'), n = passenderZaehler(neu, code);
+      if (n === undefined) nein(400, 'Der Code stimmt nicht. Geht die Uhr Ihres Handys richtig?');
+      await a.q('UPDATE nutzer SET zf_geheim = zf_neu, zf_neu = NULL, zf_zaehler = $2 WHERE id = $1', [ich.id, n]);
+      await a.q('DELETE FROM sitzung WHERE nutzer_id = $1', [ich.id]);
+      await sitzungStarten(c, a, ich.id);
+      return { ersatzcodes: await ersatzcodesAnlegen(a, ich.id) };
+    }));
+  });
+  /** Braucht Passwort und Code, damit ein offenes Gerät allein nicht genügt */
+  app.post('/ich/zweitfaktor/aus', async (c) => {
+    const ich = c.var.ich, b = await koerper(c);
+    await nochmal(ich, b.passwort);
+    const g = (await db.q('SELECT zf_geheim FROM nutzer WHERE id = $1', [ich.id]))[0].zf_geheim;
+    if (g && !(await codeStimmt(db, ich.id, g, b.code))) { jeKonto.fehlversuch('pw:' + ich.id); nein(403, CODE_FALSCH); }
+    await db.tx((a) => zweitfaktorAus(a, ich.id));
+    return c.json({ ok: true });
+  });
+
   /* Firma */
 
   app.get('/firma', async (c) => {
     const ich = nurAdmin(c);
     return c.json({
       kontakt: (await db.q('SELECT telefon, email, fristen FROM firma WHERE id = $1', [ich.firma_id]))[0],
-      nutzer: await db.q('SELECT id, name, email, rolle, aktiv, pruefer, qualifikation FROM nutzer WHERE firma_id = $1 ORDER BY aktiv DESC, lower(name)', [ich.firma_id]),
+      nutzer: await db.q('SELECT id, name, email, rolle, aktiv, pruefer, qualifikation, zf_geheim IS NOT NULL AS zweitfaktor FROM nutzer WHERE firma_id = $1 ORDER BY aktiv DESC, lower(name)', [ich.firma_id]),
+      stand: { ...(await firmaStand(ich.firma_id)), betreiber: ich.betreiber },
       einladungen: await db.q(`SELECT id, art, rolle, laeuft_ab FROM einladung WHERE laeuft_ab > now() AND ((art = 'mitarbeit' AND firma_id = $1) OR (art = 'firma' AND erstellt_von = $2)) ORDER BY laeuft_ab`, [ich.firma_id, ich.id]),
     });
   });
@@ -381,6 +457,60 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     await db.q('UPDATE firma SET telefon = $2, email = $3 WHERE id = $1', [ich.firma_id, leerOder(b.telefon, () => text(b.telefon, 'Telefon', 40)), leerOder(b.email, () => email(b.email))]);
     return c.json({ ok: true });
   });
+
+  /** Belegter Platz, Zeitraum und ob sich die Firma schon löschen lässt */
+  const firmaStand = async (id: string) => {
+    const f = (await db.q(`SELECT f.name, f.frist_bis::text AS bis, f.probe, coalesce(f.speicher_mb, $2) AS "speicherMb", ${BELEGT} AS belegt, f.loeschen_am::text AS "loeschenAm", f.loeschen_von AS "loeschenVon",
+      EXISTS (SELECT 1 FROM dokument d WHERE d.firma_id = f.id AND (f.mitgenommen IS NULL OR d.erstellt::timestamptz > f.mitgenommen)) AS "erstMitnehmen" FROM firma f WHERE f.id = $1`, [id, o.speicherMb ?? null]))[0];
+    return { ...f, fristTage: LOESCHFRIST_TAGE } as Zeile;
+  };
+  const packen = new Map<string, number>();
+  /** Alle Daten der Firma. Das Archiv entsteht beim Herunterladen, auf dem Server liegt davon nichts. */
+  app.get('/firma/daten.zip', async (c) => {
+    const ich = nurAdmin(c), jetzt = Date.now();
+    for (const [f, t] of packen) if (jetzt - t > 1_800_000) packen.delete(f);
+    if (packen.has(ich.firma_id)) nein(429, 'Ihre Daten werden gerade schon zusammengestellt. Bitte warten Sie, bis der Download fertig ist.');
+    if (packen.size >= 3) nein(429, 'Gerade laden mehrere Firmen ihre Daten herunter. Bitte in einigen Minuten noch einmal.');
+    if ((await firmaStand(ich.firma_id)).belegt > ZIP_GRENZE * 0.9) nein(413, 'Ihre Daten sind zu groß für eine einzelne Datei. Bitte wenden Sie sich an den Betreiber.');
+    packen.set(ich.firma_id, jetzt);
+    const start = new Date(jetzt).toISOString();
+    const teile = (async function* () {
+      try {
+        const d = (await db.q('SELECT id, summe FROM dokument WHERE firma_id = $1 ORDER BY nr DESC LIMIT 1', [ich.firma_id]))[0];
+        if (d) await db.tx((a) => anhaengen(a, ich.firma_id, ich.name, 'archiv', d.id, d.summe));
+        yield* zipStrom(firmaDateien(db, ich.firma_id, o.version));
+        await db.q('UPDATE firma SET mitgenommen = $2 WHERE id = $1', [ich.firma_id, start]);
+      } catch (e) { console.error(e); throw e; } finally { packen.delete(ich.firma_id); }
+    })();
+    const strom = new ReadableStream<Uint8Array>({
+      async pull(s) { const t = await teile.next(); if (t.done) s.close(); else s.enqueue(t.value); },
+      async cancel() { packen.delete(ich.firma_id); await teile.return(undefined); },
+    });
+    return c.body(strom, 200, { 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="elektroplaner-firma.zip"' });
+  });
+  /** Startet die Wartezeit. Passwort und Firmenname verhindern ein Versehen. */
+  app.post('/firma/loeschen', async (c) => {
+    const ich = nurAdmin(c), b = await koerper(c), s = await firmaStand(ich.firma_id);
+    await nochmal(ich, b.passwort);
+    if (ich.betreiber) nein(409, 'Die Firma des Betreibers lässt sich nicht löschen, der Server wäre sonst ohne Verwaltung.');
+    if (String(b.name ?? '').trim() !== s.name) nein(400, 'Der Name der Firma stimmt nicht überein.');
+    if (s.erstMitnehmen) nein(409, 'Es gibt abgeschlossene Dokumente, die Sie noch nicht mitgenommen haben. Laden Sie bitte zuerst alle Daten herunter.');
+    await loeschenSetzen(ich.firma_id, 'firma');
+    return c.json({ ok: true });
+  });
+  app.delete('/firma/loeschen', async (c) => {
+    const ich = nurAdmin(c), r = await db.q("UPDATE firma SET loeschen_am = NULL, loeschen_von = NULL WHERE id = $1 AND loeschen_von = 'firma' RETURNING 1", [ich.firma_id]);
+    return r.length ? c.json({ ok: true }) : nein(409, 'Das Löschen hat der Betreiber veranlasst. Bitte wenden Sie sich an ihn.');
+  });
+  /** Alle Admins der Firma erfahren davon, damit es niemand allein und unbemerkt tut */
+  const loeschenSetzen = async (id: string, von: 'firma' | 'betreiber') => {
+    const f = (await db.q(`UPDATE firma SET loeschen_am = ${HEUTE} + $2::int, loeschen_von = $3 WHERE id = $1 AND loeschen_am IS NULL RETURNING name, loeschen_am::text AS am`, [id, LOESCHFRIST_TAGE, von]))[0] ?? nein(409, 'Das Löschen ist schon beauftragt.');
+    if (!o.post) return;
+    const { senden, url } = o.post, am = f.am.split('-').reverse().join('.');
+    for (const n of await db.q("SELECT email FROM nutzer WHERE firma_id = $1 AND rolle = 'admin' AND aktiv", [id])) {
+      void senden(n.email, 'Ihre Firma wird gelöscht', `Guten Tag,\n\nalle Daten der Firma „${f.name}“ im Elektroplaner werden am ${am} endgültig gelöscht, auch abgeschlossene Dokumente. Veranlasst hat das ${von === 'firma' ? 'ein Admin Ihrer Firma. Bis dahin lässt es sich unter „Nutzer verwalten“ zurücknehmen.' : 'der Betreiber des Servers.'}\n\nBitte laden Sie vorher alle Daten herunter, die Sie aufbewahren müssen:\n\n${url}/\n`).catch((e: Error) => console.error('E-Mail nicht verschickt:', e.message));
+    }
+  };
   /** Aufbewahrung in Jahren je Dokumentart. Gilt für Dokumente, die danach abgeschlossen werden. */
   app.put('/firma/fristen', async (c) => {
     const ich = nurAdmin(c), b = await koerper(c), fristen: Record<string, number> = {};
@@ -419,6 +549,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
       await a.q('SELECT 1 FROM firma WHERE id = $1 FOR UPDATE', [ich.firma_id]);
       const n = (await a.q('SELECT rolle, aktiv, pruefer, qualifikation FROM nutzer WHERE id = $1 AND firma_id = $2', [id, ich.firma_id]))[0] ?? nein(404, 'Nicht gefunden.');
       const neu = { rolle: b.rolle === undefined ? n.rolle : rolle(b.rolle), aktiv: b.aktiv === undefined ? n.aktiv : b.aktiv === true, pruefer: b.pruefer === undefined ? n.pruefer : b.pruefer === true, quali: typeof b.qualifikation === 'string' ? b.qualifikation.trim().slice(0, 120) : n.qualifikation };
+      if (b.zweitfaktorAus === true) {
+        if (id === ich.id) nein(409, 'Den eigenen zweiten Faktor schalten Sie unter „Konto“ aus.');
+        await zweitfaktorAus(a, id);
+      }
       if (neu.pruefer && !neu.quali) nein(400, 'Bitte die Qualifikation der prüfenden Person eintragen.');
       await a.q('UPDATE nutzer SET rolle = $2, aktiv = $3, pruefer = $4, qualifikation = $5 WHERE id = $1', [id, neu.rolle, neu.aktiv, neu.pruefer, neu.quali]);
       if (!(await a.q("SELECT 1 FROM nutzer WHERE firma_id = $1 AND rolle = 'admin' AND aktiv LIMIT 1", [ich.firma_id])).length) nein(409, 'Die Firma braucht mindestens einen aktiven Admin.');
@@ -441,15 +575,48 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
   const nurBetreiber = (c: K) => { if (!c.var.ich.betreiber) nein(403, 'Das darf nur der Betreiber des Servers.'); return c.var.ich; };
   app.get('/firmen', async (c) => {
     const ich = nurBetreiber(c);
-    return c.json(await db.q(`SELECT f.id, f.name, f.erstellt, f.gesperrt, f.id = $1 AS eigene,
+    return c.json(await db.q(`SELECT f.id, f.name, f.erstellt, f.gesperrt, f.id = $1 AS eigene, f.frist_bis::text AS bis, f.probe, f.speicher_mb AS "speicherMb", ${BELEGT} AS belegt, f.loeschen_am::text AS "loeschenAm", f.loeschen_von AS "loeschenVon", ${NUR_LESEN} AS "nurLesen",
       (SELECT count(*)::int FROM nutzer n WHERE n.firma_id = f.id) AS nutzer, (SELECT count(*)::int FROM projekt p WHERE p.firma_id = f.id) AS projekte,
       (SELECT n.email FROM nutzer n WHERE n.firma_id = f.id AND n.rolle = 'admin' AND n.aktiv ORDER BY n.erstellt LIMIT 1) AS kontakt
       FROM firma f ORDER BY f.erstellt DESC`, [ich.firma_id]));
   });
   app.patch('/firmen/:id', async (c) => {
-    const ich = nurBetreiber(c), id = kennung(c), gesperrt = (await koerper(c)).gesperrt === true;
-    if (id === ich.firma_id) nein(409, 'Die eigene Firma lässt sich nicht sperren.');
-    if (!(await db.q('UPDATE firma SET gesperrt = $2 WHERE id = $1 RETURNING 1', [id, gesperrt])).length) nein(404, 'Nicht gefunden.');
+    const ich = nurBetreiber(c), id = kennung(c), b = await koerper(c);
+    if (id === ich.firma_id) nein(409, 'Die eigene Firma lässt sich nicht sperren oder befristen.');
+    const f = (await db.q('SELECT gesperrt, frist_bis::text AS bis, probe, speicher_mb FROM firma WHERE id = $1', [id]))[0] ?? nein(404, 'Nicht gefunden.');
+    const tag = (v: unknown) => (v == null || v === '' ? null : typeof v === 'string' && /^20\d\d-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v) ? v : nein(400, 'Dieses Datum ist ungültig.'));
+    const mb = (v: unknown) => (v == null || v === '' ? null : Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 1e6 ? Number(v) : nein(400, 'Der Speicher ist eine ganze Zahl ab 1 in MB.'));
+    const bis = b.bis === undefined ? f.bis : tag(b.bis);
+    await db.q('UPDATE firma SET gesperrt = $2, frist_bis = $3, probe = $4, speicher_mb = $5 WHERE id = $1',
+      [id, b.gesperrt === undefined ? f.gesperrt : b.gesperrt === true, bis, !!bis && (b.probe === undefined ? f.probe : b.probe === true), b.speicherMb === undefined ? f.speicher_mb : mb(b.speicherMb)]);
+    return c.json({ ok: true });
+  });
+  /** Auch hier gilt die Wartezeit. Solange die Firma nicht gesperrt ist, kann sie ihre Daten noch mitnehmen. */
+  app.post('/firmen/:id/loeschen', async (c) => {
+    const ich = nurBetreiber(c), id = kennung(c), b = await koerper(c);
+    await nochmal(ich, b.passwort);
+    const f = (await db.q('SELECT name, EXISTS (SELECT 1 FROM nutzer n WHERE n.firma_id = firma.id AND n.betreiber) AS eigene FROM firma WHERE id = $1', [id]))[0] ?? nein(404, 'Nicht gefunden.');
+    if (f.eigene) nein(409, 'Die Firma des Betreibers lässt sich nicht löschen.');
+    if (String(b.name ?? '').trim() !== f.name) nein(400, 'Der Name der Firma stimmt nicht überein.');
+    await loeschenSetzen(id, 'betreiber');
+    return c.json({ ok: true });
+  });
+  app.delete('/firmen/:id/loeschen', async (c) => {
+    nurBetreiber(c);
+    await db.q('UPDATE firma SET loeschen_am = NULL, loeschen_von = NULL WHERE id = $1', [kennung(c)]);
+    return c.json({ ok: true });
+  });
+  /** Zustand des Servers in Zahlen */
+  app.get('/betrieb', async (c) => {
+    nurBetreiber(c);
+    const d = (await db.q(`SELECT pg_database_size(current_database())::float8 AS groesse, (SELECT count(*)::int FROM firma) AS firmen, (SELECT count(*)::int FROM nutzer WHERE aktiv) AS nutzer,
+      (SELECT count(DISTINCT nutzer_id)::int FROM sitzung WHERE laeuft_ab > now()) AS angemeldet, (SELECT count(*)::int FROM loeschung) AS geloescht`))[0];
+    return c.json({ version: o.version, probeTage: o.probeTage ?? null, speicherMb: o.speicherMb ?? null, ...d, sicherung: o.sicherung ? await o.sicherung.stand() : null });
+  });
+  app.post('/betrieb/sicherung', async (c) => {
+    nurBetreiber(c);
+    const s = o.sicherung ?? nein(409, 'Die automatische Sicherung ist nicht eingerichtet.');
+    void s.jetzt();
     return c.json({ ok: true });
   });
 
@@ -476,8 +643,9 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
 
   const geteilt = (recht: string) => `EXISTS (SELECT 1 FROM freigabe g WHERE g.projekt_id = p.id AND g.nutzer_id = $2${recht})`;
   /** Teilen und Löschen: Besitzer und Admins */
-  const VERWALTEN = "(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin'))";
-  const BEARBEITEN = `(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin' OR coalesce(p.firma_recht = 'bearbeiten', false) OR ${geteilt(" AND g.recht = 'bearbeiten'")}))`;
+  const OFFEN = `(SELECT NOT ${NUR_LESEN} FROM firma f WHERE f.id = p.firma_id)`;
+  const VERWALTEN = `(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin') AND ${OFFEN})`;
+  const BEARBEITEN = `(p.firma_id = $1 AND ${OFFEN} AND (p.besitzer_id = $2 OR $3 = 'admin' OR coalesce(p.firma_recht = 'bearbeiten', false) OR ${geteilt(" AND g.recht = 'bearbeiten'")}))`;
   const SEHEN = `(p.firma_id = $1 AND (p.besitzer_id = $2 OR $3 = 'admin' OR p.firma_recht IS NOT NULL OR ${geteilt('')}))`;
   /** Eine Sperre endet nach 10 Minuten ohne Eingabe oder wenn sich das Fenster nicht mehr meldet. Browser melden sich im Hintergrund nur jede Minute. */
   const FREI = "(s.aktiv < now() - interval '10 minutes' OR s.gesehen < now() - interval '150 seconds')";
@@ -755,9 +923,10 @@ export function apiErstellen(db: Datenbank, o: ApiOptionen) {
     const id = kennung(c), daten = vorlagenDateiLesen(await koerper(c));
     if (!(await db.q(`SELECT 1 FROM projekt p WHERE ${BEARBEITEN} AND p.id = $4`, [...wer(c), id])).length) nein(404, FEHLT);
     const inhalt = JSON.stringify(daten), datei = vorlagenId(c.req.param('vorlage')), groesse = Buffer.byteLength(inhalt);
-    if (o.speicherMb) {
-      const belegt = (await db.q('SELECT coalesce(sum(v.groesse), 0)::float8 AS n FROM vorlage v JOIN projekt p ON p.id = v.projekt_id WHERE p.firma_id = $1 AND NOT (v.projekt_id = $2 AND v.id = $3)', [c.var.ich.firma_id, id, datei]))[0].n;
-      if (belegt + groesse > o.speicherMb * 1e6) nein(413, `Der Speicherplatz Ihrer Firma für Pläne und Fotos ist voll (${o.speicherMb} MB).`);
+    const grenze = (await db.q('SELECT speicher_mb FROM firma WHERE id = $1', [c.var.ich.firma_id]))[0].speicher_mb ?? o.speicherMb;
+    if (grenze) {
+      const { belegt, alt } = (await db.q(`SELECT ${BELEGT} AS belegt, coalesce((SELECT groesse FROM vorlage WHERE projekt_id = $2 AND id = $3), 0) AS alt FROM firma f WHERE f.id = $1`, [c.var.ich.firma_id, id, datei]))[0];
+      if (belegt - alt + groesse > grenze * 1e6 && groesse > alt) nein(413, `Der Speicherplatz Ihrer Firma für Pläne, Fotos und abgeschlossene Dokumente ist voll (${grenze} MB).`);
     }
     await db.q('INSERT INTO vorlage (projekt_id, id, daten, groesse) VALUES ($1,$2,$3,$4) ON CONFLICT (projekt_id, id) DO UPDATE SET daten = excluded.daten, groesse = excluded.groesse', [id, datei, inhalt, groesse]);
     return c.json({ ok: true });

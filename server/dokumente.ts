@@ -7,7 +7,7 @@ import { PROTOKOLLE } from '../src/modell/protokoll';
 import type { ProtokollArt } from '../src/modell/typen';
 import type { Abfrage, Zeile } from './datenbank';
 import { pruefsumme } from './geheimnis';
-import { zipBauen } from '../src/rechnen/zip';
+import { zipBauen, type ZipDatei } from '../src/rechnen/zip';
 
 export type KettenArt = 'abgeschlossen' | 'berichtigt' | 'ausgegeben' | 'archiv' | 'geloescht';
 const START = '0'.repeat(64);
@@ -69,22 +69,29 @@ Prüfen ohne die App
 Maßgeblich sind die JSON-Dateien. Einträge zu Dokumenten anderer Projekte stehen nur mit ihrer Prüfsumme in der Kette.
 `;
 
-export async function archivBauen(a: Abfrage, firma: string, projekt: string): Promise<Buffer> {
-  const dateien: { name: string; inhalt: Buffer }[] = [{ name: 'LIESMICH.txt', inhalt: Buffer.from(LIESMICH) }], eigene = new Set<string>();
-  for (const { id } of await a.q('SELECT id FROM dokument WHERE projekt_id = $1 ORDER BY nr', [projekt])) {
+/** Alle Dateien eines Archivs. Ohne `projekt` das der ganzen Firma. */
+export async function* archivDateien(a: Abfrage, firma: string, projekt: string | null): AsyncGenerator<ZipDatei> {
+  const eigene = new Set<string>();
+  yield { name: 'LIESMICH.txt', inhalt: Buffer.from(LIESMICH) };
+  for (const { id } of await a.q('SELECT id FROM dokument WHERE firma_id = $1 AND ($2::uuid IS NULL OR projekt_id = $2) ORDER BY nr', [firma, projekt])) {
     eigene.add(id);
     const d = (await a.q('SELECT nr, art, inhalt, summe, erstellt FROM dokument WHERE id = $1', [id]))[0], n = String(d.nr).padStart(3, '0');
     if (d.inhalt == null) continue;
     const i = JSON.parse(d.inhalt);
     const titel = `${PROTOKOLLE[d.art as ProtokollArt].name} Nr. ${d.nr}`;
     const html = `<!doctype html><html lang="de"><meta charset="utf-8"><title>${titel}</title><style>${DOKUMENT_STIL}</style><h1>${titel}</h1><p><b>${esc(i.firma)}</b></p>${i.blatt.replace(/<img data-foto="([\w-]+)"/g, `<img src="../fotos/${n}-$1.jpg"`)}<footer>Abgeschlossen am ${zeitText(i.zeit)} von ${esc(i.wer)}. Prüfsumme ${d.summe}</footer></html>`;
-    dateien.push({ name: `dokumente/${n}.html`, inhalt: Buffer.from(html) }, { name: `dokumente/${n}.json`, inhalt: Buffer.from(d.inhalt) });
-    for (const f of await a.q('SELECT id, daten FROM dokument_foto WHERE dokument_id = $1', [id])) dateien.push({ name: `fotos/${n}-${f.id}.jpg`, inhalt: Buffer.from(f.daten.split(',')[1], 'base64') });
+    yield { name: `dokumente/${n}.html`, inhalt: Buffer.from(html) };
+    yield { name: `dokumente/${n}.json`, inhalt: Buffer.from(d.inhalt) };
+    for (const f of await a.q('SELECT id, daten FROM dokument_foto WHERE dokument_id = $1', [id])) yield { name: `fotos/${n}-${f.id}.jpg`, inhalt: Buffer.from(f.daten.split(',')[1], 'base64') };
   }
-  for (const s of await a.q('SELECT s.nr, s.antwort FROM zeitstempel s JOIN kette k ON k.firma_id = s.firma_id AND k.nr = s.nr JOIN dokument d ON d.id = k.dokument_id WHERE s.firma_id = $1 AND d.projekt_id = $2', [firma, projekt])) dateien.push({ name: `zeitstempel/kette-${s.nr}.tsr`, inhalt: Buffer.from(s.antwort, 'base64') });
+  for (const s of await a.q('SELECT s.nr, s.antwort FROM zeitstempel s JOIN kette k ON k.firma_id = s.firma_id AND k.nr = s.nr JOIN dokument d ON d.id = k.dokument_id WHERE s.firma_id = $1 AND ($2::uuid IS NULL OR d.projekt_id = $2)', [firma, projekt])) yield { name: `zeitstempel/kette-${s.nr}.tsr`, inhalt: Buffer.from(s.antwort, 'base64') };
   const csv = (v: unknown) => `"${String(v).replace(/"/g, '""')}"`;
   // Namen aus anderen Projekten gehören nicht in das Archiv
   const zeilen = (await a.q('SELECT nr, zeit, wer, art, dokument_id, inhalt, vorher, summe FROM kette WHERE firma_id = $1 ORDER BY nr', [firma])).map((e: Zeile) => (eigene.has(e.dokument_id) ? [e.nr, e.zeit, e.wer, e.art, e.dokument_id, e.inhalt, e.vorher, e.summe] : [e.nr, '', '', '', '', '', e.vorher, e.summe]).map(csv).join(','));
-  dateien.push({ name: 'kette.csv', inhalt: Buffer.from(['nr,zeit,wer,art,dokument,inhalt,vorher,summe', ...zeilen].join('\r\n') + '\r\n') });
+  yield { name: 'kette.csv', inhalt: Buffer.from(['nr,zeit,wer,art,dokument,inhalt,vorher,summe', ...zeilen].join('\r\n') + '\r\n') };
+}
+export async function archivBauen(a: Abfrage, firma: string, projekt: string): Promise<Buffer> {
+  const dateien: ZipDatei[] = [];
+  for await (const d of archivDateien(a, firma, projekt)) dateien.push(d);
   return Buffer.from(zipBauen(dateien).buffer);
 }

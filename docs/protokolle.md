@@ -78,6 +78,7 @@ Bestandsberichte und Checklisten bleiben draußen. Jeder Ausdruck steht in der P
 ## Aufbewahrung
 
 Admins tragen je Dokumentart Jahre ein. Ohne Angabe bleiben Dokumente dauerhaft. Nach Ablauf darf ein Admin den Inhalt löschen; Nummer und Prüfsumme bleiben, damit die Kette vollständig ist. Projekte mit abgeschlossenen Dokumenten lassen sich nur archivieren.
+Ausnahme: Wird die ganze Firma gelöscht, sind nach der Wartezeit auch ihre Dokumente weg, siehe [Hosting](hosting.md#firma-löschen).
 
 Ob das in Ihrem Betrieb als revisionssicher gilt, hängt auch von Abläufen ab. Dafür gibt es die [Vorlage für eine Verfahrensbeschreibung](verfahren.md). Die App ersetzt keine Rechts- oder Steuerberatung.
 

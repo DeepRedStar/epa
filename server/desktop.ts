@@ -6,6 +6,7 @@ import { SCHEMA_STAND, schemaAktualisieren } from './datenbank';
 import { neuerSchluessel, pruefsumme } from './geheimnis';
 import { verbindenLokal, type LokaleDatenbank } from './lokal';
 import { serverStarten } from './start';
+import { zweitfaktorAus } from './zweitfaktor';
 
 /** So viele automatische Sicherungen bleiben liegen */
 const BEHALTEN = 5;
@@ -49,7 +50,7 @@ export async function desktopStarten({ ordner, oberflaeche, port }: { ordner: st
     await schemaAktualisieren(db);
     await sicherSchreiben(w.stand, JSON.stringify({ version: __VERSION__ }));
     const code = neuerSchluessel(), leer = !(await db.q('SELECT 1 FROM nutzer LIMIT 1')).length;
-    const server = await serverStarten({ db, oberflaeche, port, host: '127.0.0.1', einrichtungscode: code }), adresse = `http://127.0.0.1:${server.port}/`;
+    const server = await serverStarten({ db, oberflaeche, port, host: '127.0.0.1', einrichtungscode: code, lokal: true }), adresse = `http://127.0.0.1:${server.port}/`;
     return {
       url: adresse + (leer ? '#code=' + code : ''),
       sichern: async (ziel) => sicherSchreiben(ziel, await db.sichern()),
@@ -68,6 +69,8 @@ export async function desktopStarten({ ordner, oberflaeche, port }: { ordner: st
       async passwortLink() {
         const n = (await db.q('SELECT id, firma_id FROM nutzer WHERE betreiber ORDER BY erstellt LIMIT 1'))[0];
         if (!n) return null;
+        // Wer vor diesem Computer sitzt, hat die Daten ohnehin
+        await db.tx((a) => zweitfaktorAus(a, n.id));
         const token = neuerSchluessel();
         await db.q("INSERT INTO einladung (token_hash, art, firma_id, nutzer_id, erstellt_von, laeuft_ab) VALUES ($1, 'passwort', $2, $3, $3, now() + interval '1 hour')", [pruefsumme(token), n.firma_id, n.id]);
         return `${adresse}#einladung=${token}`;

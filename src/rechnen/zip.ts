@@ -6,23 +6,44 @@ export function crc32(b: Uint8Array): number {
   return ~c >>> 0;
 }
 
-export function zipBauen(dateien: { name: string; inhalt: Uint8Array }[]): Uint8Array<ArrayBuffer> {
-  const teile: Uint8Array[] = [], verzeichnis: Uint8Array[] = [], text = new TextEncoder(), summe = (l: Uint8Array[]) => l.reduce((s, x) => s + x.length, 0);
-  let ort = 0;
-  for (const { name, inhalt } of dateien) {
-    const n = text.encode(name), kopf = new DataView(new ArrayBuffer(30)), eintrag = new DataView(new ArrayBuffer(46));
-    kopf.setUint32(0, 0x04034b50, true); kopf.setUint16(4, 20, true); kopf.setUint16(6, 0x800, true); kopf.setUint16(12, 0x21, true);
-    kopf.setUint32(14, crc32(inhalt), true); kopf.setUint32(18, inhalt.length, true); kopf.setUint32(22, inhalt.length, true); kopf.setUint16(26, n.length, true);
-    eintrag.setUint32(0, 0x02014b50, true); eintrag.setUint16(4, 20, true); eintrag.setUint32(42, ort, true);
-    new Uint8Array(eintrag.buffer).set(new Uint8Array(kopf.buffer, 4), 6);
-    teile.push(new Uint8Array(kopf.buffer), n, inhalt);
-    verzeichnis.push(new Uint8Array(eintrag.buffer), n);
-    ort += 30 + n.length + inhalt.length;
-  }
-  const ende = new DataView(new ArrayBuffer(22));
-  ende.setUint32(0, 0x06054b50, true); ende.setUint16(8, dateien.length, true); ende.setUint16(10, dateien.length, true); ende.setUint32(12, summe(verzeichnis), true); ende.setUint32(16, ort, true);
-  const alle = [...teile, ...verzeichnis, new Uint8Array(ende.buffer)], r = new Uint8Array(summe(alle));
+export interface ZipDatei { name: string; inhalt: Uint8Array }
+/** Mehr fasst das einfache ZIP-Format nicht */
+export const ZIP_GRENZE = 0xffffffff;
+const text = new TextEncoder(), summe = (l: Uint8Array[]) => l.reduce((s, x) => s + x.length, 0);
+
+/** Nimmt Dateien einzeln an und liefert die Teile des Archivs der Reihe nach */
+function packer() {
+  const verzeichnis: Uint8Array[] = [];
+  let ort = 0, anzahl = 0;
+  return {
+    datei({ name, inhalt }: ZipDatei): Uint8Array[] {
+      const n = text.encode(name), kopf = new DataView(new ArrayBuffer(30)), eintrag = new DataView(new ArrayBuffer(46));
+      kopf.setUint32(0, 0x04034b50, true); kopf.setUint16(4, 20, true); kopf.setUint16(6, 0x800, true); kopf.setUint16(12, 0x21, true);
+      kopf.setUint32(14, crc32(inhalt), true); kopf.setUint32(18, inhalt.length, true); kopf.setUint32(22, inhalt.length, true); kopf.setUint16(26, n.length, true);
+      eintrag.setUint32(0, 0x02014b50, true); eintrag.setUint16(4, 20, true); eintrag.setUint32(42, ort, true);
+      new Uint8Array(eintrag.buffer).set(new Uint8Array(kopf.buffer, 4), 6);
+      verzeichnis.push(new Uint8Array(eintrag.buffer), n);
+      ort += 30 + n.length + inhalt.length;
+      if (ort > ZIP_GRENZE || ++anzahl > 0xffff) throw Error('Zu viele Daten für ein ZIP-Archiv.');
+      return [new Uint8Array(kopf.buffer), n, inhalt];
+    },
+    ende(): Uint8Array[] {
+      const e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, anzahl, true); e.setUint16(10, anzahl, true); e.setUint32(12, summe(verzeichnis), true); e.setUint32(16, ort, true);
+      return [...verzeichnis, new Uint8Array(e.buffer)];
+    },
+  };
+}
+
+export function zipBauen(dateien: ZipDatei[]): Uint8Array<ArrayBuffer> {
+  const p = packer(), alle = [...dateien.flatMap((d) => p.datei(d)), ...p.ende()], r = new Uint8Array(summe(alle));
   let i = 0;
   for (const x of alle) { r.set(x, i); i += x.length; }
   return r;
+}
+/** Für große Archive: Immer nur eine Datei liegt im Speicher */
+export async function* zipStrom(dateien: AsyncIterable<ZipDatei>): AsyncGenerator<Uint8Array> {
+  const p = packer();
+  for await (const d of dateien) yield* p.datei(d);
+  yield* p.ende();
 }

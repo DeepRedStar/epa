@@ -65,17 +65,66 @@ DATENSCHUTZ_URL=https://example.org/datenschutz
 | `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL` | Links auf Anmeldeseite, Startseite und Kundenansicht |
 | `ZEITSTEMPEL_URL` | Adresse eines Zeitstempeldienstes nach RFC 3161. Er bekommt nur die Prüfsumme. Leer: aus |
-| `SPEICHER_JE_FIRMA_MB` | Höchstmenge an Plänen und Fotos je Firma in Megabyte, zum Beispiel `2000`. Leer: unbegrenzt |
+| `SPEICHER_JE_FIRMA_MB` | Höchstmenge an Plänen, Fotos und abgeschlossenen Dokumenten je Firma in Megabyte, zum Beispiel `2000`. Leer: unbegrenzt |
 
 `APP_URL`, `SMTP_URL` und `MAIL_ABSENDER` gehören zusammen. Damit gibt es auch „Passwort vergessen“. Ob der
 Versand klappt, steht nach dem Start im Protokoll.
 
 Wer die Registrierung öffnet, bietet einen öffentlichen Dienst an und ist für Impressum, Datenschutz und die Daten
 der Nutzer verantwortlich. Unter „Nutzer verwalten“ sieht der Betreiber alle Firmen und kann sie sperren.
+Testzeitraum, Speicher je Firma, Mitnehmen und Löschen: [Hosting für andere Betriebe](hosting.md).
 
 ## Daten sichern
 
-Alle Projekte und Konten liegen in der Datenbank. Sichern:
+### Automatische Sicherung
+
+Der Server sichert jede Nacht die ganze Datenbank verschlüsselt, liest die Datei zur Probe wieder ein und hebt die letzten 30 auf. In der Datei `.env`:
+
+```bash
+SICHERUNG_SCHLUESSEL=ein-langer-zufälliger-Text
+SICHERUNG_WEBDAV_URL=https://nutzer:passwort@speicher.example.org/elektroplaner/
+```
+
+| Wert | Bedeutung |
+| --- | --- |
+| `SICHERUNG_SCHLUESSEL` | schaltet die Sicherung ein, mindestens 16 Zeichen. **Ohne ihn ist keine Sicherung lesbar.** Bewahren Sie ihn getrennt vom Server auf, zum Beispiel im Passwortmanager |
+| `SICHERUNG_WEBDAV_URL` | zweiter Ort: ein vorhandener Ordner mit WebDAV, etwa Nextcloud, ein Netzwerkspeicher oder Speicher bei einem anderen Anbieter. Nur `https://`, Sonderzeichen im Passwort als Prozentzeichen-Code |
+| `SICHERUNG_BEHALTEN` | so viele Sicherungen bleiben an beiden Orten, sonst `30` |
+| `SICHERUNG_ZIEL` | Ordner auf dem Server statt des Docker-Volumes, zum Beispiel `/mnt/sicherung`. Er muss dem Nutzer mit der Nummer 1000 gehören |
+
+Ohne zweiten Ort hilft die Sicherung nicht, wenn der Server ausfällt. Den Stand zeigt „Nutzer verwalten“, „Betrieb“; dort geht auch „Jetzt sichern“.
+Schlägt eine Sicherung fehl, bekommt der Betreiber eine E-Mail, falls der [Versand](#e-mail-und-offene-registrierung) eingerichtet ist.
+
+Vorhandene Dateien ansehen und eine prüfen:
+
+```bash
+docker compose exec elektroplaner ls /sicherung
+```
+
+```bash
+docker compose run --rm elektroplaner node dist-server/index.js sicherung-pruefen /sicherung/elektroplaner-2027-01-02-010000.epa
+```
+
+Zurückspielen, auch auf einem neuen Server mit demselben Schlüssel. Vorher die App anhalten:
+
+```bash
+docker compose stop elektroplaner
+```
+
+```bash
+docker compose run --rm elektroplaner node dist-server/index.js sicherung-zurueckspielen /sicherung/elektroplaner-2027-01-02-010000.epa --ersetzen
+```
+
+```bash
+docker compose start elektroplaner
+```
+
+Der bisherige Stand wird nicht gelöscht, sondern liegt danach unter dem angezeigten Namen in derselben Datenbank. Alle müssen sich neu anmelden.
+Üben Sie das Zurückspielen einmal, bevor Sie es brauchen.
+
+### Von Hand
+
+Unverschlüsselt, mit den Mitteln von PostgreSQL:
 
 ```bash
 docker compose exec -T datenbank pg_dump -U elektroplaner --clean --if-exists elektroplaner > sicherung.sql
@@ -89,6 +138,22 @@ docker compose exec -T datenbank psql -U elektroplaner elektroplaner < sicherung
 
 `docker compose down` behält die Daten, `docker compose down -v` löscht sie.
 
+## Überwachen
+
+`/api/gesund` antwortet mit 200, solange die Datenbank erreichbar und die letzte Sicherung höchstens 26 Stunden alt ist, sonst mit 503. Ein
+Überwachungsdienst auf einem anderen Rechner kann die Adresse alle paar Minuten abfragen. Sie braucht keine Anmeldung und verrät nichts über Nutzer
+oder Daten. Ist keine Sicherung eingerichtet, zählt nur die Datenbank.
+
+## Zweiter Faktor
+
+Jeder Nutzer kann unter „Konto“ einen zweiten Faktor einschalten. Dann verlangt die Anmeldung zusätzlich einen Code aus einer Authenticator-App, auch nach
+einem Passwort-Link. Für Betreiber und Admins ist das dringend zu empfehlen. Verlorenes Handy: einen der zehn Ersatzcodes nehmen oder einen anderen Admin
+der Firma bitten. Ist niemand mehr da, hilft auf dem Server:
+
+```bash
+docker compose run --rm elektroplaner node dist-server/index.js zweiter-faktor-aus name@example.org
+```
+
 ## Was Sie wissen sollten
 
 - **HTTPS:** Außerhalb des eigenen Netzes gehört ein Reverse-Proxy mit HTTPS davor, sonst laufen Passwörter unverschlüsselt. Er muss `Host` unverändert und `X-Forwarded-Proto` weitergeben. Setzen Sie dann auch `HINTER_PROXY=ja`.
@@ -98,7 +163,7 @@ docker compose exec -T datenbank psql -U elektroplaner elektroplaner < sicherung
 - **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor. Sonst einzeln „Als Datei sichern“ und auf dem Server „Projektdatei öffnen“.
 - **Passwort vergessen:** Ein Admin erzeugt unter „Nutzer verwalten“ einen Passwort-Link. Jede Firma sollte deshalb zwei Admins haben. Mit eingerichtetem E-Mail-Versand geht es auch ohne Admin.
 - **Eigene Grenzwerte:** am einfachsten in der App, siehe [Grenzwerte](grenzwerte.md).
-- **Eigene Regeldatei**, gilt für alle Firmen ohne eigene Werte: in `compose.yaml` den Abschnitt `volumes` einkommentieren. Aufbau siehe [Rechenkern](rechenkern.md#regeldatei). Prüfprotokolle verlangen darin seit 0.27.0 `stand` und `freigabe`.
+- **Eigene Regeldatei**, gilt für alle Firmen ohne eigene Werte: in `compose.yaml` unter `volumes` die Zeile mit `regeln.json` einkommentieren. Aufbau siehe [Rechenkern](rechenkern.md#regeldatei). Prüfprotokolle verlangen darin seit 0.27.0 `stand` und `freigabe`.
 - **Geänderte Version anbieten:** Die AGPL-3.0 verlangt, dass deren Nutzer an den geänderten Quellcode kommen. Den Link auf der Startseite setzen Sie beim Bauen: `docker build --build-arg QUELLCODE_URL=https://… .`
 
 ## Demo auf GitHub Pages

@@ -17,15 +17,22 @@ services:
       HINTER_PROXY: ${HINTER_PROXY:-}
       SPEICHER_JE_FIRMA_MB: ${SPEICHER_JE_FIRMA_MB:-}
       ZEITSTEMPEL_URL: ${ZEITSTEMPEL_URL:-}
+      # Hosting für andere: Testzeitraum neuer Firmen und verschlüsselte Sicherung
+      PROBE_TAGE: ${PROBE_TAGE:-}
+      SICHERUNG_SCHLUESSEL: ${SICHERUNG_SCHLUESSEL:-}
+      SICHERUNG_BEHALTEN: ${SICHERUNG_BEHALTEN:-}
+      SICHERUNG_WEBDAV_URL: ${SICHERUNG_WEBDAV_URL:-}
       IMPRESSUM_URL: ${IMPRESSUM_URL:-}
       DATENSCHUTZ_URL: ${DATENSCHUTZ_URL:-}
     depends_on:
       datenbank:
         condition: service_healthy
     restart: unless-stopped
-    # Eigene Regeldatei einbinden (nicht ins Repo legen):
-    # volumes:
-    #   - ./regeln.lokal.json:/app/dist/regeln/regeln.json:ro
+    volumes:
+      # Automatische Sicherungen, nur mit SICHERUNG_SCHLUESSEL
+      - ${SICHERUNG_ZIEL:-sicherung}:/sicherung
+      # Eigene Regeldatei einbinden (nicht ins Repo legen):
+      # - ./regeln.lokal.json:/app/dist/regeln/regeln.json:ro
 
   # Nur für die App erreichbar, kein Port nach außen
   datenbank:
@@ -43,4 +50,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  sicherung:
   daten:

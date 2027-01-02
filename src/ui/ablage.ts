@@ -295,7 +295,7 @@ function senden(): Promise<void> {
           alsKopie(inhalt.daten);
           try { await umziehen(true); continue; } catch (x) { s = (x as ServerFehler).status; }
         }
-        if (s === 400 || s === 413) {
+        if (s === 400 || s === 402 || s === 413) {
           anzeigen('Nicht gespeichert', true);
           toast((e as Error).message, 7000);
           return;

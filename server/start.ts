@@ -9,7 +9,7 @@ import { apiErstellen, type ApiOptionen } from './api';
 import type { Datenbank } from './datenbank';
 import { dateienErstellen } from './dateien';
 
-export interface StartOptionen extends Pick<ApiOptionen, 'post' | 'speicherMb' | 'zeitstempel' | 'rechtliches'> {
+export interface StartOptionen extends Pick<ApiOptionen, 'post' | 'speicherMb' | 'probeTage' | 'sicherung' | 'lokal' | 'zeitstempel' | 'rechtliches'> {
   /** Ohne Datenbank bleiben Projekte im Browser */
   db: Datenbank | null;
   /** Ordner mit der gebauten Oberfläche */
@@ -29,7 +29,10 @@ export function serverStarten({ db, oberflaeche, port, host, hinterProxy, ...o }
       // Hinter einem Proxy kommt jede Anfrage von dessen Adresse. Den letzten Eintrag hat er selbst angehängt, die davor kann jeder fälschen.
       adresse: (c) => (hinterProxy && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || (getConnInfo(c).remote.address ?? ''),
     }));
-  } else app.get('/api/status', (c) => c.json({ server: false }));
+  } else {
+    app.get('/api/status', (c) => c.json({ server: false }));
+    app.get('/api/gesund', (c) => c.json({ ok: true }));
+  }
   app.all('/api/*', (c) => c.json({ fehler: 'Nicht gefunden.' }, 404));
   app.all('*', dateienErstellen(oberflaeche));
   return new Promise((ok, nein) => {

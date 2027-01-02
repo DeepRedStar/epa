@@ -11,7 +11,7 @@ import { $, esc, toast, toastWeg } from './hilfen';
 import { ansichtAusrichten } from './ansicht3d';
 import { berichtZeigen } from './ifcbericht';
 import { installation, projektOeffnen, projektSichern, speicherSchuetzen } from './geraet';
-import { anmeldeSeite, hatServer, rechtliches, seite } from './konto';
+import { anmeldeSeite, fristHinweis, gezeigt, hatServer, rechtliches, seite } from './konto';
 import { grenzwerteOeffnen } from './grenzwerte';
 import { lagerOeffnen } from './lager';
 import { einpassen } from './plan';
@@ -53,7 +53,8 @@ async function abgleichen() {
   if (z.ablage.art !== 'server') return;
   const r = await nachholen();
   if (r.fertig && !z.P) {
-    await startseite();
+    // Eine andere offene Seite wie Konto oder Produktlager bleibt stehen
+    if ($('home').querySelector('[data-h=lager]')) await startseite();
     toast(`${r.fertig} ${r.fertig === 1 ? 'Projekt' : 'Projekte'} von diesem Gerät übertragen.`);
   }
   gemeldet(r.kopien);
@@ -129,12 +130,13 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
     h.innerHTML = `<div class="top b"><div class="in"><h1>Elektroplaner</h1><p>Vom Grundriss zur fertigen Leitungsplanung, Schritt für Schritt.</p><form id="who"><input id="un" maxlength="40" placeholder="Ihr Name" aria-label="Ihr Name" autocomplete="name"><button class="go">Los geht’s</button></form>${db.users.map((u, i) => `<button data-u="${i}">${esc(u)}</button> `).join('')}</div></div><div class="b"><div class="in"><p class="note">Der Name ordnet nur Ihre Projekte in diesem Browser.</p>${hatServer() ? '<p><button data-h="anmelden">Zur Anmeldung</button></p>' : ''}${fuss}${rechtliches()}</div></div>`;
     return;
   }
+  const vorher = gezeigt.nr;
   try { projekte = await z.ablage.liste(); } catch (e) {
     if (e instanceof ServerFehler && e.status === 401) { z.konto = null; return anmeldeSeite(); }
     projekte = [];
     toast((e as Error).message, 7000);
   }
-  if (z.P) return; // inzwischen wurde ein Projekt geöffnet
+  if (z.P || gezeigt.nr !== vorher) return; // inzwischen wurde ein Projekt oder eine andere Seite geöffnet
   h.hidden = false; // erst jetzt, sonst wäre kurz die alte Liste zu sehen
   const inSechzigTagen = new Date(Date.now() + 60 * 86400_000).toISOString().slice(0, 10), archiv = projekte.filter((p) => p.archiviert), laufend = projekte.filter((p) => !p.archiviert);
   const karte = (p: ProjektInfo) => `<div><button class="open" data-o="${esc(p.id)}">${vorschau(p.walls)}<b>${esc(p.name)}</b><small>${p.besitzer ? `von ${esc(p.besitzer)}, ` : ''}${p.raeume} ${p.raeume === 1 ? 'Raum' : 'Räume'}, geändert am ${new Date(p.t).toLocaleDateString('de-DE')}${p.nurAnsehen ? ', nur ansehen' : p.geteilt && !p.besitzer ? ', geteilt' : ''}</small>${p.naechste && p.naechste < inSechzigTagen ? `<small class="warn">Nächste Prüfung ${p.naechste.split('-').reverse().join('.')}</small>` : ''}${p.unterwegs ? '<small class="warn">Änderungen nur auf diesem Gerät</small>' : ''}${p.bearbeiter ? `<small class="warn">${esc(p.bearbeiter)} bearbeitet gerade</small>` : ''}</button><button class="rm" data-sichern="${esc(p.id)}">Als Datei sichern</button>${server && !p.loeschbar ? '' : `<button class="rm" data-x="${esc(p.id)}">${loeschen === p.id ? '<span class="warn">Wirklich endgültig löschen?</span>' : 'Löschen'}</button>${server && !p.id.startsWith('neu-') ? `<button class="rm" data-archiv="${esc(p.id)}" data-an="${p.archiviert ? '' : 1}">${p.archiviert ? 'Zurückholen' : 'Archivieren'}</button>` : ''}`}</div>`;
@@ -144,12 +146,13 @@ export async function startseite({ lokal = false, wechseln = false } = {}) {
   const n = server ? nurLokal().length : 0;
   h.innerHTML = `<div class="top b"><div class="in"><h1>Hallo, ${esc(z.konto!.name)}</h1><p>${projekte.length ? 'Projekt öffnen oder ein neues beginnen.' : 'Womit möchten Sie beginnen?'}</p>${knoepfe}</div></div><div class="b"><div class="in">
   ${server && netz.ohne ? '<p class="platz"><b>Keine Verbindung zum Server.</b> Sie sehen die Projekte, die auf diesem Gerät liegen. Änderungen werden übertragen, sobald die Verbindung wieder da ist. <button data-h="verbinden">Erneut verbinden</button></p>' : ''}
+  ${server ? fristHinweis() : ''}
   ${n ? `<p class="platz"><b>${n} ${n === 1 ? 'Projekt liegt' : 'Projekte liegen'} nur in diesem Browser.</b> <button data-h="uebernehmen">Auf den Server übernehmen</button></p>` : ''}
   ${laufend.length ? `<h2>${server && z.konto!.rolle === 'admin' ? `Projekte von ${esc(z.konto!.firma)}` : server ? 'Projekte' : 'Ihre Projekte'}</h2><div id="list" style="padding-bottom:0">${laufend.map(karte).join('')}</div>` : ''}${archiv.length ? `<details class="archiv"><summary>Archiv, ${archiv.length} ${archiv.length === 1 ? 'Projekt' : 'Projekte'}</summary><div class="liste">${archiv.map(karte).join('')}</div></details>` : ''}
-  <h2>Neues Projekt</h2><label>Projektname<input id="np" maxlength="60" placeholder="zum Beispiel Musterstraße 5"></label><div class="new">
+  ${z.konto?.frist?.nurLesen && server ? '' : `<h2>Neues Projekt</h2><label>Projektname<input id="np" maxlength="60" placeholder="zum Beispiel Musterstraße 5"></label><div class="new">
   <button data-h="draw"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M8 12h60v52H8zM42 12v20M42 46v18M42 38h26"/></svg><span><b>Räume selbst anlegen</b><small>Maße eingeben und Räume aneinanderbauen</small></span></button>
   <button data-h="file"><svg viewBox="0 0 76 76" aria-hidden="true"><path d="M16 6h30l14 14v50H16zM46 6v14h14M38 30v26M27 46l11 11 11-11"/></svg><span><b>Vorhandenen Plan importieren</b><small>IFC-Gebäudemodell oder DXF, sonst PDF oder Bild</small></span></button></div>
-  <p><button data-h="demo">Beispielwohnung öffnen</button> <button data-h="projektdatei">Projektdatei öffnen</button></p>${server ? '' : '<p class="note">Projekte liegen nur in diesem Browser. Wer dessen Daten löscht, löscht auch die Projekte. Sichern Sie wichtige Projekte als Datei.</p>'}${installation()}${fuss}${rechtliches()}</div></div>`;
+  <p><button data-h="demo">Beispielwohnung öffnen</button> <button data-h="projektdatei">Projektdatei öffnen</button></p>`}${server ? '' : '<p class="note">Projekte liegen nur in diesem Browser. Wer dessen Daten löscht, löscht auch die Projekte. Sichern Sie wichtige Projekte als Datei.</p>'}${installation()}${fuss}${rechtliches()}</div></div>`;
   if (server && !netz.ohne && projekte.some((p) => p.unterwegs)) void abgleichen().catch(() => {});
 }
 
