@@ -78,6 +78,6 @@ function dxf(b: ArrayBuffer): { datei: VorlagenDatei; vorlage: Omit<Vorlage, 'id
   const ebenen = Object.keys(d.layers), waende = ebenen.filter((q) => /wand|wänd|wall|mauer/i.test(q));
   return {
     datei: { layers: d.layers },
-    vorlage: { k: 'dxf', w: d.w, h: d.h, s: d.s, on: true, off: waende.length ? ebenen.filter((q) => !waende.includes(q)) : [] },
+    vorlage: { k: 'dxf', w: d.w, h: d.h, s: d.s, o: d.o, on: true, off: waende.length ? ebenen.filter((q) => !waende.includes(q)) : [] },
   };
 }

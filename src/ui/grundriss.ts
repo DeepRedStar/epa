@@ -3,14 +3,17 @@ import { bauformVon } from '../modell/bauform';
 import { alsGeraet, FAMILIEN, familieVon, mitNetz, NETZ } from '../modell/netz';
 import type { NetzArt } from '../modell/typen';
 import type { Blick } from '../modell/bestand';
-import type { Baustatus, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe, EnergieArt } from '../modell/typen';
+import type { Baustatus, Beschriftung, Geraet, Leitung, Projekt, Punkt, Raumart, Rechteck, Schaltgruppe, EnergieArt, Trasse } from '../modell/typen';
 import { bereichFlaeche, type BadMasse, type BeckenMasse, type SaunaMasse, sonderFlaechen } from '../modell/raumarten';
 import type { Weg } from '../modell/leitungswege';
+import { TIEFE } from '../modell/trassen';
 import { geschossVon, steigpunkte } from '../modell/geschosse';
 import { abstand, anStelle, dicke, flaeche, richtung, WANDDICKE } from '../modell/geometrie';
-import { gruppenVon, kennung, schalterArt, type SchalterArt } from '../modell/schaltung';
-import { einsaetze, geraet, wand } from '../modell/projekt';
-import { esc, zahl } from './hilfen';
+import { gruppenVon, kennung, SCHALTER, schalterArt, type SchalterArt } from '../modell/schaltung';
+import { einsaetze, geraet, GERAETE, wand } from '../modell/projekt';
+import { ENERGIE } from '../modell/energie';
+import { hoeheVon } from '../modell/hoehen';
+import { esc, meter, zahl } from './hilfen';
 
 /** Symbolmitte eines Geräts, vor die Wand gerückt */
 export function symbolOrt(S: Projekt, d: Geraet, vor = 0.14): Punkt {
@@ -56,7 +59,8 @@ export const QUELLEN: Partial<Record<EnergieArt, string>> = {
 };
 /** Zusatz an einer geschalteten Steckdose */
 export const GESCHALTET = '<path d="M.04 .06L.2 -.1L.25 -.05"/>';
-const symbol = (S: Projekt, d: Geraet) => (d.t === 'switch' ? SCHALTER_SYMBOLE[schalterArt(S, d.id)?.art ?? 'aus']
+/** Zeichen eines Geräts nach Art, Aufgabe und Schaltung */
+export const symbol = (S: Projekt, d: Geraet) => (d.t === 'switch' ? SCHALTER_SYMBOLE[schalterArt(S, d.id)?.art ?? 'aus']
   : d.t === 'big' && d.antrieb ? ANTRIEB : d.t === 'big' && d.energie && QUELLEN[d.energie.art] ? QUELLEN[d.energie.art]! : SYMBOLE[d.t] + (d.t === 'socket' && gruppenVon(S, d.id).length ? GESCHALTET : ''));
 
 /** Was zusammengehört, gestrichelt verbunden und mit Kennbuchstaben. `S` darf nur ein Geschoss enthalten. */
@@ -68,16 +72,24 @@ export const schaltungenSvg = (S: Projekt, offen?: Schaltgruppe) => S.gruppen.ma
     + [...stellen, ...lasten].map(([x, y]) => `<text x="${x + 0.26}" y="${y - 0.14}" font-size=".26" font-weight="700" fill="${c}" stroke="var(--paper)" stroke-width=".06" paint-order="stroke" pointer-events="none">${kennung(S, g)}</text>`).join('');
 }).join('');
 
+/** Drehung des Zeichens in Grad im Uhrzeigersinn, sodass es von der Wand in den Raum zeigt */
+export function symbolWinkel(S: Projekt, d: Geraet) {
+  if (d.t === 'lamp') return 0;
+  const u = richtung(wand(S, d.w)!);
+  return (Math.atan2(u[0] * d.d, -u[1] * d.d) * 180) / Math.PI - 90;
+}
 export function geraetSvg(S: Projekt, d: Geraet, farbe: string, markiert = false) {
   const [x, y] = symbolOrt(S, d);
-  let a = 0;
-  if (d.t !== 'lamp') { const u = richtung(wand(S, d.w)!); a = (Math.atan2(u[0] * d.d, -u[1] * d.d) * 180) / Math.PI - 90; }
-  return `<g transform="translate(${x} ${y}) rotate(${a})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${symbol(S, d)}</g>` + (einsaetze(d) > 1 ? fachText(S, d, farbe) : '');
+  return `<g transform="translate(${x} ${y}) rotate(${symbolWinkel(S, d)})" fill="var(--paper)" stroke="${farbe}" stroke-width=".035" stroke-linecap="round"><circle r=".25" stroke="none" fill="${markiert ? 'var(--acc)' : 'none'}" opacity=".2"/>${symbol(S, d)}</g>` + (einsaetze(d) > 1 ? fachText(S, d, farbe) : '');
 }
-/** Anzahl neben dem Zeichen, längs der Wand versetzt */
-function fachText(S: Projekt, d: Geraet, farbe: string) {
+/** Platz für die Anzahl neben dem Zeichen, längs der Wand versetzt */
+export function fachOrt(S: Projekt, d: Geraet): Punkt {
   const [x, y] = symbolOrt(S, d, 0.2), u = d.t === 'lamp' ? [1, 0] : richtung(wand(S, d.w)!);
-  return `<text x="${x + Math.abs(u[0]) * 0.24}" y="${y + Math.abs(u[1]) * 0.24 + 0.06}" text-anchor="middle" font-size=".18" font-weight="700" fill="${farbe}" pointer-events="none">${einsaetze(d)}×</text>`;
+  return [x + Math.abs(u[0]) * 0.24, y + Math.abs(u[1]) * 0.24];
+}
+function fachText(S: Projekt, d: Geraet, farbe: string) {
+  const [x, y] = fachOrt(S, d);
+  return `<text x="${x}" y="${y + 0.06}" text-anchor="middle" font-size=".18" font-weight="700" fill="${farbe}" pointer-events="none">${einsaetze(d)}×</text>`;
 }
 
 /** Farbe und Strich nach Status. Wo nur Vorhandenes oder das Ergebnis zu sehen ist, bleiben die Farben der Stromkreise. */
@@ -117,6 +129,9 @@ export function waendeSvg(S: Projekt, sel: number | null = null) {
 
 const innenmass = (l: { r?: Rechteck; art?: Raumart }) => { const r = l.r!, t = l.art === 'aussen' ? 0 : WANDDICKE; return `${zahl(r[2] - r[0] - t)} × ${zahl(r[3] - r[1] - t)} m`; };
 
+/** Maße oder Fläche eines Raums, leer wenn unbekannt */
+export const raumMass = (l: Beschriftung) => (l.r ? innenmass(l) : l.p ? `${zahl(Math.abs(flaeche(l.p)), 1)} m²` : '');
+
 /** Flächen im Freien; gehören unter die Wände */
 export const aussenSvg = (S: Projekt) => S.labels.map((l) => (l.art === 'aussen' && l.r ? `<rect x="${l.r[0]}" y="${l.r[1]}" width="${l.r[2] - l.r[0]}" height="${l.r[3] - l.r[1]}" fill="#4c8a4f" fill-opacity=".08" stroke="#4c8a4f" stroke-width=".03" stroke-dasharray=".2 .12"/>` : '')).join('');
 
@@ -139,7 +154,7 @@ export const trassenSvg = (S: Projekt, sel: number | null = null) => (S.trassen 
 
 export const raeumeSvg = (S: Projekt, sel: number | null = null) => S.labels.map((l) =>
   `<text data-id="${l.id}" x="${l.x}" y="${l.y}" text-anchor="middle" font-size=".3" font-weight="600" fill="${sel === l.id ? 'var(--acc)' : 'var(--mute)'}">${esc(l.name)}</text>`
-  + (l.r ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${innenmass(l)}</text>` : l.p ? `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${zahl(Math.abs(flaeche(l.p)), 1)} m²</text>` : '')).join('');
+  + (raumMass(l) && `<text x="${l.x}" y="${l.y + 0.32}" text-anchor="middle" font-size=".21" fill="var(--mute)" pointer-events="none">${raumMass(l)}</text>`)).join('');
 
 interface Planpunkt { p: Punkt; g: number }
 const nah = (a: Punkt, b: Punkt) => abstand(a, b) < 0.005;
@@ -148,10 +163,10 @@ const nah = (a: Punkt, b: Punkt) => abstand(a, b) < 0.005;
  * Verlauf einer Leitung im Plan; Stromkreise leicht versetzt, damit parallele Leitungen sichtbar bleiben. Vom Symbol zur versetzten
  * Linie geht es im rechten Winkel, nie schräg.
  */
-function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Planpunkt[] {
+function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined, versatz: number): Planpunkt[] {
   const A = geraet(S, c.a)!, B = geraet(S, c.b)!, a: Planpunkt = { p: symbolOrt(S, A), g: geschossVon(S, A) }, b: Planpunkt = { p: symbolOrt(S, B), g: geschossVon(S, B) };
   if (!weg) return [a, b];
-  const v = (((kreis ?? 0) % 4) - 1.5) * 0.045, mitte: Planpunkt[] = [];
+  const v = (((kreis ?? 0) % 4) - 1.5) * versatz, mitte: Planpunkt[] = [];
   weg.pts.slice(1, -1).forEach(([x, y], i) => {
     const q: Planpunkt = { p: [x + v, y + v], g: weg.g[i + 1] }, vor = mitte.at(-1);
     if (!vor || vor.g !== q.g || !nah(vor.p, q.p)) mitte.push(q);
@@ -172,9 +187,9 @@ function leitungsPunkte(S: Projekt, c: Leitung, weg: Weg | null | undefined, kre
 const quer = (u: Punkt): Punkt => [-u[1], u[0]];
 
 /** Die Stücke einer Leitung, die im Geschoss g liegen. Ohne Weg bleibt über Geschosse hinweg nur der Punkt am Gerät. */
-export function leitungsZuege(S: Projekt, g: number, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined): Punkt[][] {
+export function leitungsZuege(S: Projekt, g: number, c: Leitung, weg: Weg | null | undefined, kreis: number | undefined, versatz = 0.045): Punkt[][] {
   const zuege: Punkt[][] = [];
-  leitungsPunkte(S, c, weg, kreis).forEach(({ p: q, g: ort }, i, alle) => {
+  leitungsPunkte(S, c, weg, kreis, versatz).forEach(({ p: q, g: ort }, i, alle) => {
     if (ort !== g) return;
     if (i && alle[i - 1].g === g) zuege.at(-1)!.push(q); else zuege.push([q]);
   });
@@ -201,6 +216,36 @@ export function netzSvg(P: Projekt, S: Projekt, wege: Map<number, Weg | null>, g
 }
 /** Kürzel im Kasten, an der Decke im Kreis */
 export const netzSymbol = (k: NetzArt, c: string) => (NETZ[k].decke ? '<circle r=".17"' : '<rect x="-.17" y="-.13" width=".34" height=".26" rx=".03"') + ` fill="var(--paper)" stroke="${c}" stroke-width=".03"/><text y=".055" text-anchor="middle" font-size=".16" font-weight="700" stroke="none" fill="${c}">${NETZ[k].zeichen}</text>`;
+
+/* Beschriftung und Legende, gemeinsam für Ausdruck und DXF */
+
+/** Höhe, die in der Legende steht; nur Abweichungen stehen am Gerät */
+const ueblich = (S: Projekt, t: Geraet['t']) => (t === 'socket' ? hoeheVon(S, 'normal') : t === 'switch' ? hoeheVon(S, 'schalter') : GERAETE[t].hoehe);
+/** Stromkreis, Schaltung, abweichende Höhe und Schutzart an einem Gerät */
+export const geraetText = (S: Projekt, d: Geraet, kreis?: number, ip?: string) => [
+  kreis == null || d.t === 'dose' ? '' : String(kreis + 1), gruppenVon(S, d.id).map((g) => kennung(S, g)).join(' '),
+  d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - ueblich(S, d.t)) > 0.005 ? meter(d.h) : '', ip && ip !== '20' ? 'IP' + ip : '',
+].filter(Boolean).join(' · ');
+
+export interface Legendenzeichen { bild: string; name: string }
+/** Zeichen, die im Ausschnitt `S` von `P` vorkommen, mit ihrer üblichen Einbauhöhe */
+export function zeichenliste(P: Projekt, S: Projekt, netz: boolean): Legendenzeichen[] {
+  const mit = (name: string, h: number) => (h ? `${name}, ${meter(h)}` : name), gross = S.devs.flatMap((d) => (d.t === 'big' ? [d] : []));
+  const schalter = new Set(S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus'));
+  return [
+    ...(['pv', 'speicher'] as const).filter((a) => gross.some((d) => d.energie?.art === a)).map((a) => ({ bild: QUELLEN[a]!, name: ENERGIE[a] })),
+    ...(gross.some((d) => d.antrieb) ? [{ bild: ANTRIEB, name: 'Antrieb für Rollladen oder Sonnenschutz' }] : []),
+    ...(Object.keys(GERAETE) as Geraet['t'][]).filter((t) => S.devs.some((d) => d.t === t)).flatMap((t) => (t === 'switch'
+      ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => ({ bild: SCHALTER_SYMBOLE[a], name: mit(SCHALTER[a], ueblich(P, t)) }))
+      : [{ bild: SYMBOLE[t], name: mit(GERAETE[t].name, ueblich(P, t)) }, ...(t === 'socket' && S.devs.some((d) => d.t === t && gruppenVon(S, d.id).length) ? [{ bild: SYMBOLE.socket + GESCHALTET, name: 'Steckdose, geschaltet' }] : [])])),
+    ...(P.geschosse.length > 1 && steigpunkte(P).length ? [{ bild: `<circle r=".17"/>${STEIG}`, name: 'Steigpunkt in andere Geschosse' }] : []),
+    ...(netz ? (Object.keys(NETZ) as NetzArt[]).filter((k) => S.netz?.some((n) => n.k === k)).map((k) => {
+      const hoehen = [...new Set(S.netz!.flatMap((n) => (n.k === k && n.h != null ? [meter(n.h)] : [])))];
+      return { bild: netzSymbol(k, FAMILIEN[NETZ[k].familie].farbe), name: NETZ[k].name + (hoehen.length ? ', ' + hoehen.join(' und ') : '') };
+    }) : []),
+  ];
+}
+export const trassenText = (t: Trasse) => `${meter(abstand(t.a, t.b))}, ${meter(t.tiefe ?? TIEFE)} tief${t.rohr ? ', Rohr' : ''}`;
 
 /** Rohre und Kanäle als breites Band auf der Wand */
 export const kanaeleSvg = (S: Projekt, sel: number | null = null) => (S.kanaele ?? []).map((k) => {

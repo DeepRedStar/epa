@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.47.0 – 2027-01-02
+
+Installationsplan als DXF
+
+### Neu
+
+- Installationsplan als DXF für CAD-Programme, je Geschoss eine Datei: maßstäblich, mit Ebenen für Wände, Geräte, Leitungen und Datennetz, Zeichen als Blöcken und einer Legende
+- Wurde der Grundriss als DXF eingelesen, liegt die Ausgabe genau auf diesem Plan, in dessen Einheit. Bereits eingelesene Pläne dafür bitte noch einmal einlesen
+- Rückbau und Abbruch liegen auf eigenen, zunächst ausgeblendeten Ebenen.
+
+### Geändert
+
+- In der Legende des gedruckten Installationsplans stehen die Farben für Umbau und Abbruch jetzt nach den Zeichen.
+
 ## 0.46.0 – 2027-01-02
 
 Sicherheitsprüfung. Alle früheren Versionen sind betroffen, bitte aktualisieren. Einzelheiten und Restrisiken: [docs/sicherheit.md](docs/sicherheit.md)

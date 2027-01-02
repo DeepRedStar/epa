@@ -95,6 +95,33 @@ Einzelpreis = Materialpreis × (1 + Zuschlag) + Montagezeit × Stundensatz, auf 
 
 Die App ersetzt kein Buchhaltungsprogramm: Rechnungen, fortlaufende Nummern und Steuerfragen gehören nicht dazu.
 
+## Zeichnung für CAD-Programme
+
+Code: `src/ui/dxfplan.ts` (Plan), `src/modell/umriss.ts` (Wände), `src/rechnen/dxf.ts` (Dateiformat), Tests: `tests/dxf.test.ts`.
+
+„Installationsplan als DXF speichern“ schreibt den Plan maßstäblich im Format AutoCAD 2000. Bei mehreren Geschossen entsteht ein ZIP-Archiv mit einer
+Datei je Geschoss; alle haben denselben Nullpunkt und liegen im CAD genau übereinander.
+
+**Lage und Einheit:** Haben Sie den Grundriss als DXF eingelesen, liegt die Ausgabe genau auf diesem Plan, in dessen Einheit. So lässt sie sich dem
+Planungsbüro zurückgeben. Das gilt für Pläne, die ab Version 0.47.0 eingelesen wurden. Sonst ist eine Einheit ein Millimeter.
+
+| Ebenen | Inhalt |
+| --- | --- |
+| `WAND`, `WAND_TRAGEND`, `WAND_NEU`, `TUER_FENSTER`, `EINBAU`, `RAUM`, `AUSSEN` | Grundriss, Raumnamen und Maße |
+| `ELT_STECKDOSE`, `ELT_SCHALTER`, `ELT_LEUCHTE`, `ELT_GERAET`, `ELT_VERTEILER`, `ELT_DOSE` | Geräte als Blöcke |
+| `ELT_LEITUNG`, `ELT_KANAL`, `ELT_STEIGPUNKT`, `GRABEN` | Leitungen in der Farbe des Stromkreises, Kanäle, Gräben |
+| `ELT_TEXT` | am Gerät: Stromkreis, Schaltung, abweichende Höhe, Schutzart |
+| `NETZ_DATEN`, `NETZ_FERNSEHEN`, `NETZ_SPRECHANLAGE`, `NETZ_BUS`, `NETZ_MELDER`, `NETZ_HAUSANSCHLUSS` | Datennetz und Schwachstrom |
+| `WAND_ABBRUCH`, `ELT_RUECKBAU` | Abbruch und Rückbau, zunächst ausgeblendet (gefroren) |
+| `LEGENDE`, `HINWEIS` | Titel, Zeichen und Stromkreise neben dem Plan, Warnung vor Platzhalterwerten |
+
+- In der Datei stehen nur Ebenen, auf denen etwas liegt.
+- Jedes Zeichen ist ein Block mit festem Namen, zum Beispiel `ELT_STECKDOSE`. Ein Betrieb kann ihn im CAD gegen sein eigenes Zeichen tauschen oder die Geräte zählen.
+- Kunde und Anschrift gehen nicht mit, Projekt-, Geschoss- und Raumnamen schon.
+- Nicht enthalten sind Maßketten, Verteiler- und Stromlaufpläne.
+
+Die Prüfung mit ezdxf fand keinen Fehler, LibreCAD öffnet und zeichnet die Dateien richtig. In AutoCAD selbst ist es noch nicht erprobt.
+
 ## Übergabe an Handwerkersoftware
 
 Code: `src/rechnen/uebergabe.ts`, `src/ui/uebergabe.ts`, Tests: `tests/uebergabe.test.ts`.

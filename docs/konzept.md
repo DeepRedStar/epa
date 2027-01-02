@@ -115,3 +115,5 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-02 | Der Server rechnet Freigaben und Protokolle in einem eigenen Thread mit Zeitgrenze | ein einzelnes großes Projekt darf nicht alle anderen aufhalten |
 | 2027-01-02 | Anmeldeversuche zählen je Konto und Anschluss, dazu eine Gesamtgrenze je Konto | sonst könnte jeder fremde Konten aussperren; die Gesamtgrenze bremst verteiltes Raten |
 | 2027-01-02 | Der Server beantwortet nur Aufrufe der eigenen Seite | andere Seiten sollen nichts auslösen können; eine Schnittstelle für fremde Programme ist nicht vorgesehen |
+| 2027-01-02 | CAD-Ausgabe als DXF im Format AutoCAD 2000, DWG gar nicht | fast jedes CAD-Programm liest es; für DWG fehlt ein frei nutzbarer Weg |
+| 2027-01-02 | Die DXF-Ausgabe liegt in Lage und Einheit auf dem eingelesenen Plan | nur so kann das Planungsbüro sie ohne Verschieben übernehmen |

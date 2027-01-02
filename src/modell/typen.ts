@@ -365,6 +365,8 @@ export interface Vorlage {
   /** Meter je Zeichnungseinheit */
   s: number;
   on: boolean;
+  /** Nur DXF: wo die linke obere Ecke in der eingelesenen Zeichnung lag, in deren Einheit und mit y nach oben. Damit passt die Ausgabe wieder darauf. */
+  o?: Punkt;
   /** ausgeblendete Ebenen */
   off: string[];
   /** Maßstab wurde gesetzt */

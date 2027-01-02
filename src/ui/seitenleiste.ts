@@ -1,5 +1,5 @@
 /** Rechte Leiste: Auswahl bearbeiten und Inhalt des aktuellen Schritts. */
-import { uebergabeFelder, uebergabeEingabe } from './uebergabe';
+import { uebergabeFelder, uebergabeEingabe, zeichnungFelder } from './uebergabe';
 import { katalogWaehlen, lagerEingabe, produktFelder } from './lager';
 import { steckdosenFelder, wandartEingabe, wandartKlick, wandFelder, wegFelder } from './wandart';
 import { verlegeartVon } from '../rechnen/pruefung';
@@ -348,7 +348,7 @@ const INHALT: Record<Schritt, () => string> = {
       + '<button class="go" data-act="drucken">Drucken oder als PDF speichern</button>'
       + notiz('Für ein PDF im Druckfenster „Als PDF speichern“ wählen. Damit der Maßstab stimmt, dort die Skalierung auf 100 % lassen.')
       + (z.S.gruppen.some((g) => g.steuerung || g.dose) ? '<button class="wide" data-kabelact="smartcsv">Smart-Home-Geräteliste als CSV speichern</button>' : '')
-      + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m) + uebergabeFelder(m);
+      + zeichnungFelder() + `<h3>Einzelpreise netto in €</h3>${preisFelder(m.positionen)}<dl class="werte"><dt>Summe netto${m.ohnePreis ? `, ${m.ohnePreis} ohne Preis` : ''}</dt><dd>${euro(m.summe)}</dd></dl>` + angebotFelder(m) + uebergabeFelder(m);
   },
 };
 
@@ -377,7 +377,7 @@ export function seitenleiste() {
   if (z.nurLesen) {
     for (const x of panel.querySelectorAll<HTMLInputElement>('input,select,textarea,button')) {
       const d = x.dataset;
-      x.disabled = !(d.step || d.rueckmeldung != null || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.kabelact === 'smartcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
+      x.disabled = !(d.step || d.rueckmeldung != null || d.sel || d.zu || d.hakzeigen != null || d.best === 'blick' || d.bestact === 'auf' || d.act === 'zuleitung' || d.gs || d.druck || d.kabelact === 'csv' || d.kabelact === 'matcsv' || d.kabelact === 'dxf' || d.kabelact === 'smartcsv' || d.act === 'drucken' || d.act === 'mappe' || d.act === 'uebersicht' || (d.protact && PROTOKOLL_LESEN.has(d.protact)));
     }
   }
   if (fokus) $(fokus)?.focus({ preventScroll: true });

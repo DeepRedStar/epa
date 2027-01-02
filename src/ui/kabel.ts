@@ -1,5 +1,5 @@
 /** Bedienung und Blätter für Kabelliste, Rohre und Kanäle, Durchführungen, Klemmen und Ringe. */
-import { uebergeben } from './uebergabe';
+import { dxfAusgeben, uebergeben } from './uebergabe';
 import { typenText } from '../rechnen/kabel';
 import { bauart, systemName } from '../modell/smarthome';
 import { SCHALTUNGEN, STEUERUNG } from '../modell/schaltung';
@@ -120,6 +120,7 @@ const kopf = ['Nummer', 'Leitung', 'Von', 'Nach', 'Länge in m', 'Verlegeart', '
 export function kabelKlick(el: HTMLElement) {
   const was = el.dataset.kabelact, p = z.kabel, S = z.S;
   if (was === 'csv' && p) return speichern('Kabelliste', csv([kopf, ...p.liste.map((x) => [x.nr, typenText(x.typen), x.von, x.nach, x.l, x.verlegeart, x.kreis == null ? null : x.kreis + 1, x.status ? STATUS[x.status] : 'Neu'])]));
+  if (was === 'dxf') return dxfAusgeben();
   if (was === 'x83' || was === 'xlsx' || was === 'matcsv') return uebergeben(was);
   if (was === 'smartcsv') return speichern('Smart-Home', csv([['Schaltung', 'Funktion', 'System', 'Bauart', 'Rolle', 'Gerät und Ort', 'Stromkreis', 'Adresse oder Kanal'], ...(z.pruefung?.schaltungen ?? []).filter((x) => bauart(x.gruppe)).flatMap((x) => {
     const g = x.gruppe, zeile = (rolle: string) => (id: number) => [x.kennung, SCHALTUNGEN[g.art].name + (g.dimmen ? ', dimmbar' : ''), systemName(g) || 'offen', g.steuerung ? `${STEUERUNG[g.steuerung]}, Aktor im Verteiler` : 'Aktor in der Dose', rolle, geraetOrtName(id), z.kreise.vonGeraet.has(id) ? z.kreise.vonGeraet.get(id)! + 1 : null, null];

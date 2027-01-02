@@ -182,7 +182,7 @@ const vorlageLesen = (x: unknown): Vorlage => {
   const o = obj(x, 'Vorlage'), was = 'Vorlage';
   return {
     id: vorlagenId(o.id), k: einer(o.k, ['dxf', 'img', 'ifc'] as const, was), w: zahl(o.w, was, 0, 1e12), h: zahl(o.h, was, 0, 1e12),
-    s: zahl(o.s, was, 0, 1e6), on: o.on === true, off: liste(o.off, was, (v) => text(v, was, 300)), ...(o.ok ? { ok: true } : {}),
+    s: zahl(o.s, was, 0, 1e6), ...optional(o, 'o', (v): Punkt => { const l = liste(v, was, (x) => zahl(x, was, -1e12, 1e12)); return l.length === 2 ? [l[0], l[1]] : fehler(was); }), on: o.on === true, off: liste(o.off, was, (v) => text(v, was, 300)), ...(o.ok ? { ok: true } : {}),
   };
 };
 const geschossLesen = (x: unknown): Geschoss => {

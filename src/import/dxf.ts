@@ -3,7 +3,8 @@ import type { Punkt } from '../modell/typen';
 /** x0, y0, x1, y1 in Zeichnungseinheiten, y nach unten */
 export type Linie = [number, number, number, number];
 export type Ebenen = Record<string, Linie[]>;
-export interface Zeichnung { layers: Ebenen; w: number; h: number; s: number }
+/** `o`: linke obere Ecke in der Datei, y nach oben */
+export interface Zeichnung { layers: Ebenen; w: number; h: number; s: number; o: Punkt }
 
 /** Liest Linien, Polylinien, Bögen und Kreise aus einer Text-DXF. */
 export function dxfLesen(text: string): Zeichnung {
@@ -73,5 +74,5 @@ function packen(ebenen: Ebenen, einheit: number): Zeichnung {
   const w = c - a, h = d - b, m = Math.max(w, h);
   let s = ({ 1: 0.0254, 4: 0.001, 5: 0.01, 6: 1 } as Record<number, number>)[einheit] || 0;
   if (!s || m * s < 2 || m * s > 400) s = m > 2000 ? 0.001 : m > 200 ? 0.01 : 1;
-  return { layers: ebenen, w, h, s };
+  return { layers: ebenen, w, h, s, o: [a, -b] };
 }

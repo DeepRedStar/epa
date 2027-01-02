@@ -1,40 +1,36 @@
 /** Unterlagen zum Drucken oder Speichern als PDF: Installationsplan, Verteilerplan, Materialliste. */
 import { uebersichtBlaetter } from './uebersicht';
 import { rohbauBlatt, streifenBlatt, tagebuchBlaetter, verzeichnisBlatt, wandBlaetter } from './baustelle';
-import { hoeheVon } from '../modell/hoehen';
 import { portBlaetter } from './netz';
 import { systemName } from '../modell/smarthome';
 import { istVerteiler } from '../modell/projekt';
 import { umgebungVon } from '../modell/raumarten';
-import { TIEFE } from '../modell/trassen';
 import { angebotBlatt, aufmassBlatt } from './angebot';
 import { einheitenTabelle } from './einheiten';
 import { schutzInhalt } from './schutz';
 import { etiketten, kabelBlaetter } from './kabel';
 import { kanaeleSvg } from './grundriss';
 import { FAMILIEN, familieVon, istBustaster, NETZ } from '../modell/netz';
-import { netzSvg, netzSymbol } from './grundriss';
-import type { NetzArt } from '../modell/typen';
+import { geraetText, netzSvg, trassenText, zeichenliste } from './grundriss';
 import type { Geschoss, Punkt } from '../modell/typen';
 import { BAU, blickSicht, mitBestand, type Blick } from '../modell/bestand';
 import { bestandInhalt } from './bestand';
-import { geschossSicht, steigpunkte } from '../modell/geschosse';
+import { geschossSicht } from '../modell/geschosse';
 import { dicke } from '../modell/geometrie';
-import { GERAETE } from '../modell/projekt';
-import { gruppenVon, kennung, NACHLAUF, SCHALTER, schalterArt, SCHALTUNGEN, STEUERUNG, type SchalterArt } from '../modell/schaltung';
+import { NACHLAUF, SCHALTUNGEN, STEUERUNG } from '../modell/schaltung';
 import { betrag, type Materialliste, type Position } from '../rechnen/material';
 import type { VerteilerPruefung } from '../rechnen/pruefung';
 import { aufnahme } from '../rechnen/motor';
 import { relaisWort } from '../rechnen/schaltungen';
 import { strom } from '../rechnen/stromkreis';
-import { ENERGIE, nurErzeuger } from '../modell/energie';
+import { nurErzeuger } from '../modell/energie';
 import { ANLAUF, MOTORSCHUTZ } from '../modell/grossgeraete';
 import { aufschrift, leiterText, platzieren, TE_FI, teKreis } from '../rechnen/verteiler';
 import { $, esc, euro, farbe, kurz, meter, zahl } from './hilfen';
 import { energieInhalt, hatEnergie } from './energie';
 import { anschlussTabellen } from './anschluss';
 import { geraetOrtName, stromlauf } from './schaltleiste';
-import { BAUFARBE, statusZeichen, geraetSvg, GESCHALTET, ANTRIEB, QUELLEN, SCHALTER_SYMBOLE, leitungsZuege, raeumeSvg, STEIG, steigSvg, SYMBOLE, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
+import { BAUFARBE, statusZeichen, geraetSvg, leitungsZuege, raeumeSvg, steigSvg, symbolOrt, waendeSvg, aussenSvg, einbautenSvg, trassenSvg } from './grundriss';
 import { deckblatt, dokumentBlaetter } from './mappe';
 import { kreisName } from './verteilerplan';
 import { z } from './zustand';
@@ -56,8 +52,6 @@ type KreisInfo = { nr: number; A: number; In: number };
 /** Ein Blatt je Geschoss, von unten nach oben */
 export const installationsplaene = (stromkreise: KreisInfo[]) => z.S.geschosse.filter((f) => z.S.walls.some((w) => w.g === f.id)).map((f) => installationsplan(f, stromkreise));
 /** Eigener Plan je Geschoss, damit der Installationsplan lesbar bleibt */
-/** Höhe, die in der Legende steht; nur Abweichungen stehen am Gerät */
-const ueblich = (t: keyof typeof GERAETE) => (t === 'socket' ? hoeheVon(z.S, 'normal') : t === 'switch' ? hoeheVon(z.S, 'schalter') : GERAETE[t].hoehe);
 export const netzplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'ergebnis'); return S.netz?.length || S.netzleitungen?.some((l) => z.netzwege.get(l.id)?.g.includes(f.id)); }).map((f) => installationsplan(f, [], 'ergebnis', true));
 const rueckbauplaene = () => z.S.geschosse.filter((f) => { const S = blickSicht(geschossSicht(z.S, f.id), 'rueckbau'); return S.devs.length || S.walls.some((w) => w.bau === 'abbruch') || S.cables.some((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length); }).map((f) => installationsplan(f, [], 'rueckbau'));
 
@@ -90,33 +84,23 @@ function installationsplan(f: Geschoss, stromkreise: KreisInfo[], blick: Blick =
     return `<path d="${leitungsZuege(z.S, f.id, c, weg, nr).map((p) => 'M' + p.join('L')).join('')}" fill="none" stroke="${raus ? '#b3202c' : farbe(nr, '#7b878b')}" stroke-width="${pt(1.1)}" stroke-linejoin="round"${c.status === 'vermutet' ? ` stroke-dasharray="${pt(1)} ${pt(3)}"` : weg && !raus ? '' : ` stroke-dasharray="${pt(4)}"`}/>`;
   }).join('');
   const nummern = S.devs.map((d) => {
-    const nr = z.kreise.vonGeraet.get(d.id), hoehe = d.t !== 'lamp' && d.t !== 'dose' && Math.abs(d.h - ueblich(d.t)) > 0.005 ? meter(d.h) : '', ip = raus ? '' : d.ip ?? z.pruefung?.umgebung.get(d.id)?.ip;
-    const text = [nr == null || d.t === 'dose' ? '' : String(nr + 1), gruppenVon(S, d.id).map((g) => kennung(S, g)).join(' '), hoehe, ip && ip !== '20' ? 'IP' + ip : ''].filter(Boolean).join(' · ');
+    const nr = z.kreise.vonGeraet.get(d.id), text = geraetText(S, d, nr, raus ? undefined : d.ip ?? z.pruefung?.umgebung.get(d.id)?.ip);
     if (!text) return '';
     const [x, y] = d.t === 'lamp' ? [d.x, d.y + 0.2 + pt(8)] : symbolOrt(S, d, 0.36 + pt(3));
     return `<text x="${x}" y="${y + pt(2.6)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="${farbe(nr, 'var(--ink)')}" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${text}</text>`;
   }).join('');
-  const trassenText = (S.trassen ?? []).map((t) => `<text x="${(t.a[0] + t.b[0]) / 2}" y="${(t.a[1] + t.b[1]) / 2 - pt(3)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="#6d4526" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${meter(Math.hypot(t.a[0] - t.b[0], t.a[1] - t.b[1]))}, ${meter(t.tiefe ?? TIEFE)} tief${t.rohr ? ', Rohr' : ''}</text>`).join('');
+  const trassenTexte = (S.trassen ?? []).map((t) => `<text x="${(t.a[0] + t.b[0]) / 2}" y="${(t.a[1] + t.b[1]) / 2 - pt(3)}" text-anchor="middle" font-size="${pt(7.5)}" font-weight="700" fill="#6d4526" stroke="var(--paper)" stroke-width="${pt(2)}" paint-order="stroke">${trassenText(t)}</text>`).join('');
   const nord = lage && z.S.nord != null ? `<span><svg viewBox="-12 -12 24 24" style="width:12mm;height:12mm" aria-hidden="true"><path transform="rotate(${z.S.nord})" d="M0-11L5 6 0 3-5 6z" fill="var(--ink)"/></svg>Norden</span>` : '';
-  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${raus ? '' : aussenSvg(S)}${waendeSvg(S)}${einbautenSvg(S, undefined)}${raus ? '' : trassenSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${raus || netz || lage ? '' : kanaeleSvg(S)}${lage ? trassenText : ''}${netz ? netzSvg(z.S, S, z.netzwege, f.id) : ''}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
+  const zeichnung = `<svg class="zeichnung" style="width:${b * mm}mm;height:${h * mm}mm" viewBox="${x0 - rand} ${y0 - rand} ${b} ${h}" role="img" aria-label="Installationsplan">${raus ? '' : aussenSvg(S)}${waendeSvg(S)}${einbautenSvg(S, undefined)}${raus ? '' : trassenSvg(S)}${leitungen}${raeumeSvg(S)}${mehrere ? steigSvg(z.S) : ''}${S.devs.map((d) => geraetSvg(S, d, farbe(z.kreise.vonGeraet.get(d.id), 'var(--ink)')) + (raus ? statusZeichen(S, { ...d, status: 'rueckbau' }) : d.status === 'vermutet' ? statusZeichen(S, d) : '')).join('')}${raus || netz || lage ? '' : kanaeleSvg(S)}${lage ? trassenTexte : ''}${netz ? netzSvg(z.S, S, z.netzwege, f.id) : ''}${raus ? '' : nummern}${mass([x0, y0 - 0.45], [x1, y0 - 0.45], false)}${mass([x0 - 0.45, y0], [x0 - 0.45, y1], true)}</svg>`;
 
-  const arten = (Object.keys(GERAETE) as (keyof typeof GERAETE)[]).filter((t) => S.devs.some((d) => d.t === t));
-  const eintrag = (bild: string, name: string, h: number) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${bild}</svg>${name}${h ? `, ${meter(h)}` : ''}</span>`;
-  const schalter = new Set(S.devs.filter((d) => d.t === 'switch').map((d) => schalterArt(S, d.id)?.art ?? 'aus'));
-  const quellen = (['pv', 'speicher'] as const).filter((a) => S.devs.some((d) => d.t === 'big' && d.energie?.art === a)).map((a) => eintrag(QUELLEN[a]!, ENERGIE[a], 0)).join('');
-  const antrieb = S.devs.some((d) => d.t === 'big' && d.antrieb) ? eintrag(ANTRIEB, 'Antrieb für Rollladen oder Sonnenschutz', 0) : '';
-  const legende = quellen + antrieb + arten.map((t) => (t === 'switch'
-    ? (Object.keys(SCHALTER) as SchalterArt[]).filter((a) => schalter.has(a)).map((a) => eintrag(SCHALTER_SYMBOLE[a], SCHALTER[a], ueblich('switch'))).join('')
-    : eintrag(SYMBOLE[t], GERAETE[t].name, ueblich(t)) + (t === 'socket' && S.devs.some((d) => d.t === 'socket' && gruppenVon(S, d.id).length) ? eintrag(SYMBOLE.socket + GESCHALTET, 'Steckdose, geschaltet', 0) : ''))).join('')
-    + (Object.keys(BAU) as (keyof typeof BAU)[]).filter((k) => S.walls.some((w) => w.bau === k)).map((k) => `<span><i style="background:${BAUFARBE[k]}"></i>${BAU[k]}</span>`).join('')
-    + (mehrere && steigpunkte(z.S).length ? `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true"><circle r=".17"/>${STEIG}</svg>Steigpunkt in andere Geschosse</span>` : '');
+  const legende = zeichenliste(z.S, S, netz).map((x) => `<span><svg viewBox="-.34 -.3 .68 .6" fill="none" stroke="var(--ink)" stroke-width=".035" stroke-linecap="round" aria-hidden="true">${x.bild}</svg>${x.name}</span>`).join('')
+    + (Object.keys(BAU) as (keyof typeof BAU)[]).filter((k) => S.walls.some((w) => w.bau === k)).map((k) => `<span><i style="background:${BAUFARBE[k]}"></i>${BAU[k]}</span>`).join('');
   const hier = new Set(z.E.cables.filter((c) => leitungsZuege(z.S, f.id, c, z.wege.get(c.id), 0).length).map((c) => z.kreise.vonLeitung.get(c.id)));
-  const netzteile = netz ? (Object.keys(NETZ) as NetzArt[]).filter((k) => S.netz?.some((n) => n.k === k)).map((k) => { const n = S.netz!.filter((x) => x.k === k); return `<span><svg viewBox="-.34 -.3 .68 .6" aria-hidden="true">${netzSymbol(k, FAMILIEN[NETZ[k].familie].farbe)}</svg>${NETZ[k].name}${n[0].h == null ? '' : `, ${[...new Set(n.map((x) => meter(x.h!)))].join(' und ')}`}</span>`; }).join('') : '';
   const netzarten = netz ? [...new Set((S.netzleitungen ?? []).map((l) => familieVon(z.S, l)))].map((k) => `<span><i style="background:${FAMILIEN[k].farbe}"></i>${FAMILIEN[k].leitung}</span>`).join('') : '';
   const kreise = stromkreise.filter((k) => !mehrere || hier.has(k.nr)).map((k) => `<span><i style="background:${farbe(k.nr, '')}"></i>${k.nr + 1}: ${kurz(k.A)} mm², ${kurz(k.In)} A</span>`).join('');
   return {
     titel: (lage ? 'Lageplan' : netz ? `Plan für ${S.netz?.some((n) => NETZ[n.k].familie === 'haupt') ? 'Hausanschluss, ' : ''}Daten, Bus und Melder` : raus ? 'Rückbauplan' : 'Installationsplan') + (mehrere ? ' ' + f.name : ''), quer,
-    inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. ${lage ? `Maße der Gräben: Länge und Tiefe. Der Plan zeigt nur Eingezeichnetes und ersetzt keine Auskunft über fremde Leitungen.${z.S.nord == null ? ' Die Nordrichtung ist nicht angegeben.' : ''}` : netz ? 'Ohne Stromkreise. Daten- und Antennenleitungen getrennt von Stromleitungen führen.' : raus ? 'Alle gezeigten Geräte und Leitungen werden ausgebaut, auch wenn an derselben Stelle Ersatz kommt. Gelb gestrichelte Wände werden abgebrochen. Vor Beginn freischalten.' : `Raumhöhe ${meter(f.H)}. Zahl am Gerät: Stromkreis, Buchstabe: Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.${mitBestand(z.S) ? ' Gezeigt ist die Anlage nach den Arbeiten.' : ''}`}</p>${zeichnung}<div class="legende">${nord}${legende}${netzteile}</div><div class="legende">${kreise}${netzarten}</div>`,
+    inhalt: `<p>${m ? `Maßstab 1:${m} bei A4 ohne Skalierung` : 'Ohne festen Maßstab'}. ${lage ? `Maße der Gräben: Länge und Tiefe. Der Plan zeigt nur Eingezeichnetes und ersetzt keine Auskunft über fremde Leitungen.${z.S.nord == null ? ' Die Nordrichtung ist nicht angegeben.' : ''}` : netz ? 'Ohne Stromkreise. Daten- und Antennenleitungen getrennt von Stromleitungen führen.' : raus ? 'Alle gezeigten Geräte und Leitungen werden ausgebaut, auch wenn an derselben Stelle Ersatz kommt. Gelb gestrichelte Wände werden abgebrochen. Vor Beginn freischalten.' : `Raumhöhe ${meter(f.H)}. Zahl am Gerät: Stromkreis, Buchstabe: Schaltung, dazu die Einbauhöhe, wenn sie von der Legende abweicht.${mitBestand(z.S) ? ' Gezeigt ist die Anlage nach den Arbeiten.' : ''}`}</p>${zeichnung}<div class="legende">${nord}${legende}</div><div class="legende">${kreise}${netzarten}</div>`,
   };
 }
 
