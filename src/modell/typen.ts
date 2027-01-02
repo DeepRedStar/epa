@@ -280,6 +280,8 @@ export interface Schaltgruppe {
   /** Nur Antriebe: gehört zur Zentralsteuerung, wird von einem Wind- oder Sonnenwächter geschützt */
   zentral?: true;
   waechter?: true;
+  /** Letzte Stelle der KNX-Gruppenadressen, 1 bis 255; fest, sobald sie für die ETS gespeichert wurden */
+  knx?: number;
 }
 
 export type Raumart = 'bad' | 'feucht' | 'keller' | 'garage' | 'werkstatt' | 'technik' | 'aussen' | 'sauna' | 'schwimmbad';
@@ -533,6 +535,8 @@ export interface Projekt {
   cables: Leitung[];
   labels: Beschriftung[];
   gruppen: Schaltgruppe[];
+  /** Höchste je vergebene KNX-Nummer, auch von gelöschten Schaltungen */
+  knxNr?: number;
   einbauten?: Einbau[];
   schutz?: Schutz;
   /** Wohnungen mit eigenem Zähler */

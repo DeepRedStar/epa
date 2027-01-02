@@ -117,3 +117,5 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-02 | Der Server beantwortet nur Aufrufe der eigenen Seite | andere Seiten sollen nichts auslösen können; eine Schnittstelle für fremde Programme ist nicht vorgesehen |
 | 2027-01-02 | CAD-Ausgabe als DXF im Format AutoCAD 2000, DWG gar nicht | fast jedes CAD-Programm liest es; für DWG fehlt ein frei nutzbarer Weg |
 | 2027-01-02 | Die DXF-Ausgabe liegt in Lage und Einheit auf dem eingelesenen Plan | nur so kann das Planungsbüro sie ohne Verschieben übernehmen |
+| 2027-01-02 | KNX-Gruppenadressen dreistufig: Gewerk, Funktion, Nummer der Schaltung | gleiche Endnummer für alle Funktionen einer Schaltung; die Aufteilung ist ein Vorschlag und noch nicht von einem Betrieb bestätigt |
+| 2027-01-02 | KNX-Nummern sind ab der ersten Ausgabe fest und werden nicht wiederverwendet | eine programmierte Anlage darf durch eine Planänderung keine falschen Adressen bekommen |

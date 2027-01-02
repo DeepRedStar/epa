@@ -91,6 +91,7 @@ npm run dev
 | 38 | [Automatische Sicherung, Überwachung, zweiter Faktor](docs/selbst-hosten.md#daten-sichern), [Telemetrie mit Zustimmung](docs/telemetrie.md) | fertig, Telemetrie noch ohne Empfänger |
 | 39 | [Sicherheitsprüfung mit Korrekturen](docs/sicherheit.md) | fertig, Prüfung durch Außenstehende steht aus |
 | 40 | [Installationsplan als DXF für CAD-Programme](docs/unterlagen.md#zeichnung-für-cad-programme) | fertig, in AutoCAD noch nicht erprobt |
+| 41 | [KNX-Gruppenadressen für die ETS](docs/schaltungen.md#knx-gruppenadressen-für-die-ets) | gebaut, Import in die ETS noch nicht erprobt |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.

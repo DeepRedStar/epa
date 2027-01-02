@@ -62,7 +62,7 @@ Verteiler. Beim Bus kommt eine Spannungsversorgung in den Hauptverteiler.
 Stromkreise, Platz im Verteiler und Preis gegenüber.
 
 Vereinfacht: Jede Leitung vom Verteiler zählt als eigener Stromkreis, auch wenn mehrere Aktorkanäle an einer Sicherung hängen
-könnten. Programmierung ist nicht vorgesehen.
+könnten. Programmiert wird im Werkzeug des Herstellers, für KNX gibt die App die [Gruppenadressen](#knx-gruppenadressen-für-die-ets) aus.
 
 ### Aktor in der Dose
 
@@ -93,6 +93,34 @@ könnten. Programmierung ist nicht vorgesehen.
 
 Code: `src/modell/smarthome.ts`, Tests: `tests/smart.test.ts`. Die Zuordnung stammt aus Herstellerunterlagen und Fachwissen, Stand
 29.12.2026. Produktreihen ändern sich, vor der Bestellung bitte beim Hersteller prüfen.
+
+### KNX-Gruppenadressen für die ETS
+
+Code: `src/modell/knx.ts` (Adressen), `src/rechnen/ets.ts` (Datei), `src/ui/knx.ts`, Tests: `tests/knx.test.ts`.
+
+Für Schaltungen mit dem System KNX schreibt „Gruppenadressen für die ETS speichern“ im Schritt „Unterlagen“ eine XML-Datei für den Import
+der Gruppenadressen. Das ETS-Projekt braucht dreistufige Adressen.
+
+| Hauptgruppe | Mittelgruppen (Datenpunkttyp) |
+| --- | --- |
+| 1 Beleuchtung | 0 Schalten (1.001), 1 Dimmen (3.007), 2 Helligkeit (5.001), 3 Status Schalten (1.011), 4 Status Helligkeit (5.001) |
+| 2 Rollladen und Sonnenschutz | 0 Auf und Ab (1.008), 1 Stopp (1.010, bei Jalousien 1.007), 2 Position, 3 Status Position, bei Jalousien 4 Lamelle, 5 Status Lamelle (alle 5.001) |
+| 3 Steckdosen | 0 Schalten (1.001), 3 Status Schalten (1.011) |
+| 5 Zentral | 0/1 Licht, 1/1 Antriebe der Zentralsteuerung (1.008), 1/2 Alarm vom Wächter (1.005) |
+
+- **Nummer:** Die letzte Zahl gehört zur Schaltung und ist bei allen ihren Adressen gleich: 1/0/7 schaltet, 1/3/7 meldet den Zustand.
+- **Fest:** Beim ersten Speichern werden die Nummern festgeschrieben. Spätere Planänderungen verschieben nichts, Nummern gelöschter Schaltungen
+  werden nicht wieder verwendet. „Adressen neu vergeben“ beginnt von vorn.
+- **Wechsel der Hauptgruppe:** Schaltet eine Schaltung erst Licht und später nur noch Steckdosen, wandert sie in die andere Hauptgruppe.
+- **Mehrere Leuchten** einer Schaltung teilen sich eine Adresse, weil sie an einem Aktorkanal hängen.
+- **Grenze:** 255 Nummern je Projekt.
+- Den Datenpunkttyp bitte mit den Objekten des gewählten Aktors abgleichen.
+
+Nicht enthalten sind Geräte, physikalische Adressen, Parameter, Szenen, Sperren für Bewegungsmelder, Heizung und Taster ohne Verbraucher.
+
+**Noch nicht erprobt:** Der Aufbau der Datei folgt der Testdatei eines quelloffenen Programms, das ETS-Ausgaben verarbeitet. Eine amtliche
+Beschreibung des Formats lag nicht vor, und weder die ETS noch ein anderes Programm hat unsere Datei bisher eingelesen. Bitte den Import zuerst in einem
+leeren Projekt versuchen.
 
 ## Klemmstellen
 

@@ -13,7 +13,7 @@ export const mappeDokumente = () => (auswahlDruck.mappe && projekt === z.P?.id ?
 
 /** Stellt die Auswahl so ein, wie sie an Kunden geht */
 export function mappeZusammenstellen() {
-  Object.assign(auswahlDruck, { plan: true, verteiler: true, schaltungen: true, stromlauf: true, uebersicht: true, anschluss: true, gross: true, energie: true, material: true, preise: false, kabel: false, etiketten: false, bestand: false, angebot: false, aufmass: false, waende: false, rohbau: false, baustelle: false, verzeichnis: true, mappe: true });
+  Object.assign(auswahlDruck, { plan: true, verteiler: true, schaltungen: true, stromlauf: true, uebersicht: true, anschluss: true, gross: true, energie: true, material: true, preise: false, kabel: false, etiketten: false, bestand: false, angebot: false, aufmass: false, waende: false, rohbau: false, baustelle: false, knx: false, verzeichnis: true, mappe: true });
   return mappeLaden();
 }
 export async function mappeLaden() {

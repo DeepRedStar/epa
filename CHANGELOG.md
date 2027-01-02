@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
+## 0.48.0 – 2027-01-02
+
+KNX-Gruppenadressen für die ETS. Der Import in die ETS ist noch nicht erprobt.
+
+### Neu
+
+- Gruppenadressen für alle KNX-Schaltungen als XML-Datei für die ETS, mit Namen nach Raum und Gerät und mit Datenpunkttyp
+- Die Adressen werden beim ersten Speichern festgeschrieben und ändern sich durch spätere Planänderungen nicht mehr.
+- Blatt „KNX-Gruppenadressen“ in den Unterlagen. In der Kundenmappe ist es nicht voreingestellt.
+
+### Geändert
+
+- In der Smart-Home-Geräteliste steht bei KNX jetzt die festgeschriebene Adresse zum Schalten.
+
 ## 0.47.0 – 2027-01-02
 
 Installationsplan als DXF

@@ -207,6 +207,7 @@ const uhrLesen = (x: unknown): NonNullable<Schaltgruppe['uhr']> => {
   const o = obj(x, 'Schaltung'), zeit = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : fehler('Uhrzeit'));
   return { ...optional(o, 'an', zeit), ...optional(o, 'aus', zeit), ...(o.sonne === true ? { sonne: true as const } : {}) };
 };
+const knxLesen = (v: unknown) => { const n = ganz(v, 'KNX-Nummer'); return n >= 1 && n <= 255 ? n : fehler('KNX-Nummer'); };
 const gruppeLesen = (x: unknown): Schaltgruppe => {
   const o = obj(x, 'Schaltung'), was = 'Schaltung', ids = (v: unknown) => {
     const l = liste(v, was, (y) => ganz(y, was), 500);
@@ -216,7 +217,7 @@ const gruppeLesen = (x: unknown): Schaltgruppe => {
     id: ganz(o.id, was), art: einer<SchaltungsArt>(o.art, ['aus', 'wechsel', 'kreuz', 'stromstoss', 'treppe', 'uhr', 'jalousie'], was), stellen: ids(o.stellen), lasten: ids(o.lasten),
     ...optional(o, 'halb', ids), ...optional(o, 'melder', ids), ...(o.dimmen === true ? { dimmen: true as const } : {}), ...optional(o, 'uhr', uhrLesen), ...optional(o, 'zeit', (v) => zahl(v, was, 0.1, 1000)),
     ...optional(o, 'steuerung', (v) => einer(v, ['bus', 'funk'] as const, was)), ...(o.dose === true && o.steuerung === undefined ? { dose: true as const } : {}),
-    ...(o.dose === true || o.steuerung !== undefined ? optional(o, 'system', (v) => einer(v, SYSTEMARTEN, was)) : {}), ...(o.zentral === true ? { zentral: true as const } : {}), ...(o.waechter === true ? { waechter: true as const } : {}),
+    ...(o.dose === true || o.steuerung !== undefined ? optional(o, 'system', (v) => einer(v, SYSTEMARTEN, was)) : {}), ...(o.zentral === true ? { zentral: true as const } : {}), ...(o.waechter === true ? { waechter: true as const } : {}), ...optional(o, 'knx', knxLesen),
   };
 };
 const anschlussLesen = (x: unknown): Hausanschluss => {
@@ -290,7 +291,7 @@ export function projektLesen(x: unknown): Projekt {
   const S: Projekt = {
     name: text(o.name, 'Name'), geschosse: liste(o.geschosse, 'Geschosse', geschossLesen, 100), steig: liste(o.steig, 'Steigpunkte', steigLesen, 500), waste: zahl(o.waste, 'Zuschlag', 0, 100), n: ganz(o.n, 'Zähler'),
     walls: liste(o.walls, 'Wände', wandLesen), opens: liste(o.opens, 'Öffnungen', oeffnungLesen), devs: liste(o.devs, 'Geräte', geraetLesen),
-    cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000),
+    cables: liste(o.cables, 'Leitungen', leitungLesen), labels: liste(o.labels, 'Räume', beschriftungLesen), gruppen: liste(o.gruppen, 'Schaltungen', gruppeLesen, 1000), ...optional(o, 'knxNr', knxLesen),
     ...optional(o, 'netz', (v) => liste(v, 'Netzgeräte', netzLesen)), ...optional(o, 'netzleitungen', (v) => liste(v, 'Netzleitungen', netzleitungLesen)), ...optional(o, 'netzkabel', netzkabelLesen), ...(o.netzGetrennt === true ? { netzGetrennt: true as const } : {}),
     ...optional(o, 'schutz', schutzLesen), ...optional(o, 'einheiten', (v) => liste(v, 'Wohnungen', einheitLesen, 100)), ...optional(o, 'ausstattung', (v) => einer(v, [1, 2, 3] as const, 'Ausstattung')), ...(o.barrierefrei === true ? { barrierefrei: true as const } : {}),
     ...optional(o, 'kanaele', (v) => liste(v, 'Kanäle', kanalLesen)), ...optional(o, 'durchgaenge', (v) => liste(v, 'Durchführungen', durchgangLesen)), ...optional(o, 'hoehen', (v) => { const x = obj(v, 'Einbauhöhen'), hoehe = (h: unknown) => zahl(h, 'Einbauhöhe', 0.05, 20); return { ...optional(x, 'normal', hoehe), ...optional(x, 'arbeit', hoehe), ...optional(x, 'schalter', hoehe) }; }),
@@ -311,6 +312,8 @@ export function projektLesen(x: unknown): Projekt {
   const ids = [S.geschosse, S.steig, S.walls, S.opens, S.devs, S.cables, S.labels, S.gruppen, S.befunde ?? [], S.einbauten ?? [], S.trassen ?? [], S.netz ?? [], S.netzleitungen ?? [], S.kanaele ?? [], S.einheiten ?? []].flatMap((l) => l.map((e) => e.id)), waende = new Set(S.walls.map((w) => w.id)), geraete = new Set(S.devs.map((d) => d.id));
   if (new Set(ids).size !== ids.length) fehler('doppelte ID');
   if (ids.some((id) => id > S.n)) fehler('Zähler zu klein');
+  const knx = S.gruppen.flatMap((g) => g.knx ?? []);
+  if (new Set(knx).size !== knx.length) fehler('doppelte KNX-Nummer');
   const geschosse = new Set(S.geschosse.map((g) => g.id));
   if (!geschosse.size || [...S.walls, ...S.labels, ...(S.einbauten ?? []), ...(S.trassen ?? []), ...(S.netz ?? []).filter((n) => n.w == null).map((n) => ({ g: n.g! })), ...S.devs.filter((d) => d.t === 'lamp')].some((e) => !geschosse.has(e.g))) fehler('Geschoss fehlt');
   // Verweise ins Leere würden die Darstellung abbrechen

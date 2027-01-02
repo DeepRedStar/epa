@@ -9,6 +9,7 @@ import { angebotBlatt, aufmassBlatt } from './angebot';
 import { einheitenTabelle } from './einheiten';
 import { schutzInhalt } from './schutz';
 import { etiketten, kabelBlaetter } from './kabel';
+import { hatKnx, knxBlatt } from './knx';
 import { kanaeleSvg } from './grundriss';
 import { FAMILIEN, familieVon, istBustaster, NETZ } from '../modell/netz';
 import { geraetText, netzSvg, trassenText, zeichenliste } from './grundriss';
@@ -38,7 +39,7 @@ import { z } from './zustand';
 const flaeche = $('ul');
 
 /** Was gedruckt wird; Einkaufspreise nur auf ausdrücklichen Wunsch */
-export const auswahlDruck = { plan: true, lage: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, uebersicht: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, waende: false, rohbau: false, verzeichnis: false, baustelle: false, mappe: false };
+export const auswahlDruck = { plan: true, lage: true, verteiler: true, kabel: true, etiketten: false, bestand: true, anschluss: true, schaltungen: true, stromlauf: false, uebersicht: false, gross: true, energie: true, material: true, preise: false, angebot: false, aufmass: false, waende: false, rohbau: false, verzeichnis: false, baustelle: false, knx: true, mappe: false };
 
 export interface Blatt { titel: string; quer?: boolean; inhalt: string }
 
@@ -213,6 +214,7 @@ export function unterlagenZeichnen() {
     ...(auswahlDruck.anschluss && pruefung.einheiten ? [{ titel: 'Wohnungen und Zähler', inhalt: einheitenTabelle() + pruefung.einheiten.meldungen.filter((m) => m.stufe !== 'ok').map((m) => `<p>${esc(m.text)}</p>`).join('') }] : []),
     ...(auswahlDruck.anschluss && z.E.schutz ? [{ titel: 'Erdung und Schutzgeräte', inhalt: schutzInhalt() }] : []),
     ...(auswahlDruck.schaltungen && pruefung.schaltungen.length ? [schaltungsblatt()] : []),
+    ...(auswahlDruck.knx && hatKnx() ? [knxBlatt()] : []),
     ...(auswahlDruck.stromlauf ? stromlaufBlaetter() : []),
     ...(auswahlDruck.gross && z.E.devs.some((d) => d.t === 'big') ? [grossblatt()] : []),
     ...(auswahlDruck.energie && hatEnergie() ? [{ titel: 'Energie und Anmeldungen', inhalt: energieInhalt() }] : []),

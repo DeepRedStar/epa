@@ -22,7 +22,7 @@ export function leistungen(S: Projekt, m: Materialliste, mengen: Mengen = 'plan'
 }
 
 /** Zeichen, die in XML 1.0 auch maskiert verboten sind, fallen weg. */
-const xml = (t: string) => t.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+export const xml = (t: string) => t.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 /** Eine Zeile mit höchstens n Zeichen, möglichst am Wortende getrennt */
 export function kuerzen(t: string, n: number): string {
   const s = [...t.replace(/\s+/g, ' ').trim()];
