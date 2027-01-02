@@ -1,5 +1,7 @@
 # Selbst hosten mit Docker
 
+Ein Server gehört zu einem Betrieb. Das erste Konto wird Admin und lädt die Kollegen ein.
+
 Für einen einzelnen Windows-PC geht es einfacher mit dem [Windows-Programm](windows.md).
 
 Benötigt Docker mit Compose. Das Image läuft auf PCs und Servern (amd64) sowie auf ARM-Geräten wie dem Raspberry Pi mit 64 Bit.
@@ -22,7 +24,7 @@ docker compose logs elektroplaner
 ```
 
 Dann <http://localhost:8080> öffnen und mit dem Code das erste Konto anlegen. Es verwaltet den Server
-und lädt weitere Nutzer und Firmen über Links ein. Ein E-Mail-Versand ist dafür nicht nötig.
+und lädt die Mitglieder des Betriebs über Links ein: „Nutzer verwalten“, „Einladen“. Von selbst kann sich niemand anmelden. Ein E-Mail-Versand ist dafür nicht nötig.
 
 Ein anderer Port geht so:
 
@@ -42,15 +44,14 @@ docker run -d --name elektroplaner --restart unless-stopped -p 8080:8080 ghcr.io
 git pull && docker compose pull --ignore-buildable && docker compose up -d --build
 ```
 
-## E-Mail und offene Registrierung
+## E-Mail-Versand
 
-Beides ist freiwillig. Die Werte stehen in einer Datei `.env` neben der `compose.yaml` und gelten nach `docker compose up -d`:
+Freiwillig. Die Werte stehen in einer Datei `.env` neben der `compose.yaml` und gelten nach `docker compose up -d`:
 
 ```bash
 APP_URL=https://plan.example.org
 SMTP_URL=smtp://nutzer:passwort@mail.example.org:587
 MAIL_ABSENDER=elektroplaner@example.org
-REGISTRIERUNG=offen
 HINTER_PROXY=ja
 IMPRESSUM_URL=https://example.org/impressum
 DATENSCHUTZ_URL=https://example.org/datenschutz
@@ -61,18 +62,14 @@ DATENSCHUTZ_URL=https://example.org/datenschutz
 | `APP_URL` | Adresse, unter der Nutzer die App öffnen; steht in den E-Mails |
 | `SMTP_URL` | Zugang zum Mailserver, `smtp://` mit Port 587 oder `smtps://` mit Port 465. Sonderzeichen im Passwort als Prozentzeichen-Code, zum Beispiel `%40` für `@` |
 | `MAIL_ABSENDER` | Absenderadresse; der Mailserver muss sie erlauben |
-| `REGISTRIERUNG` | `offen`: Jeder darf eine eigene Firma anlegen. Leer: nur auf Einladung |
 | `HINTER_PROXY` | `ja`, wenn ein Reverse-Proxy davor steht, der `X-Forwarded-For` ergänzt. Ohne Proxy leer lassen, sonst lassen sich die Begrenzungen umgehen |
 | `IMPRESSUM_URL`, `DATENSCHUTZ_URL` | Links auf Anmeldeseite, Startseite und Kundenansicht |
+| `TELEMETRIE_URL` | Empfänger der [Telemetrie](telemetrie.md). Gesendet wird nur nach Zustimmung. `aus` schaltet auch die Frage ab |
 | `ZEITSTEMPEL_URL` | Adresse eines Zeitstempeldienstes nach RFC 3161. Er bekommt nur die Prüfsumme. Leer: aus |
-| `SPEICHER_JE_FIRMA_MB` | Höchstmenge an Plänen, Fotos und abgeschlossenen Dokumenten je Firma in Megabyte, zum Beispiel `2000`. Leer: unbegrenzt |
+| `SPEICHER_JE_FIRMA_MB` | Höchstmenge an Plänen, Fotos und abgeschlossenen Dokumenten in Megabyte, zum Beispiel `2000`. Leer: unbegrenzt |
 
 `APP_URL`, `SMTP_URL` und `MAIL_ABSENDER` gehören zusammen. Damit gibt es auch „Passwort vergessen“. Ob der
 Versand klappt, steht nach dem Start im Protokoll.
-
-Wer die Registrierung öffnet, bietet einen öffentlichen Dienst an und ist für Impressum, Datenschutz und die Daten
-der Nutzer verantwortlich. Unter „Nutzer verwalten“ sieht der Betreiber alle Firmen und kann sie sperren.
-Testzeitraum, Speicher je Firma, Mitnehmen und Löschen: [Hosting für andere Betriebe](hosting.md).
 
 ## Daten sichern
 
@@ -93,7 +90,7 @@ SICHERUNG_WEBDAV_URL=https://nutzer:passwort@speicher.example.org/elektroplaner/
 | `SICHERUNG_ZIEL` | Ordner auf dem Server statt des Docker-Volumes, zum Beispiel `/mnt/sicherung`. Er muss dem Nutzer mit der Nummer 1000 gehören |
 
 Ohne zweiten Ort hilft die Sicherung nicht, wenn der Server ausfällt. Den Stand zeigt „Nutzer verwalten“, „Betrieb“; dort geht auch „Jetzt sichern“.
-Schlägt eine Sicherung fehl, bekommt der Betreiber eine E-Mail, falls der [Versand](#e-mail-und-offene-registrierung) eingerichtet ist.
+Schlägt eine Sicherung fehl, bekommen die Admins eine E-Mail, falls der [Versand](#e-mail-versand) eingerichtet ist.
 
 Vorhandene Dateien ansehen und eine prüfen:
 
@@ -147,8 +144,8 @@ oder Daten. Ist keine Sicherung eingerichtet, zählt nur die Datenbank.
 ## Zweiter Faktor
 
 Jeder Nutzer kann unter „Konto“ einen zweiten Faktor einschalten. Dann verlangt die Anmeldung zusätzlich einen Code aus einer Authenticator-App, auch nach
-einem Passwort-Link. Für Betreiber und Admins ist das dringend zu empfehlen. Verlorenes Handy: einen der zehn Ersatzcodes nehmen oder einen anderen Admin
-der Firma bitten. Ist niemand mehr da, hilft auf dem Server:
+einem Passwort-Link. Für Admins ist das dringend zu empfehlen. Verlorenes Handy: einen der zehn Ersatzcodes nehmen oder einen anderen Admin
+bitten. Ist niemand mehr da, hilft auf dem Server:
 
 ```bash
 docker compose run --rm elektroplaner node dist-server/index.js zweiter-faktor-aus name@example.org
@@ -161,9 +158,11 @@ docker compose run --rm elektroplaner node dist-server/index.js zweiter-faktor-a
 - **Datenbank-Passwort:** Die Datenbank ist nur für die App erreichbar. Ein eigenes Passwort setzen Sie vor dem ersten Start als `DB_PASSWORT` in einer Datei `.env` (nur Buchstaben und Ziffern). Später müsste es auch in der Datenbank geändert werden.
 - **Einrichtungscode:** lässt sich mit `EINRICHTUNGSCODE` in `.env` vorgeben.
 - **Projekte aus dem Browser:** Nach der Anmeldung bietet die Startseite an, sie zu übernehmen. Dafür muss die App unter derselben Adresse laufen wie zuvor. Sonst einzeln „Als Datei sichern“ und auf dem Server „Projektdatei öffnen“.
+- **Mehrere Firmen aus früheren Versionen:** Bis 0.44.0 konnte ein Server mehrere Firmen verwalten. Vorhandene bleiben getrennt und nutzbar, neue lassen sich nicht anlegen, gesperrte nicht mehr entsperren. Empfohlen ist je Betrieb ein eigener Server; jede Firma kann dafür ihre Daten herunterladen und die Projekte dort öffnen.
+- **Alle Daten mitnehmen:** Admins laden unter „Nutzer verwalten“ ein ZIP-Archiv mit allen Projekten, freigegebenen Versionen, abgeschlossenen Dokumenten und Einstellungen. Projekte lassen sich wieder öffnen, Konten, Versionen und abgeschlossene Dokumente nur lesen.
 - **Passwort vergessen:** Ein Admin erzeugt unter „Nutzer verwalten“ einen Passwort-Link. Jede Firma sollte deshalb zwei Admins haben. Mit eingerichtetem E-Mail-Versand geht es auch ohne Admin.
 - **Eigene Grenzwerte:** am einfachsten in der App, siehe [Grenzwerte](grenzwerte.md).
-- **Eigene Regeldatei**, gilt für alle Firmen ohne eigene Werte: in `compose.yaml` unter `volumes` die Zeile mit `regeln.json` einkommentieren. Aufbau siehe [Rechenkern](rechenkern.md#regeldatei). Prüfprotokolle verlangen darin seit 0.27.0 `stand` und `freigabe`.
+- **Eigene Regeldatei**, gilt ohne eigene Werte in der App: in `compose.yaml` unter `volumes` die Zeile mit `regeln.json` einkommentieren. Aufbau siehe [Rechenkern](rechenkern.md#regeldatei). Prüfprotokolle verlangen darin seit 0.27.0 `stand` und `freigabe`.
 - **Geänderte Version anbieten:** Die AGPL-3.0 verlangt, dass deren Nutzer an den geänderten Quellcode kommen. Den Link auf der Startseite setzen Sie beim Bauen: `docker build --build-arg QUELLCODE_URL=https://… .`
 
 ## Demo auf GitHub Pages

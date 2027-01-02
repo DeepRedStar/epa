@@ -18,7 +18,7 @@ import { SCHEMA_STAND, schemaBis, type Abfrage, type Datenbank } from './datenba
 /** In dieser Reihenfolge lassen sich die Zeilen wieder einfügen. Sitzungen und Sperren gehören bewusst nicht dazu. */
 export const TABELLEN: Record<string, string> = {
   firma: 'id', nutzer: 'id', zweitfaktor_code: 'nutzer_id, hash', einladung: 'id', projekt: 'id', vorlage: 'projekt_id, id', freigabe: 'projekt_id, nutzer_id', version: 'projekt_id, nr', zustimmung: 'projekt_id, nr',
-  kundenlink: 'projekt_id', geraetevorlage: 'id', messgeraet: 'id', dokument: 'firma_id, nr', dokument_foto: 'dokument_id, id', kette: 'firma_id, nr', zeitstempel: 'firma_id, nr', regelentwurf: 'firma_id', regelfassung: 'firma_id, nr', loeschung: 'firma_id',
+  kundenlink: 'projekt_id', geraetevorlage: 'id', messgeraet: 'id', dokument: 'firma_id, nr', dokument_foto: 'dokument_id, id', kette: 'firma_id, nr', zeitstempel: 'firma_id, nr', regelentwurf: 'firma_id', regelfassung: 'firma_id, nr',
 };
 export const NICHT_GESICHERT = ['sitzung', 'sperre', 'betrieb', 'schema_stand'];
 

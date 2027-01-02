@@ -1,5 +1,7 @@
 # Etappe 5: Server, Nutzer und Teilen
 
+> Seit 0.45.0 gilt: ein Betrieb je Server, neue Nutzer nur auf Einladung. Die Abschnitte zu mehreren Firmen und zur offenen Registrierung beschreiben den früheren Stand.
+
 Stand: alle vier Teilschritte sind fertig.
 
 ## Entschieden (2026-12-28)

@@ -6,6 +6,7 @@ import { SCHEMA_STAND, schemaAktualisieren } from './datenbank';
 import { neuerSchluessel, pruefsumme } from './geheimnis';
 import { verbindenLokal, type LokaleDatenbank } from './lokal';
 import { serverStarten } from './start';
+import { empfaengerLesen, telemetrieStarten } from './telemetrie';
 import { zweitfaktorAus } from './zweitfaktor';
 
 /** So viele automatische Sicherungen bleiben liegen */
@@ -50,7 +51,8 @@ export async function desktopStarten({ ordner, oberflaeche, port }: { ordner: st
     await schemaAktualisieren(db);
     await sicherSchreiben(w.stand, JSON.stringify({ version: __VERSION__ }));
     const code = neuerSchluessel(), leer = !(await db.q('SELECT 1 FROM nutzer LIMIT 1')).length;
-    const server = await serverStarten({ db, oberflaeche, port, host: '127.0.0.1', einrichtungscode: code, lokal: true }), adresse = `http://127.0.0.1:${server.port}/`;
+    const empfaenger = empfaengerLesen(process.env.TELEMETRIE_URL), telemetrie = empfaenger ? telemetrieStarten(db, { empfaenger, version: __VERSION__, art: 'windows' }) : undefined;
+    const server = await serverStarten({ db, telemetrie, oberflaeche, port, host: '127.0.0.1', einrichtungscode: code, lokal: true }), adresse = `http://127.0.0.1:${server.port}/`;
     return {
       url: adresse + (leer ? '#code=' + code : ''),
       sichern: async (ziel) => sicherSchreiben(ziel, await db.sichern()),
@@ -75,7 +77,7 @@ export async function desktopStarten({ ordner, oberflaeche, port }: { ordner: st
         await db.q("INSERT INTO einladung (token_hash, art, firma_id, nutzer_id, erstellt_von, laeuft_ab) VALUES ($1, 'passwort', $2, $3, $3, now() + interval '1 hour')", [pruefsumme(token), n.firma_id, n.id]);
         return `${adresse}#einladung=${token}`;
       },
-      async beenden() { await Promise.race([server.beenden(), new Promise((ok) => setTimeout(ok, 1500))]); await db.ende(); },
+      async beenden() { telemetrie?.beenden(); await Promise.race([server.beenden(), new Promise((ok) => setTimeout(ok, 1500))]); await db.ende(); },
     };
   } catch (e) { await db.ende().catch(() => {}); throw e; }
 }

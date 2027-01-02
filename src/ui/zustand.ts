@@ -24,9 +24,7 @@ export type Werkzeug =
   'netz' | 'kanal' | 'select' | 'room' | 'wall' | 'name' | 'scale' | 'door' | 'window' | 'socket' | 'switch' | 'lamp' | 'big' | 'board' | 'sub' | 'dose' | 'schalt' | 'cable' | 'steig' | 'wanne' | 'dusche' | 'becken' | 'ofen' | 'aussen' | 'erd';
 
 /** Angemeldeter Nutzer; im Browser-Modus gibt es nur den Namen */
-export interface Konto { id?: string; name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string; pruefer?: boolean; qualifikation?: string; zweitfaktor?: boolean; frist?: Frist }
-/** Nutzungszeitraum der Firma, nur auf gehosteten Servern */
-export interface Frist { bis: string | null; probe: boolean; loeschenAm: string | null; nurLesen: boolean }
+export interface Konto { id?: string; name: string; email?: string; rolle?: 'admin' | 'meister' | 'mitarbeiter'; betreiber?: boolean; firma?: string; pruefer?: boolean; qualifikation?: string; zweitfaktor?: boolean }
 
 export type Ziehen =
   | { k: 'room' | 'wall'; p: Punkt; q: Punkt }

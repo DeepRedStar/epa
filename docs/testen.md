@@ -18,7 +18,7 @@ Danke, dass Sie sich Zeit nehmen. Es braucht keine Installation und kein Konto.
 
 „Rückmeldung geben“ steht auf der Startseite und in jedem Schritt unten. Sie können den Text kopieren und dort einfügen, wo Sie von der App
 gelesen haben, oder ihn mit einem GitHub-Konto direkt melden. Mitgegeben werden nur Version, Browser, System und der aktuelle Schritt.
-Die App sendet nichts von selbst.
+Demo und Browser-App senden nichts von selbst. Auf einem eigenen Server und im Windows-Programm gibt es [Telemetrie](telemetrie.md) nur mit Ihrer Zustimmung.
 
 ## Projekte behalten
 

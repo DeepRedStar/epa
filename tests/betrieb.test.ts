@@ -7,9 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiErstellen, type ApiOptionen } from '../server/api';
 import { schemaAktualisieren, type Datenbank } from '../server/datenbank';
 import { kettePruefen } from '../server/dokumente';
-import { faelligeLoeschen } from '../server/firma';
 import { ausPglite } from '../server/lokal';
 import { ablageLesen, entschluesseln, NICHT_GESICHERT, sicherungPruefen, sicherungSchreiben, sicherungStarten, sicherungZurueck, TABELLEN, verschluesseln, type SicherungsStand } from '../server/sicherung';
+import { empfaengerLesen, fehlerBereinigen, telemetrieStarten } from '../server/telemetrie';
 import { base32, einmalcode, zaehlerJetzt } from '../server/zweitfaktor';
 import { offeneAnschliessen } from '../src/modell/anschliessen';
 import { beispielProjekt } from '../src/modell/projekt';
@@ -23,8 +23,8 @@ const briefe: { an: string; betreff: string; text: string }[] = [], ordner = mkd
 const neueDb = async () => { const d = ausPglite(new PGlite()); await schemaAktualisieren(d); return d; };
 let db: Datenbank, app: ReturnType<typeof apiErstellen>, lage: SicherungsStand['lage'] = 'ok', ip = 0;
 const optionen = (): ApiOptionen => ({
-  version: '0.45.0', einrichtungscode: 'geheim', adresse: () => `10.0.0.${ip}`, regeln: () => regeln, probeTage: 30,
-  post: { senden: async (an, betreff, text) => { briefe.push({ an, betreff, text }); }, url: 'https://app.test', registrierung: true },
+  version: '0.45.0', einrichtungscode: 'geheim', adresse: () => `10.0.0.${ip}`, regeln: () => regeln,
+  post: { senden: async (an, betreff, text) => { briefe.push({ an, betreff, text }); }, url: 'https://app.test' },
   sicherung: { stand: async () => ({ lage, laeuft: false, zweiterOrt: false, behalten: 30 }), jetzt: async () => {} },
 });
 class Besucher {
@@ -38,64 +38,19 @@ class Besucher {
     return { status: r.status, d: (await r.json()) as any };
   }
 }
-const chef = new Besucher(), kunde = new Besucher(), azubi = new Besucher();
+const kim = new Besucher(), azubi = new Besucher();
 let firma = '', projekt = '';
-const inTagen = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10);
-const setzen = (d: object) => chef.ruf('PATCH', '/firmen/' + firma, d);
 
 beforeAll(async () => {
   db = await neueDb();
   app = apiErstellen(db, optionen());
-  await chef.ruf('POST', '/einrichten', { code: 'geheim', firma: 'Hoster', name: 'Chef', email: 'chef@test.de', passwort: PW });
-  const { d } = await chef.ruf('POST', '/einladungen', { art: 'firma' });
-  await kunde.ruf('POST', '/einladung/annehmen', { token: d.token, firma: 'Elektro Kunde', name: 'Kim', email: 'kim@test.de', passwort: PW });
-  const e = (await kunde.ruf('POST', '/einladungen', { rolle: 'mitarbeiter' })).d;
+  await kim.ruf('POST', '/einrichten', { code: 'geheim', firma: 'Elektro Kunde', name: 'Kim', email: 'kim@test.de', passwort: PW });
+  const e = (await kim.ruf('POST', '/einladungen', { rolle: 'mitarbeiter' })).d;
   await azubi.ruf('POST', '/einladung/annehmen', { token: e.token, name: 'Azubi', email: 'azubi@test.de', passwort: PW });
-  firma = (await chef.ruf('GET', '/firmen')).d.find((f: any) => !f.eigene).id;
-  projekt = (await kunde.ruf('POST', '/projekte', { daten: { ...beispielProjekt(), name: 'Haus/Müller: "1"' }, schritt: 'devices' })).d.id;
+  firma = (await db.q('SELECT id FROM firma'))[0].id;
+  projekt = (await kim.ruf('POST', '/projekte', { daten: { ...beispielProjekt(), name: 'Haus/Müller: "1"' }, schritt: 'devices' })).d.id;
 });
 afterAll(async () => { await db.ende(); rmSync(ordner, { recursive: true, force: true }); });
-
-describe('Nutzungszeitraum', () => {
-  it('neue Firmen starten mit dem Testzeitraum, die des Betreibers ist unbegrenzt', async () => {
-    const f = (await chef.ruf('GET', '/firmen')).d;
-    expect(f.find((x: any) => x.eigene)).toMatchObject({ bis: null, probe: false, nurLesen: false });
-    expect(f.find((x: any) => x.id === firma)).toMatchObject({ probe: true, nurLesen: false });
-    expect([29, 30, 31].map(inTagen)).toContain(f.find((x: any) => x.id === firma).bis);
-    expect((await kunde.ruf('GET', '/status')).d.nutzer.frist).toMatchObject({ probe: true, nurLesen: false });
-    expect((await chef.ruf('GET', '/status')).d.nutzer.frist).toBeUndefined();
-  });
-  it('setzt nur der Betreiber, und nicht für sich selbst', async () => {
-    expect((await kunde.ruf('PATCH', '/firmen/' + firma, { bis: '2099-01-01' })).status).toBe(403);
-    expect((await chef.ruf('PATCH', '/firmen/' + (await chef.ruf('GET', '/firmen')).d.find((f: any) => f.eigene).id, { bis: '2020-01-01' })).status).toBe(409);
-    for (const bis of ['2026-02-30', '31.12.2026', 5]) expect((await setzen({ bis })).status).toBe(400);
-    expect((await setzen({ speicherMb: 0 })).status).toBe(400);
-  });
-  it('danach bleibt Lesen und Mitnehmen, aber kein Ändern', async () => {
-    expect((await setzen({ bis: inTagen(-2), probe: false })).status).toBe(200);
-    expect((await kunde.ruf('GET', '/status')).d.nutzer.frist.nurLesen).toBe(true);
-    expect((await kunde.ruf('GET', '/projekte/' + projekt)).d.bearbeiten).toBe(false);
-    for (const [m, p, d] of [['POST', '/projekte', { daten: beispielProjekt() }], ['PUT', '/projekte/' + projekt, { daten: beispielProjekt(), version: 1, fenster: FENSTER }], ['DELETE', '/projekte/' + projekt], ['POST', '/einladungen', { rolle: 'admin' }], ['PUT', '/firma', { telefon: '1' }], ['PUT', `/projekte/${projekt}/vorlagen/a`, foto]] as const) {
-      const r = await kunde.ruf(m, p, d);
-      expect([p, r.status]).toEqual([p, 402]);
-    }
-    expect((await kunde.ruf('POST', `/projekte/${projekt}/sperre`, { art: 'holen', fenster: FENSTER })).d).toMatchObject({ meine: false, bearbeiten: false });
-    const zip = await kunde.roh('GET', '/firma/daten.zip');
-    expect(zip.status).toBe(200);
-    expect((await kunde.ruf('GET', '/firma/daten.zip')).status).toBe(429); // nur einer gleichzeitig
-    await zip.body!.cancel();
-    expect((await kunde.ruf('POST', '/ich/passwort', { alt: PW, neu: PW })).status).toBe(200);
-  });
-  it('nach der Verlängerung geht es weiter, Sperren lässt den Zeitraum stehen', async () => {
-    await setzen({ bis: inTagen(400) });
-    await setzen({ gesperrt: true });
-    await setzen({ gesperrt: false });
-    expect((await chef.ruf('GET', '/firmen')).d.find((x: any) => x.id === firma)).toMatchObject({ bis: inTagen(400), probe: false, gesperrt: false });
-    expect((await kunde.ruf('POST', `/projekte/${projekt}/sperre`, { art: 'holen', fenster: FENSTER })).d.meine).toBe(true);
-    await setzen({ bis: null });
-    expect((await kunde.ruf('GET', '/status')).d.nutzer.frist).toBeUndefined();
-  });
-});
 
 describe('Zweiter Faktor', () => {
   let geheimnis = '', codes: string[] = [];
@@ -104,14 +59,14 @@ describe('Zweiter Faktor', () => {
     expect([59, 1111111109, 1234567890].map((t) => einmalcode(g, Math.floor(t / 30)))).toEqual(['287082', '081804', '005924']);
   });
   it('lässt sich nur mit Passwort und passendem Code einschalten', async () => {
-    expect((await kunde.ruf('POST', '/ich/zweitfaktor', { passwort: 'falsch' })).status).toBe(403);
-    const r = await kunde.ruf('POST', '/ich/zweitfaktor', { passwort: PW });
+    expect((await kim.ruf('POST', '/ich/zweitfaktor', { passwort: 'falsch' })).status).toBe(403);
+    const r = await kim.ruf('POST', '/ich/zweitfaktor', { passwort: PW });
     geheimnis = r.d.geheimnis;
     expect(r.d.adresse).toContain('secret=' + geheimnis);
-    expect((await kunde.ruf('POST', '/ich/zweitfaktor/ein', { code: '000' })).status).toBe(400);
-    codes = (await kunde.ruf('POST', '/ich/zweitfaktor/ein', { code: einmalcode(geheimnis, zaehlerJetzt() - 1) })).d.ersatzcodes;
+    expect((await kim.ruf('POST', '/ich/zweitfaktor/ein', { code: '000' })).status).toBe(400);
+    codes = (await kim.ruf('POST', '/ich/zweitfaktor/ein', { code: einmalcode(geheimnis, zaehlerJetzt() - 1) })).d.ersatzcodes;
     expect(codes).toHaveLength(10);
-    expect((await kunde.ruf('GET', '/status')).d.nutzer.zweitfaktor).toBe(true);
+    expect((await kim.ruf('GET', '/status')).d.nutzer.zweitfaktor).toBe(true);
     expect(JSON.stringify(await db.q('SELECT * FROM zweitfaktor_code'))).not.toContain(codes[0].replace('-', ''));
   });
   it('fragt beim Anmelden nach dem Code, jeder gilt nur einmal', async () => {
@@ -128,23 +83,23 @@ describe('Zweiter Faktor', () => {
   });
   it('ein Passwort-Link umgeht ihn nicht', async () => {
     ip = 2;
-    const id = (await kunde.ruf('GET', '/status')).d.nutzer.id, { token } = (await kunde.ruf('POST', `/nutzer/${id}/passwortlink`, {})).d, b = new Besucher();
+    const id = (await kim.ruf('GET', '/status')).d.nutzer.id, { token } = (await kim.ruf('POST', `/nutzer/${id}/passwortlink`, {})).d, b = new Besucher();
     expect((await b.ruf('POST', '/einladung/pruefen', { token })).d.zweitfaktor).toBe(true);
     expect((await b.ruf('POST', '/einladung/annehmen', { token, passwort: PW })).status).toBe(403);
     expect((await b.ruf('POST', '/einladung/annehmen', { token, passwort: PW, code: codes[2] })).status).toBe(200);
-    kunde.keks = b.keks;
+    kim.keks = b.keks;
   });
   it('Ausschalten braucht Passwort und Code, ein Admin darf es nur für andere', async () => {
-    const id = (await kunde.ruf('GET', '/status')).d.nutzer.id;
-    expect((await kunde.ruf('PATCH', '/nutzer/' + id, { zweitfaktorAus: true })).status).toBe(409);
-    expect((await kunde.ruf('POST', '/ich/zweitfaktor/aus', { passwort: PW, code: '111' })).status).toBe(403);
-    expect((await kunde.ruf('POST', '/ich/zweitfaktor/aus', { passwort: PW, code: codes[3] })).status).toBe(200);
+    const id = (await kim.ruf('GET', '/status')).d.nutzer.id;
+    expect((await kim.ruf('PATCH', '/nutzer/' + id, { zweitfaktorAus: true })).status).toBe(409);
+    expect((await kim.ruf('POST', '/ich/zweitfaktor/aus', { passwort: PW, code: '111' })).status).toBe(403);
+    expect((await kim.ruf('POST', '/ich/zweitfaktor/aus', { passwort: PW, code: codes[3] })).status).toBe(200);
     expect(await db.q('SELECT 1 FROM zweitfaktor_code')).toHaveLength(0);
     const g = (await azubi.ruf('POST', '/ich/zweitfaktor', { passwort: PW })).d.geheimnis;
     await azubi.ruf('POST', '/ich/zweitfaktor/ein', { code: einmalcode(g, zaehlerJetzt()) });
-    const a = (await kunde.ruf('GET', '/firma')).d.nutzer.find((n: any) => n.name === 'Azubi');
+    const a = (await kim.ruf('GET', '/firma')).d.nutzer.find((n: any) => n.name === 'Azubi');
     expect(a.zweitfaktor).toBe(true);
-    expect((await kunde.ruf('PATCH', '/nutzer/' + a.id, { zweitfaktorAus: true })).status).toBe(200);
+    expect((await kim.ruf('PATCH', '/nutzer/' + a.id, { zweitfaktorAus: true })).status).toBe(200);
     expect((await new Besucher().ruf('POST', '/anmelden', { email: 'azubi@test.de', passwort: PW })).d).toEqual({ ok: true });
   });
 });
@@ -156,34 +111,34 @@ function zipLesen(b: Buffer) {
   return r;
 }
 
-describe('Firma mitnehmen und löschen', () => {
+describe('Daten der Firma', () => {
   const dokument = async () => {
     const S = beispielProjekt();
     offeneAnschliessen(S);
     S.name = 'Haus/Müller: "1"';
     S.geschosse[0].bg = { id: 'plan1', k: 'img', w: 10, h: 10, s: 1, on: true, off: [] };
     const x = fertigesProtokoll(S, regeln);
-    const { version } = (await kunde.ruf('GET', '/projekte/' + projekt)).d, r = await kunde.ruf('PUT', '/projekte/' + projekt, { daten: S, schritt: 'protokolle', version, fenster: FENSTER });
+    const { version } = (await kim.ruf('GET', '/projekte/' + projekt)).d, r = await kim.ruf('PUT', '/projekte/' + projekt, { daten: S, schritt: 'protokolle', version, fenster: FENSTER });
     expect(r.status).toBe(200);
-    const d = await kunde.ruf('POST', `/projekte/${projekt}/dokumente`, { protokoll: x.id, version: r.d.version, fenster: FENSTER });
+    const d = await kim.ruf('POST', `/projekte/${projekt}/dokumente`, { protokoll: x.id, version: r.d.version, fenster: FENSTER });
     expect(d).toMatchObject({ status: 200 });
   };
-  it('der Platz je Firma zählt auch abgeschlossene Dokumente und lässt sich einzeln begrenzen', async () => {
-    const ich = (await kunde.ruf('GET', '/status')).d.nutzer.id;
-    await kunde.ruf('PATCH', '/nutzer/' + ich, { pruefer: true, qualifikation: 'Meister' });
+  it('der Platz zählt auch abgeschlossene Dokumente und lässt sich begrenzen', async () => {
+    const ich = (await kim.ruf('GET', '/status')).d.nutzer.id;
+    await kim.ruf('PATCH', '/nutzer/' + ich, { pruefer: true, qualifikation: 'Meister' });
     await dokument();
-    expect((await kunde.ruf('PUT', `/projekte/${projekt}/vorlagen/plan1`, foto)).status).toBe(200);
-    const { belegt } = (await kunde.ruf('GET', '/firma')).d.stand;
+    expect((await kim.ruf('PUT', `/projekte/${projekt}/vorlagen/plan1`, foto)).status).toBe(200);
+    const { belegt } = (await kim.ruf('GET', '/firma')).d.stand;
     expect(belegt).toBeGreaterThan(10_000);
     await db.q('UPDATE vorlage SET groesse = 2000000');
-    await setzen({ speicherMb: 1 });
-    expect((await kunde.ruf('PUT', `/projekte/${projekt}/vorlagen/b`, foto)).d.fehler).toContain('1 MB');
-    expect((await kunde.ruf('PUT', `/projekte/${projekt}/vorlagen/plan1`, foto)).status).toBe(200); // kleiner werden geht immer
-    await setzen({ speicherMb: null });
+    app = apiErstellen(db, { ...optionen(), speicherMb: 1 });
+    expect((await kim.ruf('PUT', `/projekte/${projekt}/vorlagen/b`, foto)).d.fehler).toContain('1 MB');
+    expect((await kim.ruf('PUT', `/projekte/${projekt}/vorlagen/plan1`, foto)).status).toBe(200); // kleiner werden geht immer
+    app = apiErstellen(db, optionen());
   });
   it('das Archiv enthält alles und lässt sich wieder öffnen', async () => {
     expect((await azubi.ruf('GET', '/firma/daten.zip')).status).toBe(403);
-    const d = zipLesen(Buffer.from(await (await kunde.roh('GET', '/firma/daten.zip')).arrayBuffer())), namen = Object.keys(d);
+    const d = zipLesen(Buffer.from(await (await kim.roh('GET', '/firma/daten.zip')).arrayBuffer())), namen = Object.keys(d);
     const p = namen.filter((n) => n.startsWith('projekte/'));
     expect(p).toEqual(['projekte/001 Haus Müller 1.elektroplan.json']);
     const gelesen = projektdateiLesen(d[p[0]].toString(), '0.45.0', (i) => 'neu' + i);
@@ -192,35 +147,12 @@ describe('Firma mitnehmen und löschen', () => {
     const f = d['firma.json'].toString();
     expect(JSON.parse(f).nutzer).toHaveLength(2);
     expect(f).not.toMatch(/scrypt1|passwort|zf_/);
-    expect(f).not.toContain('Hoster');
+    const zip = await kim.roh('GET', '/firma/daten.zip');
+    expect((await kim.ruf('GET', '/firma/daten.zip')).status).toBe(429); // nur einer gleichzeitig
+    await zip.body!.cancel();
   });
-  it('löschen erst nach dem Mitnehmen, mit Passwort und Namen, und es lässt sich zurücknehmen', async () => {
-    await dokument();
-    const weg = (d: object) => kunde.ruf('POST', '/firma/loeschen', { passwort: PW, name: 'Elektro Kunde', ...d });
-    expect((await weg({ passwort: 'x' })).status).toBe(403);
-    expect((await weg({ name: 'Hoster' })).status).toBe(400);
-    expect((await weg({})).d.fehler).toContain('mitgenommen');
-    await (await kunde.roh('GET', '/firma/daten.zip')).arrayBuffer();
-    expect((await weg({})).status).toBe(200);
-    expect((await weg({})).status).toBe(409);
-    expect(briefe.at(-1)).toMatchObject({ an: 'kim@test.de', betreff: 'Ihre Firma wird gelöscht' });
-    expect((await kunde.ruf('POST', '/projekte', { daten: beispielProjekt() })).status).toBe(402);
-    expect(await faelligeLoeschen(db)).toBe(0);
-    expect((await kunde.ruf('DELETE', '/firma/loeschen')).status).toBe(200);
-    expect((await chef.ruf('POST', '/firma/loeschen', { passwort: PW, name: 'Hoster' })).status).toBe(409);
-  });
-  it('vor Ablauf der Wartezeit verhindert die Datenbank das Löschen weiterhin', async () => {
+  it('abgeschlossene Dokumente lassen sich nicht löschen', async () => {
     for (const t of ['dokument', 'kette']) await expect(db.q(`DELETE FROM ${t} WHERE firma_id = $1`, [firma])).rejects.toThrow('Abgeschlossene');
-  });
-  it('der Betreiber kann eine Firma löschen, die Firma kann das nicht aufheben', async () => {
-    const { d } = await chef.ruf('POST', '/einladungen', { art: 'firma' }), b = new Besucher();
-    await b.ruf('POST', '/einladung/annehmen', { token: d.token, firma: 'Zweite', name: 'Z', email: 'z@test.de', passwort: PW });
-    const id = (await chef.ruf('GET', '/firmen')).d.find((f: any) => f.name === 'Zweite').id;
-    expect((await b.ruf('POST', `/firmen/${firma}/loeschen`, { passwort: PW, name: 'Elektro Kunde' })).status).toBe(403);
-    expect((await chef.ruf('POST', `/firmen/${id}/loeschen`, { passwort: PW, name: 'Zweite' })).status).toBe(200);
-    expect((await b.ruf('DELETE', '/firma/loeschen')).status).toBe(409);
-    expect((await chef.ruf('DELETE', `/firmen/${id}/loeschen`)).status).toBe(200);
-    expect((await b.ruf('GET', '/status')).d.nutzer.frist.loeschenAm).toBeNull();
   });
 });
 
@@ -243,7 +175,7 @@ describe('Sicherung', { timeout: 30_000 }, () => {
   });
   it('spielt denselben Stand in eine leere Datenbank zurück, Dokumentenkette inbegriffen', async () => {
     const s = await sicherungSchreiben(db, datei, SCHLUESSEL, '0.45.0');
-    expect(s.zeilen).toBeGreaterThan(10);
+    expect(s.zeilen).toBeGreaterThan(5);
     expect(readFileSync(datei).includes('Elektro Kunde')).toBe(false);
     await expect(sicherungPruefen(datei, SCHLUESSEL + '!')).rejects.toThrow('Schlüssel');
     const ziel = await neueDb();
@@ -256,8 +188,8 @@ describe('Sicherung', { timeout: 30_000 }, () => {
     await expect(ziel.q('DELETE FROM kette')).rejects.toThrow('Abgeschlossene');
     await expect(sicherungZurueck(ziel, datei, SCHLUESSEL)).rejects.toThrow('--ersetzen');
     const r = await sicherungZurueck(ziel, datei, SCHLUESSEL, true);
-    expect((await ziel.q(`SELECT count(*)::int AS n FROM ${r.vorher}.nutzer`))[0].n).toBe(4);
-    expect((await ziel.q('SELECT count(*)::int AS n FROM nutzer'))[0].n).toBe(4);
+    expect((await ziel.q(`SELECT count(*)::int AS n FROM ${r.vorher}.nutzer`))[0].n).toBe(2);
+    expect((await ziel.q('SELECT count(*)::int AS n FROM nutzer'))[0].n).toBe(2);
     await ziel.ende();
   });
   it('eine beschädigte Datei ändert nichts', async () => {
@@ -320,20 +252,70 @@ describe('Überwachung', () => {
     lage = 'fehlt';
     expect((await b.ruf('GET', '/gesund')).status).toBe(503);
     lage = 'ok';
-    expect((await kunde.ruf('GET', '/betrieb')).status).toBe(403);
-    expect((await chef.ruf('GET', '/betrieb')).d).toMatchObject({ firmen: 3, probeTage: 30, sicherung: { lage: 'ok' } });
+    expect((await azubi.ruf('GET', '/betrieb')).status).toBe(403);
+    expect((await kim.ruf('GET', '/betrieb')).d).toMatchObject({ nutzer: 2, sicherung: { lage: 'ok' }, telemetrie: null });
   });
 });
 
-it('löscht nach der Wartezeit alles und behält nur einen Beleg ohne Namen', async () => {
-  await (await kunde.roh('GET', '/firma/daten.zip')).arrayBuffer();
-  await kunde.ruf('POST', '/firma/loeschen', { passwort: PW, name: 'Elektro Kunde' });
-  await db.q("UPDATE firma SET loeschen_am = loeschen_am - 30 WHERE id = $1", [firma]);
-  expect(await faelligeLoeschen(db)).toBe(1);
-  expect((await kunde.ruf('GET', '/projekte')).status).toBe(401);
-  for (const t of ['dokument', 'dokument_foto', 'kette', 'projekt', 'vorlage']) expect([t, await db.q(`SELECT 1 FROM ${t}`)]).toEqual([t, []]);
-  expect((await chef.ruf('GET', '/firmen')).d).toHaveLength(2);
-  const [l] = await db.q('SELECT * FROM loeschung');
-  expect(l).toMatchObject({ firma_id: firma, dokumente: 2 });
-  expect(JSON.stringify(l)).not.toContain('Kunde');
+describe('Telemetrie', () => {
+  const gesendet: { adresse: string; inhalt: any; text: string }[] = [];
+  let t: ReturnType<typeof telemetrieStarten>, antwort = 200;
+  const aelter = () => db.q(`UPDATE betrieb SET wert = wert || '{"seit":"2026-01-01T00:00:00Z","versuch":"2026-01-01T00:00:00Z"}' WHERE k = 'telemetrie'`);
+  beforeAll(() => {
+    t = telemetrieStarten(db, { empfaenger: 'https://empfang.test/v1', version: '0.45.0', art: 'docker', holen: (async (adresse: string, o: RequestInit) => { gesendet.push({ adresse, text: o.body as string, inhalt: JSON.parse(o.body as string) }); return new Response('', { status: antwort }); }) as never });
+    app = apiErstellen(db, { ...optionen(), telemetrie: t });
+  });
+  afterAll(() => t.beenden());
+  const STAPEL = 'TypeError: Kunde Müller, Musterweg 1\n    at a (https://plan.elektro-kunde.de/assets/index-Ab12.js:10:200)\n    at https://plan.elektro-kunde.de/assets/index-Ab12.js:3:4';
+
+  it('ist ohne Empfänger aus und nimmt nur verschlüsselte Adressen', () => {
+    expect(empfaengerLesen('')).toBeUndefined();
+    expect(empfaengerLesen('aus')).toBeUndefined();
+    expect(empfaengerLesen('https://a.test/x')).toBe('https://a.test/x');
+    for (const a of ['http://a.test', 'https://u:p@a.test']) expect(() => empfaengerLesen(a)).toThrow('https');
+  });
+  it('sendet und sammelt ohne Zustimmung nichts', async () => {
+    expect((await kim.ruf('GET', '/status')).d.telemetrie).toBeNull();
+    expect((await new Besucher().ruf('GET', '/status')).d).not.toHaveProperty('telemetrie');
+    await kim.ruf('POST', '/fehler', { art: 'TypeError', stapel: STAPEL });
+    await t.senden();
+    expect((await azubi.ruf('POST', '/betrieb/telemetrie', { ja: true })).status).toBe(403);
+    await kim.ruf('POST', '/betrieb/telemetrie', { ja: false });
+    await aelter();
+    expect(await t.senden()).toBe(false);
+    expect(gesendet).toEqual([]);
+    expect((await t.stand()).naechste).toMatchObject({ fehler: [] });
+  });
+  it('sendet mit Zustimmung höchstens einmal am Tag genau das Angezeigte', async () => {
+    await kim.ruf('POST', '/betrieb/telemetrie', { ja: true });
+    for (let i = 0; i < 2; i++) await azubi.ruf('POST', '/fehler', { art: 'TypeError', stapel: STAPEL });
+    expect(await t.senden()).toBe(false); // die erste Stunde bleibt Zeit zum Umentscheiden
+    await aelter();
+    const { naechste } = (await kim.ruf('GET', '/betrieb')).d.telemetrie;
+    expect(await t.senden()).toBe(true);
+    expect(await t.senden()).toBe(false);
+    expect(gesendet).toHaveLength(1);
+    expect(gesendet[0].inhalt).toEqual(naechste);
+    expect(naechste).toEqual({ format: 1, kennung: expect.stringMatching(/^[0-9a-f-]{36}$/), version: '0.45.0', art: 'docker', nutzer: '2 bis 5', projekte: '1 bis 10', fehler: [{ art: 'TypeError', stelle: 'index-Ab12.js:10:200 < index-Ab12.js:3:4', anzahl: 2 }] });
+    expect(gesendet[0].text).not.toMatch(/Kunde|Müller|test\.de|Kim|Haus/);
+    expect((await t.stand()).naechste).toMatchObject({ fehler: [] });
+  });
+  it('wiederholt nicht, wenn der Empfänger ablehnt, und vergisst beim Abschalten die Kennung', async () => {
+    antwort = 500;
+    await aelter();
+    expect(await t.senden()).toBe(false);
+    expect(await t.senden()).toBe(false);
+    expect(gesendet).toHaveLength(2);
+    const alt = (await t.stand()).kennung;
+    await kim.ruf('POST', '/betrieb/telemetrie', { ja: false });
+    expect(JSON.stringify(await db.q('SELECT * FROM betrieb'))).not.toContain(alt);
+    await kim.ruf('POST', '/betrieb/telemetrie', { ja: true });
+    expect((await t.stand()).kennung).not.toBe(alt);
+  });
+  it('behält von Fehlern nur Stellen aus dem Programm', () => {
+    expect(fehlerBereinigen('SyntaxError', "x\n    at f (file:///app/dist-server/index.js:5:6)\n    at g (/home/kim/Kunde Müller/app.js:1:1)")).toEqual({ art: 'SyntaxError', stelle: 'index.js:5:6' });
+    expect(fehlerBereinigen('Frau Müller', 'f@https://a.test/assets/b-1.js:1:2')).toEqual({ art: 'Error', stelle: 'b-1.js:1:2' });
+    expect(fehlerBereinigen('TypeError', 'ohne Stelle, Kunde Müller')).toBeUndefined();
+    expect(fehlerBereinigen({}, 5)).toBeUndefined();
+  });
 });

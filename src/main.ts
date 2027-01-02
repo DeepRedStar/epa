@@ -12,7 +12,7 @@ import { ansichtAusrichten, ansichtBauen, ansichtGroesse, ansichtStarten } from 
 import { netz } from './ui/ablage';
 import { belegseite } from './ui/beleg';
 import { $ } from './ui/hilfen';
-import { kontoHoerer, kontoStarten } from './ui/konto';
+import { fehlerHoerer, kontoHoerer, kontoStarten } from './ui/konto';
 import { kundenansicht } from './ui/kunde';
 import { planStarten, planZeichnen, vorlageZeichnen } from './ui/plan';
 import { auswahlLoeschen, seitenleiste, seitenleisteStarten } from './ui/seitenleiste';
@@ -94,6 +94,7 @@ try { ansichtStarten(); } catch {
 }
 ansichtWaehlen(z.view);
 kontoHoerer();
+fehlerHoerer();
 // Links im selben Tab: neu starten, damit nichts vom vorherigen Inhalt übrig bleibt
 addEventListener('hashchange', () => { if (/^#(plan|version|einladung|beleg)=/.test(location.hash)) location.reload(); });
 if (await belegseite() || await kundenansicht()) { /* eigenständige Seite */ }

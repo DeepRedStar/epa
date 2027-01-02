@@ -1,14 +1,10 @@
-/** Eine Firma als Ganzes: belegter Platz, alle Daten mitnehmen, endgültig löschen. */
+/** Die Firma als Ganzes: belegter Platz und alle Daten zum Mitnehmen. */
 import { dateienVon, ENDUNG, projektdateiSchreiben } from '../src/modell/projektdatei';
 import type { Projekt } from '../src/modell/typen';
 import type { ZipDatei } from '../src/rechnen/zip';
-import { HEUTE, type Abfrage, type Datenbank } from './datenbank';
+import type { Abfrage } from './datenbank';
 import { archivDateien } from './dokumente';
 
-/** Tage zwischen Auftrag und endgültigem Löschen. Bis dahin lässt es sich zurücknehmen. */
-export const LOESCHFRIST_TAGE = 30;
-/** Nach Ablauf des Zeitraums und vor dem Löschen bleibt alles lesbar, aber nichts ist mehr zu ändern. `f` ist die Firma. */
-export const NUR_LESEN = `(coalesce(f.frist_bis < ${HEUTE}, false) OR f.loeschen_am IS NOT NULL)`;
 /** Pläne, Fotos und abgeschlossene Dokumente in Byte. `f` ist die Firma. */
 export const BELEGT = `((SELECT coalesce(sum(v.groesse), 0) FROM vorlage v JOIN projekt p ON p.id = v.projekt_id WHERE p.firma_id = f.id)
   + (SELECT coalesce(sum(octet_length(d.inhalt)), 0) FROM dokument d WHERE d.firma_id = f.id)
@@ -55,20 +51,4 @@ export async function* firmaDateien(a: Abfrage, firma: string, version: string):
     }
   }
   if ((await alle('SELECT 1 FROM dokument WHERE firma_id = $1 LIMIT 1')).length) for await (const d of archivDateien(a, firma, null)) yield { ...d, name: 'abgeschlossen/' + d.name };
-}
-
-/** Löscht Firmen, deren Wartezeit vorbei ist. Übrig bleibt nur ein Eintrag ohne Namen, der das Löschen belegt. */
-export async function faelligeLoeschen(db: Datenbank) {
-  const faellig = await db.q(`SELECT f.id FROM firma f WHERE f.loeschen_am <= ${HEUTE} AND NOT EXISTS (SELECT 1 FROM nutzer n WHERE n.firma_id = f.id AND n.betreiber)`);
-  for (const { id } of faellig) {
-    await db.tx(async (a) => {
-      if (!(await a.q(`SELECT 1 FROM firma WHERE id = $1 AND loeschen_am <= ${HEUTE} FOR UPDATE`, [id])).length) return;
-      const k = (await a.q('SELECT summe FROM kette WHERE firma_id = $1 ORDER BY nr DESC LIMIT 1', [id]))[0], n = (await a.q('SELECT count(*)::int AS n FROM dokument WHERE firma_id = $1', [id]))[0].n;
-      await a.q('DELETE FROM dokument_foto WHERE dokument_id IN (SELECT id FROM dokument WHERE firma_id = $1)', [id]);
-      for (const t of ['zeitstempel', 'kette', 'dokument', 'regelfassung', 'regelentwurf', 'projekt']) await a.q(`DELETE FROM ${t} WHERE firma_id = $1`, [id]);
-      await a.q('DELETE FROM firma WHERE id = $1', [id]);
-      await a.q('INSERT INTO loeschung (firma_id, dokumente, kette_stand) VALUES ($1, $2, $3) ON CONFLICT (firma_id) DO UPDATE SET zeit = now()', [id, n, k?.summe ?? null]);
-    });
-  }
-  return faellig.length;
 }

@@ -6,22 +6,21 @@ import { fileURLToPath } from 'node:url';
 import { schemaAktualisieren, verbinden } from './datenbank';
 import { neuerSchluessel } from './geheimnis';
 import { postErstellen } from './post';
-import { faelligeLoeschen } from './firma';
 import { ablageLesen, sicherungPruefen, sicherungStarten, sicherungZurueck } from './sicherung';
 import { serverStarten } from './start';
+import { empfaengerLesen, telemetrieStarten } from './telemetrie';
 import { zweitfaktorAus } from './zweitfaktor';
 
-const { DATABASE_URL, PORT = '8080', EINRICHTUNGSCODE, SMTP_URL, MAIL_ABSENDER, APP_URL, REGISTRIERUNG, HINTER_PROXY, IMPRESSUM_URL, DATENSCHUTZ_URL, SPEICHER_JE_FIRMA_MB, ZEITSTEMPEL_URL, PROBE_TAGE,
+const { DATABASE_URL, PORT = '8080', EINRICHTUNGSCODE, SMTP_URL, MAIL_ABSENDER, APP_URL, HINTER_PROXY, IMPRESSUM_URL, DATENSCHUTZ_URL, SPEICHER_JE_FIRMA_MB, ZEITSTEMPEL_URL, TELEMETRIE_URL,
   SICHERUNG_SCHLUESSEL, SICHERUNG_ORDNER = '/sicherung', SICHERUNG_BEHALTEN, SICHERUNG_WEBDAV_URL } = process.env;
 const oberflaeche = process.env.OBERFLAECHE || fileURLToPath(new URL('../dist', import.meta.url));
 /** E-Mail braucht alle drei Angaben; fehlt eine, bleibt es bei Einladungslinks. */
 function postLesen() {
-  const offen = REGISTRIERUNG === 'offen';
   if (!SMTP_URL || !MAIL_ABSENDER || !APP_URL) {
-    if (offen || SMTP_URL) console.error('E-Mail und offene Registrierung bleiben aus: Es fehlt SMTP_URL, MAIL_ABSENDER oder APP_URL.');
+    if (SMTP_URL) console.error('Der E-Mail-Versand bleibt aus: Es fehlt SMTP_URL, MAIL_ABSENDER oder APP_URL.');
     return undefined;
   }
-  return { senden: postErstellen(SMTP_URL, MAIL_ABSENDER), url: new URL(APP_URL).href.replace(/\/+$/, ''), registrierung: offen };
+  return { senden: postErstellen(SMTP_URL, MAIL_ABSENDER), url: new URL(APP_URL).href.replace(/\/+$/, '') };
 }
 /** Nur Webadressen, die Angaben landen als Link auf der Seite */
 const webadresse = (v?: string) => (v && /^https?:\/\//.test(v) ? v : undefined);
@@ -75,17 +74,14 @@ if (db) {
 const post = db ? postLesen() : undefined;
 const sicherung = db && schluessel ? sicherungStarten(db, {
   ordner: SICHERUNG_ORDNER, schluessel, ort, behalten: ganzeZahl(SICHERUNG_BEHALTEN), version: __VERSION__,
-  melden: async (text) => { if (post) for (const n of await db.q('SELECT email FROM nutzer WHERE betreiber AND aktiv')) await post.senden(n.email, 'Die Sicherung ist fehlgeschlagen', `Guten Tag,\n\ndie automatische Sicherung des Elektroplaners ist fehlgeschlagen:\n\n${text}\n\nEs wird stündlich neu versucht. Den Stand sehen Sie unter „Nutzer verwalten“, „Betrieb“:\n\n${post.url}/\n`); },
+  melden: async (text) => { if (post) for (const n of await db.q('SELECT email FROM nutzer WHERE rolle = \'admin\' AND aktiv AND firma_id IN (SELECT firma_id FROM nutzer WHERE betreiber)')) await post.senden(n.email, 'Die Sicherung ist fehlgeschlagen', `Guten Tag,\n\ndie automatische Sicherung des Elektroplaners ist fehlgeschlagen:\n\n${text}\n\nEs wird stündlich neu versucht. Den Stand sehen Sie unter „Nutzer verwalten“, „Betrieb“:\n\n${post.url}/\n`); },
 }) : undefined;
-if (db) {
-  const loeschen = () => void faelligeLoeschen(db).then((n) => { if (n) console.log(`Endgültig gelöschte Firmen: ${n}`); }).catch((e: Error) => console.error('Firma löschen:', e.message));
-  loeschen();
-  setInterval(loeschen, 3_600_000).unref();
-}
+const empfaenger = empfaengerLesen(TELEMETRIE_URL), telemetrie = db && empfaenger ? telemetrieStarten(db, { empfaenger, version: __VERSION__, art: 'docker' }) : undefined;
+if (db && (await db.q('SELECT count(*)::int AS n FROM firma'))[0].n > 1) console.log('In dieser Datenbank liegen mehrere Firmen aus einer früheren Version. Sie bleiben getrennt nutzbar, neue lassen sich nicht mehr anlegen.');
 const server = await serverStarten({
   db, oberflaeche, port: +PORT, einrichtungscode: code, hinterProxy: HINTER_PROXY === 'ja',
   speicherMb: Number(SPEICHER_JE_FIRMA_MB) > 0 ? Number(SPEICHER_JE_FIRMA_MB) : undefined, zeitstempel: webadresse(ZEITSTEMPEL_URL),
-  post, probeTage: ganzeZahl(PROBE_TAGE), sicherung, rechtliches: { impressum: webadresse(IMPRESSUM_URL), datenschutz: webadresse(DATENSCHUTZ_URL) },
+  post, sicherung, telemetrie, rechtliches: { impressum: webadresse(IMPRESSUM_URL), datenschutz: webadresse(DATENSCHUTZ_URL) },
 });
 console.log(`Elektroplaner ${__VERSION__} auf Port ${server.port}, ${db ? 'mit Anmeldung' : 'ohne Datenbank: Projekte bleiben im Browser'}`);
 for (const s of ['SIGINT', 'SIGTERM'] as const) process.once(s, () => { void Promise.all([server.beenden(), sicherung?.beenden()]).then(() => db?.ende()).then(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); });

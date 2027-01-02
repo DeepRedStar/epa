@@ -9,7 +9,7 @@ import { apiErstellen, type ApiOptionen } from './api';
 import type { Datenbank } from './datenbank';
 import { dateienErstellen } from './dateien';
 
-export interface StartOptionen extends Pick<ApiOptionen, 'post' | 'speicherMb' | 'probeTage' | 'sicherung' | 'lokal' | 'zeitstempel' | 'rechtliches'> {
+export interface StartOptionen extends Pick<ApiOptionen, 'post' | 'speicherMb' | 'sicherung' | 'telemetrie' | 'lokal' | 'zeitstempel' | 'rechtliches'> {
   /** Ohne Datenbank bleiben Projekte im Browser */
   db: Datenbank | null;
   /** Ordner mit der gebauten Oberfläche */

@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | [Im Browser](https://deepredstar.github.io/epa/) | alle, zum Ausprobieren | keine, auf Wunsch [als App](docs/testen.md#als-app-installieren) | Planung, Unterlagen, Protokolle als Entwurf |
 | [Windows-Programm](docs/windows.md) | einzelne Betriebe mit einem PC | Setup öffnen | dazu Konten, eigene Grenzwerte, abgeschlossene Protokolle |
-| [Mit Docker](#selbst-hosten) | Betriebe mit eigenem Server | Docker | dazu Teilen und Kundenlinks, für mehrere Personen und Geräte |
+| [Mit Docker](#selbst-hosten) | ein Betrieb mit eigenem Server | Docker | dazu Einladen, Teilen und Kundenlinks, für mehrere Personen und Geräte |
 
 Tester sind willkommen: [So können Sie helfen](docs/testen.md).
 
@@ -88,7 +88,7 @@ npm run dev
 | 35 | [Produktlager mit Selektivitätstabellen](docs/produktlager.md), [Richtwerte ohne Freigabe](docs/grenzwerte.md#richtwerte-ohne-freigabe) | fertig, Daten der Hersteller selbst laden |
 | 36 | [Übergabe an Handwerkersoftware als GAEB, Excel und CSV](docs/unterlagen.md#übergabe-an-handwerkersoftware) | fertig, Einlesen in Handwerkerprogramme noch nicht erprobt |
 | 37 | [Einpoliger Stromlaufplan der ganzen Anlage](docs/unterlagen.md#stromlaufplan-der-ganzen-anlage), [Prüfbogen für Grenzwerte](docs/grenzwerte.md#prüfbogen-auf-papier) | fertig, Darstellung noch nicht fachlich abgenommen |
-| 38 | [Hosting für andere Betriebe](docs/hosting.md), [automatische Sicherung](docs/selbst-hosten.md#automatische-sicherung), zweiter Faktor | fertig, noch ohne Probebetrieb |
+| 38 | [Automatische Sicherung, Überwachung, zweiter Faktor](docs/selbst-hosten.md#daten-sichern), [Telemetrie mit Zustimmung](docs/telemetrie.md) | fertig, Telemetrie noch ohne Empfänger |
 | offen | [Noch nicht gebaute Punkte](docs/erweiterungskonzept.md#noch-nicht-gebaut) | Konzept |
 
 Mit Server liegen Projekte zentral, ohne Anmeldung nur im Browser (localStorage). DWG-Dateien bitte als DXF speichern.
@@ -133,7 +133,7 @@ Gebäudemodelle liest die App als IFC, [Einzelheiten](docs/etappe-6.md#ifc-impor
 - [Etappe 6: Entscheidungen und Plan](docs/etappe-6.md)
 - [Windows-Programm](docs/windows.md)
 - [Selbst hosten mit Docker](docs/selbst-hosten.md)
-- [Hosting für andere Betriebe](docs/hosting.md)
+- [Telemetrie](docs/telemetrie.md)
 
 ## Lizenz
 

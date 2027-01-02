@@ -9,9 +9,6 @@ export interface Datenbank extends Abfrage {
   ende(): Promise<void>;
 }
 
-/** Der Kalendertag in Deutschland, unabhängig von der Uhr der Datenbank */
-export const HEUTE = "(now() AT TIME ZONE 'Europe/Berlin')::date";
-
 /** Jeder Eintrag läuft genau einmal. Nie ändern, nur neue anhängen. */
 const SCHRITTE: (string | string[])[] = [
   `CREATE TABLE firma (
@@ -226,10 +223,8 @@ const SCHRITTE: (string | string[])[] = [
     `CREATE TRIGGER fest BEFORE UPDATE OR DELETE ON regelfassung FOR EACH ROW EXECUTE FUNCTION fassung_fest()`,
     `CREATE TRIGGER fest_ganz BEFORE TRUNCATE ON regelfassung FOR EACH STATEMENT EXECUTE FUNCTION fassung_fest()`,
   ],
-  // 10: Nutzungszeitraum und Speicher je Firma, zweiter Faktor, Firma löschen. Die Auslöser aus 7 und 9 lassen Löschen nur zu, wenn die Wartezeit der Firma vorbei ist.
+  // 10: Zweiter Faktor, Zustand von Sicherung und Telemetrie. Ein Server gehört jetzt einem Betrieb: Offene Einladungen für weitere Firmen verfallen.
   [
-    `ALTER TABLE firma ADD COLUMN frist_bis date, ADD COLUMN probe boolean NOT NULL DEFAULT false, ADD COLUMN speicher_mb integer,
-      ADD COLUMN loeschen_am date, ADD COLUMN loeschen_von text CHECK (loeschen_von IN ('firma', 'betreiber')), ADD COLUMN mitgenommen timestamptz`,
     `ALTER TABLE nutzer ADD COLUMN zf_geheim text, ADD COLUMN zf_neu text, ADD COLUMN zf_zaehler integer NOT NULL DEFAULT 0`,
     `CREATE TABLE zweitfaktor_code (
       nutzer_id uuid NOT NULL REFERENCES nutzer(id) ON DELETE CASCADE,
@@ -237,25 +232,7 @@ const SCHRITTE: (string | string[])[] = [
       PRIMARY KEY (nutzer_id, hash)
     )`,
     `CREATE TABLE betrieb (k text PRIMARY KEY, wert jsonb NOT NULL)`,
-    `CREATE TABLE loeschung (
-      firma_id uuid PRIMARY KEY,
-      zeit timestamptz NOT NULL DEFAULT now(),
-      dokumente integer NOT NULL,
-      kette_stand text
-    )`,
-    `CREATE FUNCTION firma_faellig(f uuid) RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT EXISTS (SELECT 1 FROM firma WHERE id = f AND loeschen_am <= ${HEUTE}) $$`,
-    `CREATE OR REPLACE FUNCTION unveraenderlich() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-      IF TG_OP = 'DELETE' THEN IF firma_faellig((to_jsonb(OLD) ->> 'firma_id')::uuid) THEN RETURN OLD; END IF; END IF;
-      RAISE EXCEPTION 'Abgeschlossene Dokumente lassen sich nicht ändern oder löschen.';
-    END $$`,
-    `CREATE OR REPLACE FUNCTION foto_leeren() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-      IF (SELECT inhalt IS NULL OR firma_faellig(firma_id) FROM dokument WHERE id = OLD.dokument_id) THEN RETURN OLD; END IF;
-      RAISE EXCEPTION 'Abgeschlossene Dokumente lassen sich nicht ändern oder löschen.';
-    END $$`,
-    `CREATE OR REPLACE FUNCTION fassung_fest() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-      IF TG_OP = 'DELETE' THEN IF firma_faellig(OLD.firma_id) THEN RETURN OLD; END IF; END IF;
-      RAISE EXCEPTION 'Freigegebene Grenzwerte lassen sich nicht ändern oder löschen.';
-    END $$`,
+    `DELETE FROM einladung WHERE art = 'firma'`,
   ],
 ];
 

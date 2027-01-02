@@ -108,8 +108,7 @@ müssen die Normwerte eingetragen und mit bekannten Beispielrechnungen abgeglich
 | 2027-01-02 | Selbst hosten bleibt kostenlos und quelloffen, bezahlt wird später nur das fertige Hosting | die Einnahmen sollen die Server tragen; die AGPL erlaubt beides |
 | 2027-01-02 | Übergabe an Handwerkersoftware als GAEB X83 ohne Preise, dazu Excel und CSV | GAEB ist verbreitet; kalkuliert wird im Programm des Betriebs |
 | 2027-01-02 | Stromlaufplan der Anlage nur einpolig und immer aus der Planung erzeugt | Plan und Berechnung können so nicht auseinanderlaufen; allpolige Pläne sind Sache von Fachprogrammen |
-| 2027-01-02 | Nach Ablauf des bezahlten Zeitraums bleiben alle Daten lesbar und mitnehmbar | niemand soll seine Unterlagen verlieren, weil eine Rechnung offen ist |
-| 2027-01-02 | Fristen und Grenzen sind ohne Einstellung aus | Selbsthosten bleibt uneingeschränkt |
-| 2027-01-02 | Firma löschen entfernt nach 30 Tagen auch abgeschlossene Dokumente; vorher müssen sie heruntergeladen sein | beim Vertragsende muss der Betreiber fremde Daten löschen, aufbewahren muss sie der Betrieb. Solange die Firma besteht, bleiben Dokumente dauerhaft |
+| 2027-01-02 | Das Repo enthält die eigenständige Software für einen Betrieb je Server; Verwaltung und Abrechnung von Hosting-Kunden entstehen getrennt davon | Entscheidung des Auftraggebers; je Kunde eine eigene Installation trennt die Daten sauber. Ersetzt „mehrere Firmen je Server“ und die offene Registrierung von 2026-12-28 |
+| 2027-01-02 | Telemetrie nur nach Zustimmung eines Admins, ohne Fehlertexte und ohne Nutzung einzelner Funktionen; Empfänger außerhalb des Repos | Entscheidung des Auftraggebers; Fehlertexte können Eingaben enthalten |
 | 2027-01-02 | Eigenes Sicherungsformat mit AES-256-GCM statt `pg_dump` im Image, zweiter Ort über WebDAV | kein weiteres Programm nötig, jede Datei wird beim Schreiben geprüft; WebDAV können Nextcloud, Netzwerkspeicher und viele Anbieter |
 | 2027-01-02 | Zweiter Faktor freiwillig, mit Einmalcodes aus einer App | ohne SMS-Dienst und ohne weitere Anbieter |

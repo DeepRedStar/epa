@@ -4,21 +4,21 @@ Alle nennenswerten Änderungen an der App stehen hier, die neueste zuerst.
 
 ## 0.45.0 – 2027-01-02
 
-Hosting für andere Betriebe, automatische Sicherung, zweiter Faktor
+Ein Server je Betrieb, automatische Sicherung, zweiter Faktor, Telemetrie mit Zustimmung
 
 ### Neu
 
-- Nutzungszeitraum je Firma als Testzeitraum oder „bezahlt bis“; danach bleiben Ansehen und Herunterladen. Ohne Einstellung gibt es keine Fristen
-- Speichergrenze je Firma, eingestellt vom Betreiber
-- Alle Daten der Firma als ZIP-Archiv mit wieder einlesbaren Projektdateien
-- Firma löschen mit 30 Tagen Wartezeit, auch durch den Betreiber
 - Automatische verschlüsselte Sicherung jede Nacht, geprüft, auf Wunsch an einen zweiten Ort über WebDAV; Zurückspielen per Befehl
 - Zweiter Faktor mit Authenticator-App und Ersatzcodes
-- Seite „Betrieb“ und die Adresse `/api/gesund` für Überwachungsdienste.
+- Alle Daten des Betriebs als ZIP-Archiv mit wieder einlesbaren Projektdateien
+- Seite „Betrieb“ und die Adresse `/api/gesund` für Überwachungsdienste
+- Telemetrie, nur nach Zustimmung eines Admins: Version, grobe Größe, Fehler ohne deren Text. Ohne eingetragenen Empfänger bleibt sie aus, zurzeit gibt es keinen.
 
 ### Geändert
 
-- `SPEICHER_JE_FIRMA_MB` zählt jetzt auch abgeschlossene Dokumente und deren Fotos
+- Ein Server gehört jetzt zu einem Betrieb, neue Nutzer kommen nur über eine Einladung. Entfernt sind offene Registrierung (`REGISTRIERUNG`), Einladungen für weitere Firmen und die Firmenliste. Vorhandene Firmen bleiben nutzbar
+- Den Betrieb des Servers sehen alle Admins, nicht nur das erste Konto
+- `SPEICHER_JE_FIRMA_MB` zählt auch abgeschlossene Dokumente und deren Fotos
 - `compose.yaml` hat ein zweites Volume `sicherung`
 - Neuer Baustein qrcode-generator (MIT) für den QR-Code des zweiten Faktors.
 

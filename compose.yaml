@@ -9,16 +9,16 @@ services:
       DATABASE_URL: postgres://elektroplaner:${DB_PASSWORT:-elektroplaner}@datenbank:5432/elektroplaner
       # Leer: Der Server denkt sich einen Code aus und schreibt ihn ins Protokoll
       EINRICHTUNGSCODE: ${EINRICHTUNGSCODE:-}
-      # E-Mail und offene Registrierung, beschrieben in docs/selbst-hosten.md. Werte in die Datei .env schreiben.
+      # E-Mail-Versand, beschrieben in docs/selbst-hosten.md. Werte in die Datei .env schreiben.
       APP_URL: ${APP_URL:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_ABSENDER: ${MAIL_ABSENDER:-}
-      REGISTRIERUNG: ${REGISTRIERUNG:-}
       HINTER_PROXY: ${HINTER_PROXY:-}
       SPEICHER_JE_FIRMA_MB: ${SPEICHER_JE_FIRMA_MB:-}
       ZEITSTEMPEL_URL: ${ZEITSTEMPEL_URL:-}
-      # Hosting für andere: Testzeitraum neuer Firmen und verschlüsselte Sicherung
-      PROBE_TAGE: ${PROBE_TAGE:-}
+      # Telemetrie, nur nach Zustimmung in der App; "aus" schaltet auch die Frage ab
+      TELEMETRIE_URL: ${TELEMETRIE_URL:-}
+      # Verschlüsselte Sicherung
       SICHERUNG_SCHLUESSEL: ${SICHERUNG_SCHLUESSEL:-}
       SICHERUNG_BEHALTEN: ${SICHERUNG_BEHALTEN:-}
       SICHERUNG_WEBDAV_URL: ${SICHERUNG_WEBDAV_URL:-}
